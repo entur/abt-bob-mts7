@@ -8,6 +8,9 @@ package no.entur.abt.bob.mts7.mtb;
  * the CBOR array. This forms the Issuer Signed Ticket Bundle.
  * <p>
  * The signed elements are kept in their CBOR encoded form, as they are needed to verify the issuer signature.
+ * <p>
+ * The byte arrays are copied when given and when returned, so that the signed data which is verified and the signed elements which are used cannot be changed
+ * apart.
  */
 
 public class MobileTicketBundle {
@@ -34,7 +37,8 @@ public class MobileTicketBundle {
 	}
 
 	/**
-	 * Constructor.
+	 * Constructor for a parsed bundle, which keeps the signed data as it is encoded. Package private, as the signed data must be decoded from the same bytes as
+	 * the signed elements.
 	 *
 	 * @param majorVersion                   the major version (v), or null
 	 * @param signedElements                 the CBOR encoded elements which are signed by the issuer
@@ -44,12 +48,12 @@ public class MobileTicketBundle {
 	 * @param issuerSignatureProtectedHeader the decoded Issuer Signature Protected Header
 	 */
 
-	public MobileTicketBundle(String majorVersion, byte[][] signedElements, byte[] signedData, byte[] signature,
+	MobileTicketBundle(String majorVersion, byte[][] signedElements, byte[] signedData, byte[] signature,
 			IssuerSignatureProtectedHeader issuerSignatureProtectedHeader) {
 		this.majorVersion = majorVersion;
-		this.signedElements = signedElements;
-		this.signedData = signedData;
-		this.signature = signature;
+		this.signedElements = copy(signedElements);
+		this.signedData = copy(signedData);
+		this.signature = copy(signature);
 		this.issuerSignatureProtectedHeader = issuerSignatureProtectedHeader;
 	}
 
@@ -78,7 +82,7 @@ public class MobileTicketBundle {
 	 */
 
 	public byte[][] getSignedElements() {
-		return signedElements;
+		return copy(signedElements);
 	}
 
 	/**
@@ -95,7 +99,7 @@ public class MobileTicketBundle {
 			data = new MobileTicketBundleWriter().writeSignedData(signedElements);
 			signedData = data;
 		}
-		return data;
+		return data.clone();
 	}
 
 	/**
@@ -103,7 +107,7 @@ public class MobileTicketBundle {
 	 */
 
 	public byte[] getSignature() {
-		return signature;
+		return copy(signature);
 	}
 
 	/**
@@ -129,6 +133,21 @@ public class MobileTicketBundle {
 		}
 		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature=" + toHexString(signature)
 				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+	}
+
+	private static byte[] copy(byte[] data) {
+		return data == null ? null : data.clone();
+	}
+
+	private static byte[][] copy(byte[][] data) {
+		if (data == null) {
+			return null;
+		}
+		byte[][] copy = new byte[data.length][];
+		for (int i = 0; i < data.length; i++) {
+			copy[i] = copy(data[i]);
+		}
+		return copy;
 	}
 
 	private static String toHexString(byte[] data) {

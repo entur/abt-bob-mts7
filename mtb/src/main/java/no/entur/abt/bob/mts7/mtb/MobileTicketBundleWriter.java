@@ -19,10 +19,10 @@ import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
  * <li>sign the output of {@linkplain #writeSignedData(byte[][])} for these elements,</li>
  * <li>encode the MTB Container using {@linkplain #write(MobileTicketBundle)}.</li>
  * </ol>
- * All output uses definite lengths and a fixed order of the parameters, so the encoding is stable byte for byte. This matters because the issuer signature
- * covers the encoded elements, and MTS1 section 2.3 requires the same representation to be used when signing as when assembling the Issuer Signed Ticket
- * Bundle. The CBOR generator is therefore used directly, as data binding writes maps with indefinite length. Text strings are NFC normalised, as recommended by
- * MTS1 section 2.3.
+ * Everything this writer encodes uses definite lengths and a fixed order of the parameters, so the encoding is stable byte for byte (a parsed bundle which is
+ * written again keeps the representation of its signed data). This matters because the issuer signature covers the encoded elements, and MTS1 section 2.3
+ * requires the same representation to be used when signing as when assembling the Issuer Signed Ticket Bundle. The CBOR generator is therefore used directly,
+ * as data binding writes maps with indefinite length. Text strings are NFC normalised, as recommended by MTS1 section 2.3.
  * <p>
  * Instances are thread safe, so a single instance can be shared by all threads.
  */
@@ -87,6 +87,9 @@ public class MobileTicketBundleWriter {
 
 	/**
 	 * Encode the data which is signed by the issuer: a CBOR array of the elements, each encoded as a byte string.
+	 * <p>
+	 * The Issuer Signed Ticket Bundle has one element more (the signature), and MTS1 section 2.3 requires the same representation of the array for both. So the
+	 * array header has the width which the Issuer Signed Ticket Bundle needs: the recommended one-byte representation for up to 22 signed elements.
 	 *
 	 * @param signedElements the CBOR encoded elements, starting with the Issuer Signature Protected Header
 	 * @return the input to the signing function
@@ -96,11 +99,20 @@ public class MobileTicketBundleWriter {
 		if (signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected at least one signed element");
 		}
-		return encode(generator -> writeByteStrings(generator, signedElements));
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		CborArrays.writeHeader(out, signedElements.length, CborArrays.shortestAdditionalInformation(signedElements.length + 1L));
+		for (byte[] element : signedElements) {
+			byte[] encoded = encode(generator -> generator.writeBinary(element));
+			out.write(encoded, 0, encoded.length);
+		}
+		return out.toByteArray();
 	}
 
 	/**
 	 * Encode the MTB Container (MTS1 section 2.6): a map with the major version (v) and the Issuer Signed Ticket Bundle (p).
+	 * <p>
+	 * The Issuer Signed Ticket Bundle is the signed data of the bundle (see {@linkplain MobileTicketBundle#getSignedData()}) with the signature appended, in
+	 * the same representation. So a parsed bundle keeps the representation which its issuer signed, and its signature still verifies.
 	 *
 	 * @param bundle the bundle
 	 * @return the CBOR encoded MTB, in the Raw transport encoding
@@ -120,12 +132,8 @@ public class MobileTicketBundleWriter {
 			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header and the Ticket Bundle");
 		}
 
-		byte[][] elements = new byte[signedElements.length + 1][];
-		System.arraycopy(signedElements, 0, elements, 0, signedElements.length);
-		elements[signedElements.length] = signature;
-
 		byte[] v = encode(generator -> writeString(generator, majorVersion));
-		byte[] p = encode(generator -> writeByteStrings(generator, elements));
+		byte[] p = CborArrays.append(bundle.getSignedData(), encode(generator -> generator.writeBinary(signature)));
 
 		return encode(generator -> {
 			generator.writeStartObject(bundle, 2);
@@ -225,14 +233,6 @@ public class MobileTicketBundleWriter {
 
 	private static void writeString(CBORGenerator generator, String value) throws IOException {
 		generator.writeString(Normalizer.normalize(value, Normalizer.Form.NFC));
-	}
-
-	private static void writeByteStrings(CBORGenerator generator, byte[][] elements) throws IOException {
-		generator.writeStartArray(elements, elements.length);
-		for (byte[] element : elements) {
-			generator.writeBinary(element);
-		}
-		generator.writeEndArray();
 	}
 
 	private static int count(Object... values) {

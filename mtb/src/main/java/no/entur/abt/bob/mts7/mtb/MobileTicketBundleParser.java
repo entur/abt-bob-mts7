@@ -65,6 +65,10 @@ public class MobileTicketBundleParser {
 		// decoded by hand, so that the signed data is in the representation of the bundle (MTS1 section 2.3)
 		IssuerSignedTicketBundleDecoder decoder = new IssuerSignedTicketBundleDecoder(encoded.p);
 		decoder.decode();
+		if (decoder.hasTrailingBytes()) {
+			// not signed by the issuer, and not part of the bundle
+			throw new IOException("Unexpected data after the Issuer Signed Ticket Bundle");
+		}
 		byte[][] elements = decoder.getElements();
 
 		byte[][] signedElements = new byte[elements.length - 1][];

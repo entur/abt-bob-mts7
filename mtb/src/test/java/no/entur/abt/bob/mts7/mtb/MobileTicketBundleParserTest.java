@@ -202,6 +202,40 @@ public class MobileTicketBundleParserTest {
 		}
 	}
 
+	@Test
+	public void testTrailingBytesAfterIssuerSignedTicketBundleAreRejected() throws Exception {
+		// a data item after the array is not signed by the issuer
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("8241A0410300"))));
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("9F41A04103FF00"))));
+
+		// without it, the bundle is accepted
+		assertArrayEquals(hex("8141A0"), parser.parse(encodeP(hex("8241A04103"))).getSignedData());
+	}
+
+	@Test
+	public void testSignedDataAndSignedElementsCannotBeChangedApart() throws Exception {
+		MobileTicketBundle bundle = parser.parse(encodeP(hex("980341A041A04103")));
+
+		bundle.getSignedElements()[1][0] = 0x01;
+		bundle.getSignedData()[0] = 0x01;
+		bundle.getSignature()[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1]);
+		assertArrayEquals(hex("980241A041A0"), bundle.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, bundle.getSignature());
+
+		byte[][] signedElements = new byte[][] { hex("A0"), hex("A0") };
+		byte[] signature = new byte[] { 3 };
+		MobileTicketBundle created = new MobileTicketBundle(signedElements, signature, null);
+
+		signedElements[1][0] = 0x01;
+		signature[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), created.getSignedElements()[1]);
+		assertArrayEquals(hex("8241A041A0"), created.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, created.getSignature());
+	}
+
 	private void assertSignedData(String p, String signedData) throws Exception {
 		assertArrayEquals(hex(signedData), parser.parse(encodeP(hex(p))).getSignedData(), p);
 	}

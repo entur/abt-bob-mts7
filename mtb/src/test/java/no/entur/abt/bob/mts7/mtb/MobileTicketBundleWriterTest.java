@@ -18,6 +18,7 @@ import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.ECPoint;
 import java.security.spec.ECPublicKeySpec;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -185,6 +186,89 @@ public class MobileTicketBundleWriterTest {
 
 		byte[] large = new byte[300];
 		assertTrue(Hex.toString(writer.writeSignedData(new byte[][] { large, MobileTicketBundleWriter.emptyTicketBundle() })).startsWith("8259012c"));
+	}
+
+	@Test
+	public void testSignsInTheRepresentationOfTheIssuerSignedTicketBundle() throws Exception {
+		// MTS1 section 2.3: the same representation of the array when signing as when assembling, which has one element more (the signature)
+		assertRepresentation(2, "82", "83");
+		assertRepresentation(22, "96", "97");
+		assertRepresentation(23, "9817", "9818");
+		assertRepresentation(254, "98fe", "98ff");
+		assertRepresentation(255, "9900ff", "990100");
+	}
+
+	private void assertRepresentation(int count, String signedDataHeader, String bundleHeader) throws Exception {
+		byte[][] signedElements = new byte[count][];
+		Arrays.fill(signedElements, MobileTicketBundleWriter.emptyTicketBundle());
+
+		byte[] signedData = writer.writeSignedData(signedElements);
+		assertTrue(Hex.toString(signedData).startsWith(signedDataHeader), signedDataHeader);
+
+		byte[] encoded = writer.write(new MobileTicketBundle(signedElements, new byte[] { 1 }, null));
+		byte[] p = new CBORMapper().readTree(encoded).get("p").binaryValue();
+		assertTrue(Hex.toString(p).startsWith(bundleHeader), bundleHeader);
+
+		assertArrayEquals(signedData, parser.parse(encoded).getSignedData());
+	}
+
+	@Test
+	public void testWritesParsedBundleInTheRepresentationWhichTheIssuerSigned() throws Exception {
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+		generator.initialize(new ECGenParameterSpec("secp256r1"));
+		KeyPair issuerKey = generator.generateKeyPair();
+
+		IssuerSignatureProtectedHeader header = header();
+		byte[][] signedElements = new byte[][] { writer.writeIssuerSignatureProtectedHeader(header), MobileTicketBundleWriter.emptyTicketBundle() };
+
+		// the issuer writes the count of the array in an extra byte (98), rather than in the initial byte (82 and 83)
+		byte[] recommended = writer.writeSignedData(signedElements);
+		byte[] elements = Arrays.copyOfRange(recommended, 1, recommended.length);
+		byte[] signedData = concat(new byte[] { (byte) 0x98, 0x02 }, elements);
+
+		Signature signer = Signature.getInstance(ES256);
+		signer.initSign(issuerKey.getPrivate());
+		signer.update(signedData);
+		byte[] signature = signer.sign();
+
+		byte[] p = concat(new byte[] { (byte) 0x98, 0x03 }, elements, new byte[] { 0x58, (byte) signature.length }, signature);
+
+		Map<String, Object> container = new LinkedHashMap<>();
+		container.put("v", new CBORMapper().writeValueAsBytes(MobileTicketBundle.MAJOR_VERSION));
+		container.put("p", p);
+		MobileTicketBundle parsed = parser.parse(new CBORMapper().writeValueAsBytes(container));
+
+		assertArrayEquals(signedData, parsed.getSignedData());
+		assertTrue(verifySignedData(parsed, issuerKey.getPublic()));
+
+		// written again, the signature still verifies
+		byte[] written = writer.write(parsed);
+		assertArrayEquals(p, new CBORMapper().readTree(written).get("p").binaryValue());
+
+		MobileTicketBundle again = parser.parse(written);
+		assertArrayEquals(signedData, again.getSignedData());
+		assertTrue(verifySignedData(again, issuerKey.getPublic()));
+	}
+
+	private static byte[] concat(byte[]... parts) {
+		int length = 0;
+		for (byte[] part : parts) {
+			length += part.length;
+		}
+		byte[] result = new byte[length];
+		int offset = 0;
+		for (byte[] part : parts) {
+			System.arraycopy(part, 0, result, offset, part.length);
+			offset += part.length;
+		}
+		return result;
+	}
+
+	private boolean verifySignedData(MobileTicketBundle bundle, PublicKey publicKey) throws Exception {
+		Signature verifier = Signature.getInstance(ES256);
+		verifier.initVerify(publicKey);
+		verifier.update(bundle.getSignedData());
+		return verifier.verify(bundle.getSignature());
 	}
 
 	@Test

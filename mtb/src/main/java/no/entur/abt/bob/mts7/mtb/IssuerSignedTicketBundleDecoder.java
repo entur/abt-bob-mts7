@@ -47,6 +47,14 @@ class IssuerSignedTicketBundleDecoder {
 		return signedData;
 	}
 
+	/**
+	 * @return true if there are bytes after the array
+	 */
+
+	boolean hasTrailingBytes() {
+		return position < buffer.length;
+	}
+
 	void decode() throws IOException {
 		int initial = readByte();
 		if ((initial >> 5) != MAJOR_TYPE_ARRAY) {
@@ -83,7 +91,7 @@ class IssuerSignedTicketBundleDecoder {
 		if (indefinite) {
 			out.write(0x9F);
 		} else {
-			writeHeader(out, MAJOR_TYPE_ARRAY, signedCount, additional);
+			CborArrays.writeHeader(out, signedCount, additional);
 		}
 		for (int i = 0; i < signedCount; i++) {
 			int[] encoding = encodings.get(i);
@@ -175,23 +183,5 @@ class IssuerSignedTicketBundleDecoder {
 			throw new IOException("Truncated Issuer Signed Ticket Bundle");
 		}
 		return buffer[position] & 0xFF;
-	}
-
-	/**
-	 * Write the header of a data item with the same width of the argument as in the original.
-	 */
-
-	private static void writeHeader(ByteArrayOutputStream out, int majorType, long value, int additional) {
-		int type = majorType << 5;
-		if (additional < 24) {
-			// value is smaller than the original, which fitted in the initial byte
-			out.write(type | (int) value);
-			return;
-		}
-		int length = 1 << (additional - 24);
-		out.write(type | additional);
-		for (int i = length - 1; i >= 0; i--) {
-			out.write((int) (value >>> (8 * i)) & 0xFF);
-		}
 	}
 }
