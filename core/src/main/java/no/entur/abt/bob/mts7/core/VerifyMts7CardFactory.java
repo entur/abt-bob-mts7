@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.core;
 import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
+import java.time.Instant;
 import java.util.Objects;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
@@ -297,7 +298,7 @@ public class VerifyMts7CardFactory {
 			// the card from the certificate as it is, and only check that the card has the private key for it (door 3), as
 			// VerifyKeyPairMts7CardFactory does. This does not say who issued the card, so the trust chain stays not verified.
 			iccPublicKey = iccPublicKeyFactory.create(header);
-		} else if (unknownIssuerKeyPolicy.isCardToBlame(iid, header.getKid(), participantPublicKeys)) {
+		} else if (unknownIssuerKeyPolicy.isCardToBlame(iid, header.getKid(), participantPublicKeys, Instant.now())) {
 			throw new UnknownIssuerKeyInvalidCardMts7Exception(iid, header.getKid());
 		} else {
 			// our keys may be out of date

@@ -61,7 +61,8 @@ A card whose issuer key is not among the public keys may be forged, or genuine w
 
  * `UnknownIssuerKeyPolicy.blameCard()` (the default): `UnknownIssuerKeyInvalidCardMts7Exception`.
  * `UnknownIssuerKeyPolicy.blameKeys()`: `OutdatedIssuerKeysException`, a problem with the verifier.
- * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge, confirmedAt, clock)`: the card only if the keys were confirmed to be up to date (for example when the participant metadata was last downloaded or found unchanged) within the maximum age.
+ * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge)`: the card only if the keys were confirmed to be up to date within the maximum age. The keys say when themselves (`ParticipantPublicKeys.getConfirmedUpToDateAt()`): when they were loaded from their source, or when the source last said that they are still up to date. `UpdatableVerifyMts7CardFactorySupplier` is told with `update(participants, loadedFromSourceAt)` and `confirmUpToDate(checkedAt)`; keys which do not say when are never confirmed.
+ * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge, confirmedAt)`: the same, with the time from a supplier of your own.
  * Your own, as the policy is a functional interface; policies can be combined with `and(..)`.
 
 Until `UpdatableVerifyMts7CardFactorySupplier` has loaded its first participant metadata set, it has no issuer keys at all, which is never the fault of the card: `OutdatedIssuerKeysException`, whatever the policy.

@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 
@@ -145,7 +146,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 			// certificate as it is, and only check that the card has the private key for it, as VerifyKeyPairMts7Processor does. This does not say
 			// who issued the card, so the trust chain stays not verified.
 			iccPublicKey = iccSignatureFactory.create(header);
-		} else if (unknownIssuerKeyPolicy.isCardToBlame(iid, header.getKid(), participantPublicKeys)) {
+		} else if (unknownIssuerKeyPolicy.isCardToBlame(iid, header.getKid(), participantPublicKeys, Instant.now())) {
 			throw new UnknownIssuerKeyInvalidCardMts7Exception(iid, header.getKid());
 		} else {
 			// our keys may be out of date
