@@ -189,16 +189,16 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	@Test
-	public void testWritesInTheRepresentationOfTheSignedData() throws Exception {
-		// MTS1 section 2.3: the same representation of the array when assembling as when signing, with one element more (the signature)
-		assertRepresentation(2, "82", "83");
-		assertRepresentation(22, "96", "97");
-		assertRepresentation(254, "98fe", "98ff");
+	public void testWritesWithTheArrayLengthEncodingOfTheSignedData() throws Exception {
+		// MTS1 section 2.3: the same representation (length encoding) of the array when assembling as when signing, with one element more (the signature)
+		assertArrayLengthEncoding(2, "82", "83");
+		assertArrayLengthEncoding(22, "96", "97");
+		assertArrayLengthEncoding(254, "98fe", "98ff");
 	}
 
 	@Test
-	public void testRejectsBundleWhoseRepresentationCannotHoldTheSignature() throws Exception {
-		// the shortest representation of the signed data has no room for one element more
+	public void testRejectsBundleWhoseArrayLengthEncodingCannotHoldTheSignature() throws Exception {
+		// the shortest length encoding of the signed data has no room for one element more
 		for (int count : new int[] { 23, 255 }) {
 			MobileTicketBundle bundle = new MobileTicketBundle(emptyMaps(count), new byte[] { 1 }, null);
 
@@ -220,12 +220,12 @@ public class MobileTicketBundleWriterTest {
 		container.put("p", Hex.decode(p.toString()));
 		MobileTicketBundle parsed = parser.parse(new CBORMapper().writeValueAsBytes(container));
 
-		assertEquals(ArrayRepresentation.TWO_BYTES, parsed.getRepresentation());
+		assertEquals(CborArrayLengthEncoding.TWO_BYTES, parsed.getArrayLengthEncoding());
 		assertTrue(Hex.toString(parsed.getSignedData()).startsWith("9817"));
 		assertEquals(p.toString(), Hex.toString(new CBORMapper().readTree(writer.write(parsed)).get("p").binaryValue()));
 	}
 
-	private void assertRepresentation(int count, String signedDataHeader, String bundleHeader) throws Exception {
+	private void assertArrayLengthEncoding(int count, String signedDataHeader, String bundleHeader) throws Exception {
 		byte[][] signedElements = emptyMaps(count);
 
 		byte[] signedData = writer.writeSignedData(signedElements);
@@ -245,7 +245,7 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	@Test
-	public void testWritesParsedBundleInTheRepresentationWhichTheIssuerSigned() throws Exception {
+	public void testWritesParsedBundleWithTheArrayLengthEncodingWhichTheIssuerSigned() throws Exception {
 		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
 		generator.initialize(new ECGenParameterSpec("secp256r1"));
 		KeyPair issuerKey = generator.generateKeyPair();

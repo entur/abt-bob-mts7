@@ -20,10 +20,10 @@ import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
  * <li>encode the MTB Container using {@linkplain #write(MobileTicketBundle)}.</li>
  * </ol>
  * Everything which this writer creates uses definite lengths and a fixed order of the parameters, so the encoding is stable byte for byte. A parsed bundle
- * which is written again keeps the representation of its Issuer Signed Ticket Bundle (see {@linkplain MobileTicketBundle#getRepresentation()}). This matters
- * because the issuer signature covers the encoded elements, and MTS1 section 2.3 requires the same representation to be used when signing as when assembling
- * the Issuer Signed Ticket Bundle. The CBOR generator is therefore used directly, as data binding writes maps with indefinite length. Text strings are NFC
- * normalised, as recommended by MTS1 section 2.3.
+ * which is written again keeps the array length encoding of its Issuer Signed Ticket Bundle (see {@linkplain MobileTicketBundle#getArrayLengthEncoding()}).
+ * This matters because the issuer signature covers the encoded elements, and MTS1 section 2.3 requires the same representation to be used when signing as when
+ * assembling the Issuer Signed Ticket Bundle. The CBOR generator is therefore used directly, as data binding writes maps with indefinite length. Text strings
+ * are NFC normalised, as recommended by MTS1 section 2.3.
  * <p>
  * Instances are thread safe, so a single instance can be shared by all threads.
  */
@@ -94,29 +94,29 @@ public class MobileTicketBundleWriter {
 	 */
 
 	public byte[] writeSignedData(byte[][] signedElements) {
-		return writeSignedData(signedElements, ArrayRepresentation.shortest(signedElements.length));
+		return writeSignedData(signedElements, CborArrayLengthEncoding.shortest(signedElements.length));
 	}
 
 	/**
-	 * Encode the data which is signed by the issuer in the given representation (see {@linkplain MobileTicketBundle#getSignedData()}).
+	 * Encode the data which is signed by the issuer with the given array length encoding (see {@linkplain MobileTicketBundle#getSignedData()}).
 	 *
-	 * @param signedElements the CBOR encoded elements
-	 * @param representation the representation of the array
+	 * @param signedElements      the CBOR encoded elements
+	 * @param arrayLengthEncoding the length encoding of the array
 	 * @return the input to the signing function
 	 */
 
-	byte[] writeSignedData(byte[][] signedElements, ArrayRepresentation representation) {
+	byte[] writeSignedData(byte[][] signedElements, CborArrayLengthEncoding arrayLengthEncoding) {
 		if (signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected at least one signed element");
 		}
-		return writeArray(signedElements, representation);
+		return writeArray(signedElements, arrayLengthEncoding);
 	}
 
 	/**
 	 * Encode the MTB Container (MTS1 section 2.6): a map with the major version (v) and the Issuer Signed Ticket Bundle (p).
 	 * <p>
-	 * The Issuer Signed Ticket Bundle is in the {@linkplain MobileTicketBundle#getRepresentation() representation} of the bundle, which is the representation
-	 * of its signed data (MTS1 section 2.3). The bundle is rejected if the representation cannot hold the signature too: with the shortest representation, this
+	 * The Issuer Signed Ticket Bundle has the {@linkplain MobileTicketBundle#getArrayLengthEncoding() array length encoding} of the bundle, which is the one of
+	 * its signed data (MTS1 section 2.3). The bundle is rejected if that length encoding cannot hold the signature too: with the shortest length encoding, this
 	 * is the case for 23 and 255 signed elements.
 	 *
 	 * @param bundle the bundle
@@ -141,15 +141,15 @@ public class MobileTicketBundleWriter {
 		System.arraycopy(signedElements, 0, elements, 0, signedElements.length);
 		elements[signedElements.length] = signature;
 
-		ArrayRepresentation representation = bundle.getRepresentation();
-		if (!representation.canHold(elements.length)) {
-			// MTS1 section 2.3: the same representation when assembling as when signing
-			throw new IllegalArgumentException("The Issuer Signed Ticket Bundle cannot have " + elements.length + " elements in the " + representation
-					+ " representation of its signed data");
+		CborArrayLengthEncoding arrayLengthEncoding = bundle.getArrayLengthEncoding();
+		if (!arrayLengthEncoding.canHold(elements.length)) {
+			// MTS1 section 2.3: the same representation (length encoding) when assembling as when signing
+			throw new IllegalArgumentException("The Issuer Signed Ticket Bundle cannot have " + elements.length + " elements with the " + arrayLengthEncoding
+					+ " length encoding of its signed data");
 		}
 
 		byte[] v = encode(generator -> writeString(generator, majorVersion));
-		byte[] p = writeArray(elements, representation);
+		byte[] p = writeArray(elements, arrayLengthEncoding);
 
 		return encode(generator -> {
 			generator.writeStartObject(bundle, 2);
@@ -252,22 +252,22 @@ public class MobileTicketBundleWriter {
 	}
 
 	/**
-	 * Encode an array of byte strings in the given representation.
+	 * Encode an array of byte strings with the given length encoding.
 	 *
-	 * @param elements       the content of the byte strings
-	 * @param representation the representation of the array
+	 * @param elements            the content of the byte strings
+	 * @param arrayLengthEncoding the length encoding of the array
 	 * @return the encoded array
 	 */
 
-	byte[] writeArray(byte[][] elements, ArrayRepresentation representation) {
+	byte[] writeArray(byte[][] elements, CborArrayLengthEncoding arrayLengthEncoding) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		representation.writeHeader(out, elements.length);
+		arrayLengthEncoding.writeHeader(out, elements.length);
 		for (byte[] element : elements) {
 			byte[] encoded = encode(generator -> generator.writeBinary(element));
 			out.write(encoded, 0, encoded.length);
 		}
-		if (representation.isIndefiniteLength()) {
-			out.write(ArrayRepresentation.BREAK);
+		if (arrayLengthEncoding.isIndefiniteLength()) {
+			out.write(CborArrayLengthEncoding.BREAK);
 		}
 		return out.toByteArray();
 	}

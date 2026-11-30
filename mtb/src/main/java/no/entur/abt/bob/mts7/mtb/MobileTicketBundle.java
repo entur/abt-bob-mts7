@@ -7,7 +7,7 @@ package no.entur.abt.bob.mts7.mtb;
  * joining them in a CBOR array. This CBOR array is then used as input to the signing function, adding the output of the signing function as the last element to
  * the CBOR array. This forms the Issuer Signed Ticket Bundle.
  * <p>
- * The signed elements are kept in their CBOR encoded form, as they are needed to verify the issuer signature, together with the representation of the array
+ * The signed elements are kept in their CBOR encoded form, as they are needed to verify the issuer signature, together with the length encoding of the array
  * (see {@linkplain #getSignedData()}).
  */
 
@@ -25,7 +25,7 @@ public class MobileTicketBundle {
 
 	private final byte[][] signedElements;
 
-	private final ArrayRepresentation representation;
+	private final CborArrayLengthEncoding arrayLengthEncoding;
 
 	private final byte[] signature;
 
@@ -36,23 +36,23 @@ public class MobileTicketBundle {
 	}
 
 	/**
-	 * Constructor for a parsed bundle, which keeps the representation of the Issuer Signed Ticket Bundle.
+	 * Constructor for a parsed bundle, which keeps the array length encoding of the Issuer Signed Ticket Bundle.
 	 *
 	 * @param majorVersion                   the major version (v), or null
 	 * @param signedElements                 the CBOR encoded elements which are signed by the issuer
 	 * @param signature                      the issuer signature over the signed data
 	 * @param issuerSignatureProtectedHeader the decoded Issuer Signature Protected Header
-	 * @param representation                 the representation of the Issuer Signed Ticket Bundle, or null for the shortest
+	 * @param arrayLengthEncoding            the length encoding of the Issuer Signed Ticket Bundle array, or null for the shortest
 	 */
 
 	MobileTicketBundle(String majorVersion, byte[][] signedElements, byte[] signature, IssuerSignatureProtectedHeader issuerSignatureProtectedHeader,
-			ArrayRepresentation representation) {
+			CborArrayLengthEncoding arrayLengthEncoding) {
 		this.majorVersion = majorVersion;
 		this.signedElements = signedElements;
-		if (representation == null && signedElements != null) {
-			representation = ArrayRepresentation.shortest(signedElements.length);
+		if (arrayLengthEncoding == null && signedElements != null) {
+			arrayLengthEncoding = CborArrayLengthEncoding.shortest(signedElements.length);
 		}
-		this.representation = representation;
+		this.arrayLengthEncoding = arrayLengthEncoding;
 		this.signature = signature;
 		this.issuerSignatureProtectedHeader = issuerSignatureProtectedHeader;
 	}
@@ -86,23 +86,24 @@ public class MobileTicketBundle {
 	}
 
 	/**
-	 * @return the representation of the Issuer Signed Ticket Bundle array: as parsed, otherwise the shortest for the signed elements
+	 * @return the length encoding of the Issuer Signed Ticket Bundle array (which MTS1 calls its representation): as parsed, otherwise the shortest for the
+	 *         signed elements
 	 */
 
-	public ArrayRepresentation getRepresentation() {
-		return representation;
+	public CborArrayLengthEncoding getArrayLengthEncoding() {
+		return arrayLengthEncoding;
 	}
 
 	/**
 	 * The input to the issuer signing function: the Issuer Signed Ticket Bundle without the signature, i.e. the signed elements as a CBOR array of byte
-	 * strings, in the {@linkplain #getRepresentation() representation} of the bundle. MTS1 (section 2.3) requires the issuer to use the same representation
-	 * when signing as when assembling the bundle.
+	 * strings, with the {@linkplain #getArrayLengthEncoding() array length encoding} of the bundle. MTS1 (section 2.3) requires the issuer to use the same
+	 * representation when signing as when assembling the bundle.
 	 *
 	 * @return the CBOR encoded signed data
 	 */
 
 	public byte[] getSignedData() {
-		return WRITER.writeSignedData(signedElements, representation);
+		return WRITER.writeSignedData(signedElements, arrayLengthEncoding);
 	}
 
 	/**

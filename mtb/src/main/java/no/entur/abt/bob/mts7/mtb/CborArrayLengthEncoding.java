@@ -3,13 +3,15 @@ package no.entur.abt.bob.mts7.mtb;
 import java.io.ByteArrayOutputStream;
 
 /**
- * The representation of a CBOR array (major type 4), i.e. how many bytes its header uses for the number of elements.
+ * How a CBOR array (major type 4) encodes its length, i.e. the number of elements: in the initial byte, in 1, 2, 4 or 8 bytes after it, or not at all
+ * (indefinite length).
  * <p>
- * MTS1 (section 2.3) recommends the one-byte representation for the Issuer Signed Ticket Bundle, but allows the others, as long as the issuer uses the same
- * representation when signing (the array without the signature) as when assembling the bundle (the array with the signature).
+ * MTS1 (section 2.3) calls this the representation of the array. It recommends the one-byte representation for the Issuer Signed Ticket Bundle, but allows the
+ * others, as long as the issuer uses the same representation when signing (the array without the signature) as when assembling the bundle (the array with the
+ * signature).
  */
 
-public enum ArrayRepresentation {
+public enum CborArrayLengthEncoding {
 
 	/**
 	 * The number of elements in the initial byte, for up to 23 elements. Recommended by MTS1.
@@ -56,17 +58,17 @@ public enum ArrayRepresentation {
 	private final int additionalInformation;
 	private final long maximumCount;
 
-	ArrayRepresentation(int additionalInformation, long maximumCount) {
+	CborArrayLengthEncoding(int additionalInformation, long maximumCount) {
 		this.additionalInformation = additionalInformation;
 		this.maximumCount = maximumCount;
 	}
 
 	/**
 	 * @param initialByte the initial byte of an encoded data item
-	 * @return the representation of the array, or null if the data item is not an array
+	 * @return the length encoding of the array, or null if the data item is not an array
 	 */
 
-	public static ArrayRepresentation of(int initialByte) {
+	public static CborArrayLengthEncoding of(int initialByte) {
 		if (((initialByte & 0xFF) >> 5) != MAJOR_TYPE_ARRAY) {
 			return null;
 		}
@@ -74,9 +76,9 @@ public enum ArrayRepresentation {
 		if (additional < 24) {
 			return ONE_BYTE;
 		}
-		for (ArrayRepresentation representation : values()) {
-			if (representation.additionalInformation == additional) {
-				return representation;
+		for (CborArrayLengthEncoding encoding : values()) {
+			if (encoding.additionalInformation == additional) {
+				return encoding;
 			}
 		}
 		// reserved
@@ -85,13 +87,13 @@ public enum ArrayRepresentation {
 
 	/**
 	 * @param count the number of elements
-	 * @return the shortest definite length representation which can hold the number of elements
+	 * @return the shortest definite length encoding which can hold the number of elements
 	 */
 
-	public static ArrayRepresentation shortest(long count) {
-		for (ArrayRepresentation representation : values()) {
-			if (representation.canHold(count)) {
-				return representation;
+	public static CborArrayLengthEncoding shortest(long count) {
+		for (CborArrayLengthEncoding encoding : values()) {
+			if (encoding.canHold(count)) {
+				return encoding;
 			}
 		}
 		throw new IllegalArgumentException("Unexpected number of elements " + count);
@@ -99,7 +101,7 @@ public enum ArrayRepresentation {
 
 	/**
 	 * @param count the number of elements
-	 * @return true if an array of this representation can have the number of elements
+	 * @return true if an array with this length encoding can have the number of elements
 	 */
 
 	public boolean canHold(long count) {
@@ -111,7 +113,7 @@ public enum ArrayRepresentation {
 	}
 
 	/**
-	 * Write the header of an array in this representation. An array of indefinite length must be ended with a {@linkplain #BREAK}.
+	 * Write the header of an array with this length encoding. An array of indefinite length must be ended with a {@linkplain #BREAK}.
 	 *
 	 * @param out   the output
 	 * @param count the number of elements
@@ -119,7 +121,7 @@ public enum ArrayRepresentation {
 
 	void writeHeader(ByteArrayOutputStream out, long count) {
 		if (!canHold(count)) {
-			throw new IllegalArgumentException("An array in the " + this + " representation cannot have " + count + " elements");
+			throw new IllegalArgumentException("An array with the " + this + " length encoding cannot have " + count + " elements");
 		}
 		if (this == ONE_BYTE) {
 			out.write(ARRAY | (int) count);

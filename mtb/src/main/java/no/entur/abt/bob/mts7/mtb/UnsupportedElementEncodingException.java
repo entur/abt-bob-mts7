@@ -10,11 +10,11 @@ import java.io.IOException;
  * This is not a problem with the card: CBOR allows these encodings.
  */
 
-public class UnsupportedRepresentationException extends IOException {
+public class UnsupportedElementEncodingException extends IOException {
 
 	private static final long serialVersionUID = 1L;
 
-	public UnsupportedRepresentationException(String message) {
+	public UnsupportedElementEncodingException(String message) {
 		super(message);
 	}
 }

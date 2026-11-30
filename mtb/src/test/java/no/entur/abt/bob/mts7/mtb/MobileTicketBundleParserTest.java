@@ -161,36 +161,36 @@ public class MobileTicketBundleParserTest {
 		return header;
 	}
 
-	// the representation of the Issuer Signed Ticket Bundle (MTS1 section 2.3)
+	// the representation (length encoding) of the Issuer Signed Ticket Bundle array (MTS1 section 2.3)
 
 	@Test
-	public void testSignedDataInTheRecommendedRepresentation() throws Exception {
+	public void testSignedDataWithTheRecommendedArrayLengthEncoding() throws Exception {
 		MobileTicketBundle bundle = parser.parse(hex(GET_NEXT_DATA));
 
-		assertEquals(ArrayRepresentation.ONE_BYTE, bundle.getRepresentation());
+		assertEquals(CborArrayLengthEncoding.ONE_BYTE, bundle.getArrayLengthEncoding());
 		assertArrayEquals(new MobileTicketBundleWriter().writeSignedData(bundle.getSignedElements()), bundle.getSignedData());
 	}
 
 	@Test
-	public void testSignedDataInOtherRepresentations() throws Exception {
+	public void testSignedDataWithOtherArrayLengthEncodings() throws Exception {
 		// the signed elements are empty maps (A0), the signature is 03
-		assertSignedData("8341A041A04103", "8241A041A0", ArrayRepresentation.ONE_BYTE);
-		assertSignedData("980341A041A04103", "980241A041A0", ArrayRepresentation.TWO_BYTES);
-		assertSignedData("99000341A041A04103", "99000241A041A0", ArrayRepresentation.THREE_BYTES);
-		assertSignedData("9A0000000341A041A04103", "9A0000000241A041A0", ArrayRepresentation.FIVE_BYTES);
-		assertSignedData("9B000000000000000341A041A04103", "9B000000000000000241A041A0", ArrayRepresentation.NINE_BYTES);
-		assertSignedData("9F41A041A04103FF", "9F41A041A0FF", ArrayRepresentation.INDEFINITE_LENGTH);
+		assertSignedData("8341A041A04103", "8241A041A0", CborArrayLengthEncoding.ONE_BYTE);
+		assertSignedData("980341A041A04103", "980241A041A0", CborArrayLengthEncoding.TWO_BYTES);
+		assertSignedData("99000341A041A04103", "99000241A041A0", CborArrayLengthEncoding.THREE_BYTES);
+		assertSignedData("9A0000000341A041A04103", "9A0000000241A041A0", CborArrayLengthEncoding.FIVE_BYTES);
+		assertSignedData("9B000000000000000341A041A04103", "9B000000000000000241A041A0", CborArrayLengthEncoding.NINE_BYTES);
+		assertSignedData("9F41A041A04103FF", "9F41A041A0FF", CborArrayLengthEncoding.INDEFINITE_LENGTH);
 	}
 
 	@Test
 	public void testRejectsElementsWhichCannotBeReproduced() throws Exception {
 		// valid CBOR, but the issuer signed the elements as they are encoded, which is not known from their values
 		// a signed element with a longer length than needed
-		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("835801A041A04103"))));
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("835801A041A04103"))));
 		// a signed element as an indefinite length byte string
-		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("835F42A161426101FF41A04104"))));
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("835F42A161426101FF41A04104"))));
 		// the signature with a longer length than needed
-		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("8341A041A0580103"))));
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("8341A041A0580103"))));
 	}
 
 	@Test
@@ -210,10 +210,10 @@ public class MobileTicketBundleParserTest {
 		assertArrayEquals(hex("8141A0"), parser.parse(encodeP(hex("8241A04103"))).getSignedData());
 	}
 
-	private void assertSignedData(String p, String signedData, ArrayRepresentation representation) throws Exception {
+	private void assertSignedData(String p, String signedData, CborArrayLengthEncoding arrayLengthEncoding) throws Exception {
 		MobileTicketBundle bundle = parser.parse(encodeP(hex(p)));
 
-		assertEquals(representation, bundle.getRepresentation(), p);
+		assertEquals(arrayLengthEncoding, bundle.getArrayLengthEncoding(), p);
 		assertArrayEquals(hex(signedData), bundle.getSignedData(), p);
 		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1], p);
 		assertArrayEquals(new byte[] { 3 }, bundle.getSignature(), p);
