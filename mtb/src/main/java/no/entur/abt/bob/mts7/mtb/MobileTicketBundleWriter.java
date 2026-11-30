@@ -265,9 +265,14 @@ public class MobileTicketBundleWriter {
 	byte[] writeArray(byte[][] elements, CborArrayLengthEncoding arrayLengthEncoding) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		arrayLengthEncoding.writeHeader(out, elements.length);
-		for (byte[] element : elements) {
-			byte[] encoded = encode(generator -> generator.writeBinary(element));
-			out.write(encoded, 0, encoded.length);
+		// the elements as a sequence of byte strings after the header, which the generator cannot write itself
+		try (CBORGenerator generator = cborFactory.createGenerator(out)) {
+			for (byte[] element : elements) {
+				generator.writeBinary(element);
+			}
+		} catch (IOException e) {
+			// writing to memory does not fail
+			throw new UncheckedIOException(e);
 		}
 		if (arrayLengthEncoding.isIndefiniteLength()) {
 			out.write(CborArrayLengthEncoding.BREAK);
