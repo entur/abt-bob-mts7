@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 
@@ -22,9 +24,10 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * Holds the current {@linkplain VerifyMts7CardFactory}, which verifies MTS7 cards against the issuer public keys (root keys) of a participant metadata set, and
  * replaces it when a new set is loaded (see {@linkplain #update(List)}).
  * <p>
- * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so
- * every card is rejected. A new set replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A
- * key which is no longer in the set is no longer used (key rollover).
+ * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so no
+ * card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set
+ * replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A key which is no longer in the set
+ * is no longer used (key rollover).
  * <p>
  * Before a new set is used, all of its issuer keys are created, and the set is checked; it is refused if
  * <ul>
@@ -33,6 +36,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * <li>a required participant does not have an issuer key which can be used, or</li>
  * <li>more than a maximum number of its issuer keys cannot be used, so that a few keys which cannot be used do not stop an update, but many do.</li>
  * </ul>
+ * A card whose issuer key cannot be used is a problem with the verifier ({@linkplain UnableToConstructIssuerKeyException}), not an invalid card.
  * <p>
  * Instances are thread safe.
  */
@@ -70,6 +74,18 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		private int maximumInvalidKeys = DEFAULT_MAXIMUM_INVALID_KEYS;
 		private int minimumParticipants = DEFAULT_MINIMUM_PARTICIPANTS;
 		private Set<Long> requiredParticipants = new TreeSet<>();
+		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCard();
+
+		/**
+		 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys, for example depending on whether the keys
+		 *                               were updated recently (by default the card)
+		 * @return this builder
+		 */
+
+		public Builder withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
+			this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
+			return this;
+		}
 
 		/**
 		 * @param provider security provider (for signatures), or null for the default
@@ -132,7 +148,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @return the supplier, without a set (so it rejects every card until a set is loaded)
+		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
 		 * @throws IllegalArgumentException if a limit is out of range
 		 */
 
@@ -147,7 +163,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			if (minimumParticipants < 1) {
 				throw new IllegalArgumentException("The minimum number of participants must be at least 1, not " + minimumParticipants);
 			}
-			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants);
+			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants,
+					unknownIssuerKeyPolicy);
 		}
 	}
 
@@ -156,6 +173,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	private final int maximumInvalidKeys;
 	private final int minimumParticipants;
 	private final Set<Long> requiredParticipants;
+	private final UnknownIssuerKeyPolicy unknownIssuerKeyPolicy;
 
 	// replaced as a whole, so that the set, the keys and the factory always belong together
 	private volatile Current current;
@@ -167,11 +185,13 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 */
 
 	public UpdatableVerifyMts7CardFactorySupplier(Provider provider) {
-		this(provider, DEFAULT_MINIMUM_VALID_KEYS, DEFAULT_MAXIMUM_INVALID_KEYS, DEFAULT_MINIMUM_PARTICIPANTS, Collections.<Long>emptySet());
+		this(provider, DEFAULT_MINIMUM_VALID_KEYS, DEFAULT_MAXIMUM_INVALID_KEYS, DEFAULT_MINIMUM_PARTICIPANTS, Collections.<Long>emptySet(),
+				UnknownIssuerKeyPolicy.blameCard());
 	}
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
-			Set<Long> requiredParticipants) {
+			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
+		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.provider = provider;
 		this.minimumValidKeys = minimumValidKeys;
 		this.maximumInvalidKeys = maximumInvalidKeys;
@@ -181,7 +201,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the factory for the current issuer keys, which can be shared by all threads; it rejects every card until a set has been loaded
+	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded it verifies no card, which is a problem
+	 *         with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card
 	 */
 
 	@Override
@@ -195,6 +216,14 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	public ParticipantPublicKeys getParticipantPublicKeys() {
 		return current.keys;
+	}
+
+	/**
+	 * @return who is to blame for a card whose issuer key is not among the issuer keys, once a set has been loaded
+	 */
+
+	public UnknownIssuerKeyPolicy getUnknownIssuerKeyPolicy() {
+		return unknownIssuerKeyPolicy;
 	}
 
 	public int getMinimumValidKeys() {
@@ -288,8 +317,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 					.withProvider(provider)
 					.withParticipants(withKeysOnly(participants != null ? participants : Collections.<ParticipantMetadata>emptyList()))
 					.build();
-			// never trust unknown root keys, not even before a set has been loaded
-			return new Current(participants, keys, new VerifyMts7CardFactory(keys, provider));
+			// never trust unknown root keys, not even before a set has been loaded. Until then there are no keys, which is not the fault of the card
+			UnknownIssuerKeyPolicy policy = participants != null ? unknownIssuerKeyPolicy : UnknownIssuerKeyPolicy.blameKeys();
+			return new Current(participants, keys, new VerifyMts7CardFactory(keys, provider, policy));
 		} catch (Exception e) {
 			throw new IllegalStateException("Unable to create issuer keys", e);
 		}

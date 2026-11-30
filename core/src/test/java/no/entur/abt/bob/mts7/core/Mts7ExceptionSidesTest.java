@@ -12,6 +12,7 @@ import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
@@ -61,7 +62,7 @@ public class Mts7ExceptionSidesTest {
 	@Test
 	public void testOurSide() {
 		assertSide(VerifierMts7Exception.class, UnableToConstructIssuerKeyException.class, NoSuchAlgorithmMts7Exception.class,
-				UnableToConstructThumbprintKeyException.class, UnableToConstructIccKeyException.class, UnsupportedElementEncodingMts7Exception.class);
+				UnableToConstructThumbprintKeyException.class, UnableToConstructIccKeyException.class, UnsupportedElementEncodingMts7Exception.class, OutdatedIssuerKeysException.class);
 	}
 
 }

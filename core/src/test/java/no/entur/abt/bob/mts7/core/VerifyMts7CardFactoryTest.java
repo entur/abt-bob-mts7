@@ -29,6 +29,7 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
@@ -118,6 +119,34 @@ public class VerifyMts7CardFactoryTest {
 		assertTrue(card.isVerifiedTrustChain());
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
+	}
+
+	@Test
+	public void testNoCardIsInvalidBeforeTheFirstParticipantMetadataIsLoaded() throws Exception {
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+
+		// there are no issuer keys yet, which is a problem with the verifier, although the policy blames the card by default
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class,
+				() -> supplier.getVerifyMts7CardFactory().create(card(SIGNATURE_RESPONSE)));
+		assertEquals(10, e.getIssuerId());
+
+		// once a set has been loaded, the policy decides
+		ECKey other = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+		supplier.update(Arrays.asList(new ParticipantMetadata().pid(11L)
+				.organisationName("Eleven")
+				.mtbPublicKeys(
+						Arrays.asList(new MtbJwkPublic().kty("EC").kid(other.getKeyID()).crv("P-256").x(other.getX().toString()).y(other.getY().toString())))));
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> supplier.getVerifyMts7CardFactory().create(card(SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testUnknownRootKeyWithOutdatedKeysIsNotInvalidCard() throws Exception {
+		// the policy decides that our keys may be out of date: a problem with the verifier
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, UnknownIssuerKeyPolicy.blameKeys());
+
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		assertEquals(10, e.getIssuerId());
+		assertEquals("10:20230213", e.getKeyId());
 	}
 
 	@Test

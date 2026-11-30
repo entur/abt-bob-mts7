@@ -205,6 +205,26 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		assertNotNull(UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(0).build());
 	}
 
+	@Test
+	public void testUnknownIssuerKeyPolicy() throws Exception {
+		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameKeys();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
+
+		assertSame(policy, supplier.getUnknownIssuerKeyPolicy());
+
+		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
+		assertSame(policy, supplier.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
+
+		// by default the card, but not before a set has been loaded, as there are no keys then
+		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		assertTrue(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+		assertFalse(defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+
+		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
+		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
+	}
+
 	/**
 	 * @return whether the issuer key of the supplier with the id of the given key verifies a signature made with the given key
 	 */
