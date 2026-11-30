@@ -21,6 +21,7 @@ import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyBuilder;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -31,6 +32,7 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
+import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 
 /**
  * 
@@ -227,10 +229,12 @@ public class VerifyMts7CardFactory {
 	 * @throws NoSuchAlgorithmMts7Exception               if a signature algorithm is not available from the security provider (a problem with the verifier)
 	 * @throws UnableToConstructThumbprintKeyException    if the thumbprint of the public key of the card could not be created, although the key could (a
 	 *                                                    problem with the verifier)
+	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced, so the
+	 *                                                    data which the issuer signed is not known (a problem with the verifier)
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
 	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
-	 *                                                    of the three above, so catch it for any problem with the verifier.
+	 *                                                    of the four above, so catch it for any problem with the verifier.
 	 */
 
 	public Mts7Card create(Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
@@ -247,6 +251,9 @@ public class VerifyMts7CardFactory {
 		MobileTicketBundle mobileTicketBundle;
 		try {
 			mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
+		} catch (UnsupportedElementEncodingException e) {
+			// valid CBOR, which this verifier cannot reproduce the signed data of: not the card's problem
+			throw new UnsupportedElementEncodingMts7Exception(e);
 		} catch (IOException e) {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}

@@ -15,6 +15,7 @@ import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyBuilder;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -25,6 +26,7 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
+import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 
 /**
  * 
@@ -89,6 +91,9 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		MobileTicketBundle mobileTicketBundle;
 		try {
 			mobileTicketBundle = mobileTicketBundleParser.parse(getDataResponsePayload);
+		} catch (UnsupportedElementEncodingException e) {
+			// valid CBOR, which this verifier cannot reproduce the signed data of: not the card's problem
+			throw new UnsupportedElementEncodingMts7Exception(e);
 		} catch (IOException e) {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}

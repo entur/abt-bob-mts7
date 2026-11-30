@@ -32,7 +32,8 @@ The exceptions in the order in which they can first occur: reading the card, sor
 | `UnexpectedCardCommandException` | A command which MTS7 does not have at that point: not SELECT first, not INTERNAL AUTHENTICATE last (followed by GET RESPONSE if the card has more), something else than GET (NEXT) DATA or GET DATA of `6E` in between, GET RESPONSE after a complete response, or SELECT of another application than `A0 00 00 07 81 01` | | ✅ | |
 | `UnexpectedCardResponseException` | The card does not respond with success to a command as MTS7 specifies it, such as `6A82` to SELECT (not an MTS7 card), `6A88` to the first GET NEXT DATA (no MTB, MTS7 3.1.5), `6700` (wrong length) to a command when there are no other lengths left to send it with (the lengths of the examples of SELECT and INTERNAL AUTHENTICATE in MTS7, a short Le of `00`, or the Le which the card asked for), `61xx` still after 256 GET RESPONSE commands, `6Cxx` or `6700` to the Le which the card asked for, or, on the device, a response shorter than a status word | ✅ | | |
 | `InsufficientCardCommandsException` | The reader did not retrieve what the card has: the rest of a response after `61xx`, to any command (MTS7 2.1 and 4.1.3), a command which the card asked for again with other lengths (`6Cxx`, or `6700` to an extended Le or to a short Le other than `00`) and which the reader did not send again, or the application-related data (`6E`) with GET DATA, when the select application response has none, as it need not (MTS7 4.1.1). Reported only once the card has passed the doors which the missing response is not needed for | | ✅ | |
-| `InvalidCardMts7Exception` | What the card returned is malformed: a select application response which is not well-formed BER-TLV, application-related data (`6E`) without a valid application identifier, a GET DATA response which is not a Mobile Ticket Bundle or has no Issuer Signature Protected Header, an `alg` which is missing or not `ES256` or `RS256` (MTS1 2.4), or an `iid` which is not a number | ✅ | | |
+| `InvalidCardMts7Exception` | What the card returned is malformed: a select application response which is not well-formed BER-TLV, application-related data (`6E`) without a valid application identifier, a GET DATA response which is not a Mobile Ticket Bundle (including an element of its Issuer Signed Ticket Bundle which is not a byte string, or bytes after it) or has no Issuer Signature Protected Header, an `alg` which is missing or not `ES256` or `RS256` (MTS1 2.4), or an `iid` which is not a number | ✅ | | |
+| `UnsupportedElementEncodingMts7Exception` | The elements of the Issuer Signed Ticket Bundle are valid CBOR, but encoded in a way which cannot be reproduced from their values, such as a byte string with a longer length than needed or of indefinite length, so the data which the issuer signed is not known (MTS1 2.3) | | | ✅ |
 | `UnableToConstructIssuerKeyException` | Door 2: the issuer key is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | | | ✅ |
 | `UnknownIssuerKeyInvalidCardMts7Exception` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | ✅ | | |
 | `OutdatedIssuerKeysException` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | | | ✅ |
@@ -50,7 +51,7 @@ The exceptions in the order in which they can first occur: reading the card, sor
  * `61xx`, also without data and to any command: more of the response follows, which the reader retrieves with GET RESPONSE (MTS7 2.1).
  * No application-related data in the select application response: the readers retrieve it with GET DATA (`00 CA 00 6E`).
  * `6A88` to GET NEXT DATA after the first MTB: there are no more MTBs. The card is authenticated with the public key of its first MTB (MTS7 appendix A).
- * An Issuer Signed Ticket Bundle in another CBOR representation than the recommended one: it is verified as it is encoded (MTS1 2.3).
+ * An Issuer Signed Ticket Bundle whose array has another length encoding than the recommended one-byte representation: it is verified with that length encoding (MTS1 2.3).
 
 A bug, not to be reported as the problem of any side: a `RuntimeException`, such as a `NullPointerException` or an `IllegalArgumentException` for a missing or out of range argument, or an `IllegalStateException` from `waitForVerify(..)` of a processor which was never started.
 
@@ -160,6 +161,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | `6A 88` to the first GET NEXT DATA: no MTB, although the card MUST have one (MTS7 3.1.5) | `UnexpectedCardResponseException` | ✅ | | |
 | Any other response which is not success | `UnexpectedCardResponseException` | ✅ | | |
 | The response is not a Mobile Ticket Bundle, or has no Issuer Signature Protected Header | `InvalidCardMts7Exception` | ✅ | | |
+| The elements of the Issuer Signed Ticket Bundle are encoded in a way which cannot be reproduced from their values, such as a byte string with a longer length than needed or of indefinite length, so the data which the issuer signed is not known | `UnsupportedElementEncodingMts7Exception` | | | ✅ |
 | `alg` is missing, or not `ES256` or `RS256` (MTS1 2.4) | `InvalidCardMts7Exception` | ✅ | | |
 | `iid` is not a number | `InvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key (`iid` and `kid`) is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | `UnableToConstructIssuerKeyException` | | | ✅ |
@@ -176,7 +178,7 @@ With `trustUnknownRootKeys`, a card whose issuer key is not among the issuer key
 Not a problem of any side:
 
  * `6A 88` to a GET NEXT DATA after the first MTB: there are no more MTBs (MTS7 4.1.2).
- * An Issuer Signed Ticket Bundle in another CBOR representation than the recommended one: it is verified as it is encoded (MTS1 2.3).
+ * An Issuer Signed Ticket Bundle whose array has another length encoding than the recommended one-byte representation: it is verified with that length encoding (MTS1 2.3).
 
 ### 4. GET RESPONSE
 
