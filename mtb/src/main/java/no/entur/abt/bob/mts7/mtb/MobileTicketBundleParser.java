@@ -1,8 +1,10 @@
 package no.entur.abt.bob.mts7.mtb;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
@@ -28,7 +30,10 @@ public class MobileTicketBundleParser {
 
 	protected final ObjectReader mobileTicketBundleReader;
 	protected final ObjectReader majorVersionReader;
+	protected final ObjectReader issuerSignedTicketBundleReader;
 	protected final ObjectReader protectedHeaderReader;
+
+	protected final MobileTicketBundleWriter writer = new MobileTicketBundleWriter();
 
 	public MobileTicketBundleParser() {
 		this(new CBORMapper());
@@ -39,6 +44,8 @@ public class MobileTicketBundleParser {
 
 		this.mobileTicketBundleReader = cborMapper.readerFor(EncodedMobileTicketBundle.class);
 		this.majorVersionReader = cborMapper.readerFor(String.class);
+		// as a tree, as binding to byte[] also accepts arrays of integers and base64 text
+		this.issuerSignedTicketBundleReader = cborMapper.readerFor(JsonNode.class);
 		this.protectedHeaderReader = cborMapper.readerFor(IssuerSignatureProtectedHeader.class);
 	}
 
@@ -62,15 +69,69 @@ public class MobileTicketBundleParser {
 			majorVersion = majorVersionReader.readValue(encoded.v);
 		}
 
-		// decoded by hand, so that the signed data is in the representation of the bundle (MTS1 section 2.3)
-		IssuerSignedTicketBundleDecoder decoder = new IssuerSignedTicketBundleDecoder(encoded.p);
-		decoder.decode();
-		byte[][] elements = decoder.getElements();
+		byte[][] elements = readElements(encoded.p);
+
+		// MTS1 section 2.3: the issuer signs the array in the same representation (length encoding) as it assembles it, which the first byte tells
+		CborArrayLengthEncoding arrayLengthEncoding = CborArrayLengthEncoding.of(encoded.p[0]);
+		if (arrayLengthEncoding == null) {
+			throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
+		}
+		verifyReproducible(encoded.p, elements, arrayLengthEncoding);
 
 		byte[][] signedElements = new byte[elements.length - 1][];
 		System.arraycopy(elements, 0, signedElements, 0, signedElements.length);
 		byte[] signature = elements[elements.length - 1];
-		return new MobileTicketBundle(majorVersion, signedElements, decoder.getSignedData(), signature, parseIssuerSignatureProtectedHeader(signedElements));
+		return new MobileTicketBundle(majorVersion, signedElements, signature, parseIssuerSignatureProtectedHeader(signedElements), arrayLengthEncoding);
+	}
+
+	/**
+	 * Read the elements of the Issuer Signed Ticket Bundle, which MTS1 requires to be byte strings.
+	 *
+	 * @param p the encoded Issuer Signed Ticket Bundle
+	 * @return the content of the byte strings
+	 * @throws IOException if the bundle is not an array of at least two byte strings
+	 */
+
+	protected byte[][] readElements(byte[] p) throws IOException {
+		JsonNode array = issuerSignedTicketBundleReader.readTree(p);
+		if (array == null || !array.isArray()) {
+			throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
+		}
+		if (array.size() < 2) {
+			throw new IOException("Expected at least one signed element and the signature in the Issuer Signed Ticket Bundle");
+		}
+		byte[][] elements = new byte[array.size()][];
+		for (int i = 0; i < elements.length; i++) {
+			JsonNode element = array.get(i);
+			if (!element.isBinary()) {
+				throw new IOException("Expected byte strings in the Issuer Signed Ticket Bundle, not " + element.getNodeType());
+			}
+			elements[i] = element.binaryValue();
+		}
+		return elements;
+	}
+
+	/**
+	 * Check that the Issuer Signed Ticket Bundle is encoded exactly as the writer encodes its elements with its length encoding. Jackson only gives the values
+	 * of the elements, so this makes sure that the signed data (see {@linkplain MobileTicketBundle#getSignedData()}) is the data which the issuer signed.
+	 *
+	 * @param p                   the encoded Issuer Signed Ticket Bundle
+	 * @param elements            the decoded elements
+	 * @param arrayLengthEncoding the length encoding of the array
+	 * @throws UnsupportedElementEncodingException if the elements are encoded in another way
+	 * @throws IOException                         if there is data after the array
+	 */
+
+	protected void verifyReproducible(byte[] p, byte[][] elements, CborArrayLengthEncoding arrayLengthEncoding) throws IOException {
+		byte[] reproduced = writer.writeArray(elements, arrayLengthEncoding);
+		if (p.length < reproduced.length || !Arrays.equals(reproduced, Arrays.copyOf(p, reproduced.length))) {
+			throw new UnsupportedElementEncodingException(
+					"The elements of the Issuer Signed Ticket Bundle are not encoded in the shortest form, so the data which the issuer signed is not known");
+		}
+		if (p.length > reproduced.length) {
+			// not signed by the issuer, and not part of the bundle
+			throw new IOException("Unexpected data after the Issuer Signed Ticket Bundle");
+		}
 	}
 
 	/**
