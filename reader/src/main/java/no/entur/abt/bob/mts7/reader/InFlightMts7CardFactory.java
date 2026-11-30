@@ -46,7 +46,7 @@ public class InFlightMts7CardFactory {
 	protected static InvalidCardMts7Exception getInvalidCard(Mts7Processor processor) throws InterruptedException {
 		processor.close();
 		try {
-			// once closed, the processing finishes promptly: it does not wait for more input
+			// once closed, the processing finishes promptly: it does not wait for more input. If the executor has not yet begun it, it runs here
 			processor.waitForVerify(0);
 		} catch (InvalidCardMts7Exception e) {
 			return e;

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -324,6 +325,33 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
 			assertNoProcessorThreadsLeft(name);
+		}
+	}
+
+	@Test
+	public void testCloseBeforeTheExecutorRunsTheProcessorStillVerifies() throws Exception {
+		// an executor which has not got to the processor when it is closed
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+			processor.close();
+
+			// run by this thread, with the input which arrived before it was closed
+			assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name), name);
+
+			// so the executor does not run it again
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
 		}
 	}
 

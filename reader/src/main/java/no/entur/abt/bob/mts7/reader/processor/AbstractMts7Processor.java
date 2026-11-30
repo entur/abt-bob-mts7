@@ -6,6 +6,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
@@ -27,8 +28,8 @@ import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
  * <p>
  * A processor is for a single card, so it must not be reused. The methods which receive the input from the card, {@linkplain #close()} and the methods which
  * wait for the result can be called from any thread, any number of times. The processing itself is done by {@linkplain #run()} (which is called by the executor
- * when the processor is started), and reads the input in the order in which it is needed, so the card reader can give the processor its input as soon as it has
- * it.
+ * when the processor is started, or by a thread which waits for the result, if the processor was closed before the executor got to it), and reads the input in
+ * the order in which it is needed, so the card reader can give the processor its input as soon as it has it.
  *
  * <p>
  * The processing waits for input from the card, so it needs a thread to itself while it does: an executor which cannot run all of the processors which are
@@ -98,8 +99,10 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	// guarded by the input monitor
 	private boolean started;
 
-	// whether the processing has begun to run, after which it finishes promptly once closed
-	private volatile boolean ran;
+	// whether a thread has taken the processing to run it: the executor, or, if the processor was closed before the executor got to it, a thread which waits
+	// for
+	// the result. Once taken, the processing finishes promptly if closed
+	private final AtomicBoolean taken = new AtomicBoolean();
 
 	// why the input stopped before the card was completely read, if it did
 	private volatile String incompleteReason;
@@ -177,6 +180,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			executor.execute(this);
 		} catch (RuntimeException e) {
 			// not running, and never will: a problem with the verifier
+			taken.set(true);
 			failure = e;
 			close();
 			finished.countDown();
@@ -241,16 +245,9 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	}
 
 	/**
-	 * Wait for the processing to finish, unless it is closed or never started.
-	 *
-	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
-	 * @return the card; if the processing is not finished then a snapshot of it, which will not change
-	 * @throws InterruptedException if interrupted while waiting
-	 */
-
-	/**
-	 * Wait for the processing to finish, and return the card if it was verified. Once the processing has begun, it is waited for also if the processor is
-	 * closed, as it then finishes promptly: it stops waiting for input, but completes a verification which it has begun.
+	 * Wait for the processing to finish, and return the card if it was verified. The processing is waited for also if the processor is closed, as it then
+	 * finishes promptly: it stops waiting for input, but verifies what it has. If the executor has not yet begun the processing of a closed processor, the
+	 * calling thread runs it, so that the result does not depend on when the executor gets to it.
 	 *
 	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
 	 * @return the verified card
@@ -292,7 +289,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			close = this.close;
 		}
 		if (close) {
-			// closed before the processing ran, so it never will read the card
+			// closed before it was started, so it never will read the card
 			throw new MissingCardCommandsException("The processor was closed before the card was read");
 		}
 		if (!started) {
@@ -301,14 +298,29 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 		throw new TimeoutException("The card was not processed within " + timeout + " ms");
 	}
 
+	/**
+	 * Wait for the processing to finish, unless it never started. If the processor is closed, and the executor has not yet begun the processing, run it here:
+	 * it then finishes promptly, with the input which is already there.
+	 *
+	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
+	 * @return the card; if the processing is not finished then a snapshot of it, which will not change
+	 * @throws InterruptedException if interrupted while waiting
+	 */
+
 	protected Mts7Card awaitResult(long timeout) throws InterruptedException {
-		boolean wait;
+		boolean started;
+		boolean close;
 		synchronized (inputMonitor) {
-			// once closed, the processing finishes promptly if it has begun, and never runs if it has not
-			wait = started && (!close || ran);
+			started = this.started;
+			close = this.close;
 		}
 
-		if (wait) {
+		if (started && close) {
+			// does nothing if the executor (or another thread which waits) has taken the processing already; then it finishes promptly, as it is closed
+			run();
+		}
+
+		if (started) {
 			if (timeout > 0) {
 				finished.await(timeout, TimeUnit.MILLISECONDS);
 			} else {
@@ -461,7 +473,10 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	@Override
 	public void run() {
-		ran = true;
+		if (!taken.compareAndSet(false, true)) {
+			// run by another thread, or never to run
+			return;
+		}
 		deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(getMaxLifetimeMillis());
 		try {
 			process();

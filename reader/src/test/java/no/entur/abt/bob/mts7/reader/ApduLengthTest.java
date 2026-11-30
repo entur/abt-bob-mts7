@@ -558,4 +558,20 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// a valid MTB, so nothing shows that the card is not valid
 		assertThrows(IOException.class, () -> factory.create(new DefaultMts7Card(new SilentCard(mtb(participant10))), null));
 	}
+
+	@Test
+	public void testCardWhichStopsRespondingIsToBlameAlsoBeforeTheProcessorRuns() throws Exception {
+		// an executor which has not got to the processor when the card stops responding
+		List<Runnable> queued = new ArrayList<>();
+		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(queued::add), random());
+
+		// not a Mobile Ticket Bundle
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> factory.create(new DefaultMts7Card(new SilentCard(new byte[] { (byte) 0xA0 })), null));
+		assertInstanceOf(IOException.class, e.getSuppressed()[0]);
+
+		// the processing was run by the thread which waited for it, so the executor does not run it again
+		assertEquals(1, queued.size());
+		queued.get(0).run();
+	}
 }
