@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyTrustChainException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,6 +30,8 @@ import com.nimbusds.jose.crypto.impl.ECDSA;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyTrustChainException;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 

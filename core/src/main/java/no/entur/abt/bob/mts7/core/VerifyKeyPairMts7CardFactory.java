@@ -1,8 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
@@ -11,6 +8,9 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
