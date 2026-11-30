@@ -41,7 +41,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * <p>
  * The issuer keys say how fresh they are (see {@linkplain ParticipantPublicKeys}), if the supplier is told: when a set was loaded from its source
  * ({@linkplain #update(List, Instant)}), and when the source says that the set in use is still up to date ({@linkplain #confirmUpToDate(Instant)}). A policy
- * like {@linkplain UnknownIssuerKeyPolicy#blameCardIfConfirmedWithin(java.time.Duration, java.time.Clock)} goes by that.
+ * like {@linkplain UnknownIssuerKeyPolicy#blameCardIfConfirmedWithin(java.time.Duration)} goes by that.
  * <p>
  * Instances are thread safe.
  */

@@ -10,10 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -222,8 +220,8 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 		// by default the card, but not before a set has been loaded, as there are no keys then
 		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
-		assertTrue(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
-		assertFalse(defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+		assertTrue(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
+		assertFalse(defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
 
 		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
 		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
@@ -276,22 +274,22 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	public void testPolicyGoesByWhenTheIssuerKeysWereConfirmed() throws Exception {
 		Instant now = Instant.parse("2026-11-27T12:00:00Z");
 		Duration day = Duration.ofDays(1);
-		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, Clock.fixed(now, ZoneOffset.UTC));
+		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day);
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
 		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
 
 		// a set from a copy which was loaded from the source two days ago: a key which is not in it may be new
 		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey)), now.minus(day).minus(day));
-		assertFalse(isCardToBlame(supplier));
+		assertFalse(isCardToBlame(supplier, now));
 
 		// the source says that the set is still up to date
 		supplier.confirmUpToDate(now);
-		assertTrue(isCardToBlame(supplier));
+		assertTrue(isCardToBlame(supplier, now));
 	}
 
-	private static boolean isCardToBlame(UpdatableVerifyMts7CardFactorySupplier supplier) {
+	private static boolean isCardToBlame(UpdatableVerifyMts7CardFactorySupplier supplier, Instant now) {
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
-		return factory.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", supplier.getParticipantPublicKeys());
+		return factory.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", supplier.getParticipantPublicKeys(), now);
 	}
 
 	/**
