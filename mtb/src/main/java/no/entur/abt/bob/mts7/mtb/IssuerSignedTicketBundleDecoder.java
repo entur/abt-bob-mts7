@@ -11,6 +11,22 @@ import java.util.List;
  * The signed data is the same array without the signature. MTS1 (section 2.3) recommends the one-byte representation of the array, but requires decoders to
  * detect the representation which is used, as the issuer signs the array in the same representation as it assembles it. So the signed data is rebuilt in the
  * representation of the array, with the elements exactly as encoded, rather than encoded anew.
+ * <p>
+ * <b>Why not Jackson</b>
+ * <p>
+ * Data binding gives the content of the elements, but not how they were encoded (the width of the count of the array, a length which is longer than needed,
+ * the chunks of an indefinite length byte string), and the generator always writes the shortest representation, so the signed data cannot be had by encoding
+ * the elements again.
+ * <p>
+ * The streaming parser could be used to find where each element starts and ends, and it does so correctly for a well-formed array. But it accepts arrays which
+ * are not well-formed arrays of byte strings (as seen with Jackson 2.23.0, compared with this decoder on generated arrays):
+ * <ul>
+ * <li>tags are skipped without notice, before a byte string and before the break of an indefinite length array,</li>
+ * <li>a byte string with a length of 2<sup>31</sup> or more in four bytes (such as <code>5A D8000016</code>) is read as an empty byte string, and parsing goes
+ * on after the length.</li>
+ * </ul>
+ * To reject these, the first byte and the length of each element must be read from the encoded bytes anyway, which is what this decoder does. Where a token
+ * starts and which data items are skipped is also not something which Jackson promises to keep between versions.
  */
 
 class IssuerSignedTicketBundleDecoder {
