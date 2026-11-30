@@ -189,18 +189,44 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	@Test
-	public void testSignsInTheRepresentationOfTheIssuerSignedTicketBundle() throws Exception {
-		// MTS1 section 2.3: the same representation of the array when signing as when assembling, which has one element more (the signature)
+	public void testWritesInTheRepresentationOfTheSignedData() throws Exception {
+		// MTS1 section 2.3: the same representation of the array when assembling as when signing, with one element more (the signature)
 		assertRepresentation(2, "82", "83");
 		assertRepresentation(22, "96", "97");
-		assertRepresentation(23, "9817", "9818");
 		assertRepresentation(254, "98fe", "98ff");
-		assertRepresentation(255, "9900ff", "990100");
+	}
+
+	@Test
+	public void testRejectsBundleWhoseRepresentationCannotHoldTheSignature() throws Exception {
+		// the shortest representation of the signed data has no room for one element more
+		for (int count : new int[] { 23, 255 }) {
+			MobileTicketBundle bundle = new MobileTicketBundle(emptyMaps(count), new byte[] { 1 }, null);
+
+			assertThrows(IllegalArgumentException.class, () -> writer.write(bundle), Integer.toString(count));
+		}
+	}
+
+	@Test
+	public void testWritesParsedBundleWithTheCountInAnExtraByte() throws Exception {
+		// 23 signed elements, which the issuer signed with the count in an extra byte (98 17), as the bundle needs that (98 18)
+		StringBuilder p = new StringBuilder("9818");
+		for (int i = 0; i < 23; i++) {
+			p.append("41a0");
+		}
+		p.append("4101");
+
+		Map<String, Object> container = new LinkedHashMap<>();
+		container.put("v", new CBORMapper().writeValueAsBytes(MobileTicketBundle.MAJOR_VERSION));
+		container.put("p", Hex.decode(p.toString()));
+		MobileTicketBundle parsed = parser.parse(new CBORMapper().writeValueAsBytes(container));
+
+		assertEquals(ArrayRepresentation.TWO_BYTES, parsed.getRepresentation());
+		assertTrue(Hex.toString(parsed.getSignedData()).startsWith("9817"));
+		assertEquals(p.toString(), Hex.toString(new CBORMapper().readTree(writer.write(parsed)).get("p").binaryValue()));
 	}
 
 	private void assertRepresentation(int count, String signedDataHeader, String bundleHeader) throws Exception {
-		byte[][] signedElements = new byte[count][];
-		Arrays.fill(signedElements, MobileTicketBundleWriter.emptyTicketBundle());
+		byte[][] signedElements = emptyMaps(count);
 
 		byte[] signedData = writer.writeSignedData(signedElements);
 		assertTrue(Hex.toString(signedData).startsWith(signedDataHeader), signedDataHeader);
@@ -210,6 +236,12 @@ public class MobileTicketBundleWriterTest {
 		assertTrue(Hex.toString(p).startsWith(bundleHeader), bundleHeader);
 
 		assertArrayEquals(signedData, parser.parse(encoded).getSignedData());
+	}
+
+	private static byte[][] emptyMaps(int count) {
+		byte[][] elements = new byte[count][];
+		Arrays.fill(elements, MobileTicketBundleWriter.emptyTicketBundle());
+		return elements;
 	}
 
 	@Test

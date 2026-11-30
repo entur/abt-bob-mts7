@@ -132,34 +132,9 @@ public class IccPublicKeyBuilderTest {
 					builder.withSignedData(elements[i], 0, elements[i].length);
 				}
 
-				assertArrayEquals(signedData(elements), builder.getSignedData(), "count " + count + ", length " + length);
+				assertArrayEquals(CBOR.writeValueAsBytes(elements), builder.getSignedData(), "count " + count + ", length " + length);
 			}
 		}
-	}
-
-	/**
-	 * The array of byte strings in the representation of the Issuer Signed Ticket Bundle, which has one element more (the signature): MTS1 section 2.3
-	 * requires the same representation when signing as when assembling. So the count is in the next wider representation where the signature is the element
-	 * which no longer fits: 23 in one more byte (98 17, as 24 is 98 18), and 255 in two more bytes (99 00 ff, as 256 is 99 01 00).
-	 */
-
-	private static byte[] signedData(byte[][] elements) throws Exception {
-		byte[] shortest = CBOR.writeValueAsBytes(elements);
-		byte[] header;
-		int shortestHeaderLength;
-		if (elements.length == 23) {
-			header = new byte[] { (byte) 0x98, 0x17 };
-			shortestHeaderLength = 1; // 97
-		} else if (elements.length == 255) {
-			header = new byte[] { (byte) 0x99, 0x00, (byte) 0xFF };
-			shortestHeaderLength = 2; // 98 ff
-		} else {
-			return shortest;
-		}
-		byte[] result = new byte[header.length + shortest.length - shortestHeaderLength];
-		System.arraycopy(header, 0, result, 0, header.length);
-		System.arraycopy(shortest, shortestHeaderLength, result, header.length, shortest.length - shortestHeaderLength);
-		return result;
 	}
 
 	@Test

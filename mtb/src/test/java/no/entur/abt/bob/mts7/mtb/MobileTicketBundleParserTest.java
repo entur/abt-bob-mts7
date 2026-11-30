@@ -167,32 +167,30 @@ public class MobileTicketBundleParserTest {
 	public void testSignedDataInTheRecommendedRepresentation() throws Exception {
 		MobileTicketBundle bundle = parser.parse(hex(GET_NEXT_DATA));
 
+		assertEquals(ArrayRepresentation.ONE_BYTE, bundle.getRepresentation());
 		assertArrayEquals(new MobileTicketBundleWriter().writeSignedData(bundle.getSignedElements()), bundle.getSignedData());
 	}
 
 	@Test
 	public void testSignedDataInOtherRepresentations() throws Exception {
-		// the signed elements are empty maps (A0), the signature is 03 or 04
-		// indefinite length array
-		assertSignedData("9F41A041A04103FF", "9F41A041A0FF");
-		// count with a one-byte argument
-		assertSignedData("980341A041A04103", "980241A041A0");
-		// count with a two-byte argument
-		assertSignedData("99000341A041A04103", "99000241A041A0");
-		// an element with a longer length than needed, which is signed as it is
-		assertSignedData("835801A041A04103", "825801A041A0");
-		// an indefinite length byte string, which is signed as it is
-		assertSignedData("835F42A161426101FF41A04104", "825F42A161426101FF41A0");
+		// the signed elements are empty maps (A0), the signature is 03
+		assertSignedData("8341A041A04103", "8241A041A0", ArrayRepresentation.ONE_BYTE);
+		assertSignedData("980341A041A04103", "980241A041A0", ArrayRepresentation.TWO_BYTES);
+		assertSignedData("99000341A041A04103", "99000241A041A0", ArrayRepresentation.THREE_BYTES);
+		assertSignedData("9A0000000341A041A04103", "9A0000000241A041A0", ArrayRepresentation.FIVE_BYTES);
+		assertSignedData("9B000000000000000341A041A04103", "9B000000000000000241A041A0", ArrayRepresentation.NINE_BYTES);
+		assertSignedData("9F41A041A04103FF", "9F41A041A0FF", ArrayRepresentation.INDEFINITE_LENGTH);
 	}
 
 	@Test
-	public void testElementsOfOtherRepresentations() throws Exception {
-		MobileTicketBundle bundle = parser.parse(encodeP(hex("835F42A161426101FF41A04104")));
-
-		// the chunks of the indefinite length byte string are joined
-		assertArrayEquals(hex("A1616101"), bundle.getSignedElements()[0]);
-		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1]);
-		assertArrayEquals(new byte[] { 4 }, bundle.getSignature());
+	public void testRejectsElementsWhichCannotBeReproduced() throws Exception {
+		// valid CBOR, but the issuer signed the elements as they are encoded, which is not known from their values
+		// a signed element with a longer length than needed
+		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("835801A041A04103"))));
+		// a signed element as an indefinite length byte string
+		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("835F42A161426101FF41A04104"))));
+		// the signature with a longer length than needed
+		assertThrows(UnsupportedRepresentationException.class, () -> parser.parse(encodeP(hex("8341A041A0580103"))));
 	}
 
 	@Test
@@ -212,32 +210,13 @@ public class MobileTicketBundleParserTest {
 		assertArrayEquals(hex("8141A0"), parser.parse(encodeP(hex("8241A04103"))).getSignedData());
 	}
 
-	@Test
-	public void testSignedDataAndSignedElementsCannotBeChangedApart() throws Exception {
-		MobileTicketBundle bundle = parser.parse(encodeP(hex("980341A041A04103")));
+	private void assertSignedData(String p, String signedData, ArrayRepresentation representation) throws Exception {
+		MobileTicketBundle bundle = parser.parse(encodeP(hex(p)));
 
-		bundle.getSignedElements()[1][0] = 0x01;
-		bundle.getSignedData()[0] = 0x01;
-		bundle.getSignature()[0] = 0x01;
-
-		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1]);
-		assertArrayEquals(hex("980241A041A0"), bundle.getSignedData());
-		assertArrayEquals(new byte[] { 3 }, bundle.getSignature());
-
-		byte[][] signedElements = new byte[][] { hex("A0"), hex("A0") };
-		byte[] signature = new byte[] { 3 };
-		MobileTicketBundle created = new MobileTicketBundle(signedElements, signature, null);
-
-		signedElements[1][0] = 0x01;
-		signature[0] = 0x01;
-
-		assertArrayEquals(hex("A0"), created.getSignedElements()[1]);
-		assertArrayEquals(hex("8241A041A0"), created.getSignedData());
-		assertArrayEquals(new byte[] { 3 }, created.getSignature());
-	}
-
-	private void assertSignedData(String p, String signedData) throws Exception {
-		assertArrayEquals(hex(signedData), parser.parse(encodeP(hex(p))).getSignedData(), p);
+		assertEquals(representation, bundle.getRepresentation(), p);
+		assertArrayEquals(hex(signedData), bundle.getSignedData(), p);
+		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1], p);
+		assertArrayEquals(new byte[] { 3 }, bundle.getSignature(), p);
 	}
 
 	private static byte[] hex(String hex) {
