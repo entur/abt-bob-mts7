@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
+import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 

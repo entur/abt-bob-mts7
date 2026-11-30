@@ -1,6 +1,7 @@
-package no.entur.abt.bob.mts7.core;
+package no.entur.abt.bob.mts7.core.exception;
 
 import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.core.Mts7Card;
 
 public class UnableToVerifyKeyPairException extends Mts7Exception {
 

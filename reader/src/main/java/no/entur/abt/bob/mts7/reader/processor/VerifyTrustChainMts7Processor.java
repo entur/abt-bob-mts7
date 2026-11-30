@@ -10,10 +10,10 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
-import no.entur.abt.bob.mts7.core.UnableToConstructIccKeyException;
-import no.entur.abt.bob.mts7.core.UnableToConstructThumbprintKeyException;
-import no.entur.abt.bob.mts7.core.UnableToVerifyKeyPairException;
-import no.entur.abt.bob.mts7.core.UnableToVerifyTrustChainException;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyTrustChainException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyBuilder;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;

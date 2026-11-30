@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.reader.processor;
 
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.core.Mts7Card;
-import no.entur.abt.bob.mts7.core.UnableToVerifyKeyPairException;
-import no.entur.abt.bob.mts7.core.UnableToVerifyTrustChainException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.core.exception.UnableToVerifyTrustChainException;
 
 public interface Mts7Processor extends Runnable {
 
