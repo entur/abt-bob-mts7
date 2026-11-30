@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
 import java.security.Provider;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -22,7 +23,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 
 /**
  * Holds the current {@linkplain VerifyMts7CardFactory}, which verifies MTS7 cards against the issuer public keys (root keys) of a participant metadata set, and
- * replaces it when a new set is loaded (see {@linkplain #update(List)}).
+ * replaces it when a new set is loaded (see {@linkplain #update(List, Instant)}).
  * <p>
  * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so no
  * card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set
@@ -37,6 +38,10 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * <li>more than a maximum number of its issuer keys cannot be used, so that a few keys which cannot be used do not stop an update, but many do.</li>
  * </ul>
  * A card whose issuer key cannot be used is a problem with the verifier ({@linkplain UnableToConstructIssuerKeyException}), not an invalid card.
+ * <p>
+ * The issuer keys say how fresh they are (see {@linkplain ParticipantPublicKeys}), if the supplier is told: when a set was loaded from its source
+ * ({@linkplain #update(List, Instant)}), and when the source says that the set in use is still up to date ({@linkplain #confirmUpToDate(Instant)}). A policy
+ * like {@linkplain UnknownIssuerKeyPolicy#blameCardIfConfirmedWithin(java.time.Duration)} goes by that.
  * <p>
  * Instances are thread safe.
  */
@@ -197,7 +202,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		this.maximumInvalidKeys = maximumInvalidKeys;
 		this.minimumParticipants = minimumParticipants;
 		this.requiredParticipants = Collections.unmodifiableSet(new TreeSet<>(requiredParticipants));
-		this.current = build(null);
+		this.current = build(null, null);
 	}
 
 	/**
@@ -247,20 +252,39 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * Use a newly loaded participant metadata set. Nothing changes if the set is equal to the one in use.
-	 * <p>
-	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
+	 * Use a participant metadata set, without saying when it was loaded from its source, so the issuer keys do not say how fresh they are. Nothing changes if
+	 * the set is equal to the one in use.
 	 *
 	 * @param participants the participants of the (verified) set
 	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
+	 * @see #update(List, Instant)
 	 */
 
-	public synchronized void update(List<ParticipantMetadata> participants) {
+	public void update(List<ParticipantMetadata> participants) {
+		update(participants, null);
+	}
+
+	/**
+	 * Use a participant metadata set. If the set is equal to the one in use, the issuer keys in use are kept, and (if the time is given) noted to be still up
+	 * to date at that time.
+	 * <p>
+	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
+	 *
+	 * @param participants       the participants of the (verified) set
+	 * @param loadedFromSourceAt when the set was loaded from its source (downloaded), or null if not known. For a set which is read from a copy which was
+	 *                           stored earlier, it is when that copy was loaded from the source, not now.
+	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
+	 */
+
+	public synchronized void update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
 		if (participants.equals(current.participants)) {
 			LOGGER.debug("Participant metadata unchanged, keeping the issuer keys in use");
+			if (loadedFromSourceAt != null) {
+				current.keys.confirmUpToDate(loadedFromSourceAt);
+			}
 			return;
 		}
-		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)));
+		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)), loadedFromSourceAt);
 
 		int valid = 0;
 		int invalid = 0;
@@ -308,13 +332,29 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @param participants the set, or null if none has been loaded yet
+	 * Note that the source said that the set in use is still up to date, for example because the participant metadata has not been modified since it was
+	 * loaded. Nothing happens before a set has been loaded.
+	 *
+	 * @param checkedAt when the source said so
 	 */
 
-	private Current build(List<ParticipantMetadata> participants) {
+	public synchronized void confirmUpToDate(Instant checkedAt) {
+		Objects.requireNonNull(checkedAt, "checkedAt");
+		if (current.participants != null) {
+			current.keys.confirmUpToDate(checkedAt);
+		}
+	}
+
+	/**
+	 * @param participants       the set, or null if none has been loaded yet
+	 * @param loadedFromSourceAt when the set was loaded from its source, or null if not known
+	 */
+
+	private Current build(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
 		try {
 			ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
 					.withProvider(provider)
+					.withLoadedFromSourceAt(loadedFromSourceAt)
 					.withParticipants(withKeysOnly(participants != null ? participants : Collections.<ParticipantMetadata>emptyList()))
 					.build();
 			// never trust unknown root keys, not even before a set has been loaded. Until then there are no keys, which is not the fault of the card

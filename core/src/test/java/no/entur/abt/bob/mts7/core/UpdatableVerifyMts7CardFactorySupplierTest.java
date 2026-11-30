@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
@@ -224,6 +225,71 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
 		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
+	}
+
+	@Test
+	public void testIssuerKeysSayWhenTheSetWasLoadedFromItsSource() throws Exception {
+		Instant loaded = Instant.parse("2026-11-27T12:00:00Z");
+		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+		ECKey twelveKey = new ECKeyGenerator(Curve.P_256).keyID("12:1").generate();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+
+		// nothing to confirm before a set has been loaded
+		supplier.confirmUpToDate(loaded);
+		assertNull(supplier.getParticipantPublicKeys().getConfirmedUpToDateAt());
+
+		// without a time, the keys do not say how fresh they are
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
+		assertNull(supplier.getParticipantPublicKeys().getLoadedFromSourceAt());
+		assertNull(supplier.getParticipantPublicKeys().getConfirmedUpToDateAt());
+
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)), loaded);
+		ParticipantPublicKeys keys = supplier.getParticipantPublicKeys();
+		assertEquals(loaded, keys.getLoadedFromSourceAt());
+		assertNull(keys.getCheckedUpToDateAt());
+		assertEquals(loaded, keys.getConfirmedUpToDateAt());
+
+		// the same set again: the keys in use are kept, and are still up to date
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)), loaded.plusSeconds(60));
+		assertSame(keys, supplier.getParticipantPublicKeys());
+		assertEquals(loaded, keys.getLoadedFromSourceAt());
+		assertEquals(loaded.plusSeconds(60), keys.getCheckedUpToDateAt());
+
+		// the same set again without a time does not confirm anything
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)));
+		assertEquals(loaded.plusSeconds(60), keys.getConfirmedUpToDateAt());
+
+		// the source says that nothing has changed
+		supplier.confirmUpToDate(loaded.plusSeconds(120));
+		assertSame(keys, supplier.getParticipantPublicKeys());
+		assertEquals(loaded.plusSeconds(120), keys.getConfirmedUpToDateAt());
+
+		// a set which is refused does not confirm the keys in use
+		assertThrows(IllegalArgumentException.class, () -> supplier.update(Arrays.asList(participant(11, "Eleven", new ECKey[0])), loaded.plusSeconds(180)));
+		assertSame(keys, supplier.getParticipantPublicKeys());
+		assertEquals(loaded.plusSeconds(120), keys.getConfirmedUpToDateAt());
+	}
+
+	@Test
+	public void testPolicyGoesByWhenTheIssuerKeysWereConfirmed() throws Exception {
+		Instant now = Instant.parse("2026-11-27T12:00:00Z");
+		Duration day = Duration.ofDays(1);
+		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day);
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
+		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+
+		// a set from a copy which was loaded from the source two days ago: a key which is not in it may be new
+		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey)), now.minus(day).minus(day));
+		assertFalse(isCardToBlame(supplier, now));
+
+		// the source says that the set is still up to date
+		supplier.confirmUpToDate(now);
+		assertTrue(isCardToBlame(supplier, now));
+	}
+
+	private static boolean isCardToBlame(UpdatableVerifyMts7CardFactorySupplier supplier, Instant now) {
+		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
+		return factory.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", supplier.getParticipantPublicKeys(), now);
 	}
 
 	/**

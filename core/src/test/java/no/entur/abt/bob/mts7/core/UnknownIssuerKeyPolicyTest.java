@@ -45,6 +45,28 @@ public class UnknownIssuerKeyPolicyTest {
 	}
 
 	@Test
+	public void testBlameCardIfTheKeysWereConfirmedWithin() throws Exception {
+		Duration day = Duration.ofDays(1);
+		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day);
+
+		// keys which do not say when they were loaded may be out of date
+		assertFalse(policy.isCardToBlame(10, "10:1", keys(), NOW));
+
+		// loaded from the source recently, so the card is to blame
+		assertTrue(policy.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(NOW.minus(day)).build(), NOW));
+
+		// loaded from the source too long ago, however recently the keys were built here (as from a copy which was stored earlier)
+		ParticipantPublicKeys old = ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(NOW.minus(day).minusSeconds(1)).withLoadedLocallyAt(NOW).build();
+		assertFalse(policy.isCardToBlame(10, "10:1", old, NOW));
+
+		// until the source says that they are still up to date: the same policy and the same keys
+		old.confirmUpToDate(NOW.minus(Duration.ofHours(1)));
+		assertTrue(policy.isCardToBlame(10, "10:1", old, NOW));
+
+		assertThrows(IllegalArgumentException.class, () -> UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(-1)));
+	}
+
+	@Test
 	public void testAnd() throws Exception {
 		UnknownIssuerKeyPolicy card = UnknownIssuerKeyPolicy.blameCard();
 		UnknownIssuerKeyPolicy keys = UnknownIssuerKeyPolicy.blameKeys();
