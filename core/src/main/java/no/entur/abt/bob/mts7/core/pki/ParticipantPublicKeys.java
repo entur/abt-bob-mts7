@@ -1,14 +1,17 @@
 package no.entur.abt.bob.mts7.core.pki;
 
 import java.security.Provider;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
@@ -21,6 +24,15 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
  * Instances are thread safe, so a single instance should be shared by all threads. The keys are created when first used; see {@linkplain #createKeys()} (or
  * {@linkplain no.entur.abt.bob.mts7.core.warmup.Mts7Warmup}) for creating them in advance, and {@linkplain #getIssuers()} with
  * {@linkplain Issuer#getUnsupportedKeys()} for the keys whose type is not supported.
+ * <p>
+ * The keys also say how fresh they are, for whoever must decide whether a key which is not among them is missing because the keys are out of date (see
+ * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}):
+ * <ul>
+ * <li>{@linkplain #getLoadedFromSourceAt()}: when the keys were loaded from their source (the participant metadata as it was downloaded),</li>
+ * <li>{@linkplain #getCheckedUpToDateAt()}: when the source last said that the keys are still up to date,</li>
+ * <li>{@linkplain #getLoadedLocallyAt()}: when these keys were built here, for example from a copy which was stored earlier.</li>
+ * </ul>
+ * The times of the source are given by whoever loads the keys, and are null if not given.
  * 
  */
 
@@ -34,6 +46,29 @@ public class ParticipantPublicKeys {
 
 		private List<ParticipantMetadata> items = new ArrayList<>();
 		private Provider provider;
+		private Instant loadedFromSourceAt;
+		private Instant loadedLocallyAt;
+
+		/**
+		 * @param loadedFromSourceAt when the participants were loaded from their source (downloaded), or null if not known. For participants which are read
+		 *                           from a copy which was stored earlier, it is when that copy was loaded from the source.
+		 * @return this builder
+		 */
+
+		public Builder withLoadedFromSourceAt(Instant loadedFromSourceAt) {
+			this.loadedFromSourceAt = loadedFromSourceAt;
+			return this;
+		}
+
+		/**
+		 * @param loadedLocallyAt when the keys are built here, or null for now
+		 * @return this builder
+		 */
+
+		public Builder withLoadedLocallyAt(Instant loadedLocallyAt) {
+			this.loadedLocallyAt = loadedLocallyAt;
+			return this;
+		}
 
 		public Builder withProvider(Provider provider) {
 			this.provider = provider;
@@ -72,7 +107,7 @@ public class ParticipantPublicKeys {
 				keys.put(p.getPid(), key);
 			}
 
-			return new ParticipantPublicKeys(keys);
+			return new ParticipantPublicKeys(keys, loadedFromSourceAt, loadedLocallyAt != null ? loadedLocallyAt : Instant.now());
 		}
 	}
 
@@ -274,8 +309,81 @@ public class ParticipantPublicKeys {
 
 	private final Map<Long, Issuer> keys;
 
+	private final Instant loadedFromSourceAt;
+	private final Instant loadedLocallyAt;
+	// changes without the keys changing, each time the source says that they are still up to date
+	private final AtomicReference<Instant> checkedUpToDateAt = new AtomicReference<>();
+
 	public ParticipantPublicKeys(Map<Long, Issuer> keys) {
+		this(keys, null, Instant.now());
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @param keys               the issuers, by participant id
+	 * @param loadedFromSourceAt when the keys were loaded from their source, or null if not known
+	 * @param loadedLocallyAt    when the keys were built here
+	 */
+
+	public ParticipantPublicKeys(Map<Long, Issuer> keys, Instant loadedFromSourceAt, Instant loadedLocallyAt) {
 		this.keys = keys;
+		this.loadedFromSourceAt = loadedFromSourceAt;
+		this.loadedLocallyAt = Objects.requireNonNull(loadedLocallyAt, "loadedLocallyAt");
+	}
+
+	/**
+	 * @return when the keys were loaded from their source (downloaded), or null if not known
+	 */
+
+	public Instant getLoadedFromSourceAt() {
+		return loadedFromSourceAt;
+	}
+
+	/**
+	 * @return when the source last said that the keys are still up to date (see {@linkplain #confirmUpToDate(Instant)}), or null if never
+	 */
+
+	public Instant getCheckedUpToDateAt() {
+		return checkedUpToDateAt.get();
+	}
+
+	/**
+	 * @return when these keys were built here. This says nothing about whether they are up to date: they may be from a copy which was stored long ago.
+	 */
+
+	public Instant getLoadedLocallyAt() {
+		return loadedLocallyAt;
+	}
+
+	/**
+	 * When the keys were last known to be the keys of the source: the later of when they were loaded from it, and when it last said that they are still up to
+	 * date.
+	 *
+	 * @return when the keys were last confirmed to be up to date, or null if never
+	 */
+
+	public Instant getConfirmedUpToDateAt() {
+		Instant checked = checkedUpToDateAt.get();
+		if (loadedFromSourceAt == null) {
+			return checked;
+		}
+		if (checked == null || loadedFromSourceAt.isAfter(checked)) {
+			return loadedFromSourceAt;
+		}
+		return checked;
+	}
+
+	/**
+	 * Note that the source said that the keys are still up to date, for example because the participant metadata has not been modified, or was downloaded
+	 * again and is the same.
+	 *
+	 * @param checkedAt when the source said so; an earlier time than the latest so far is ignored
+	 */
+
+	public void confirmUpToDate(Instant checkedAt) {
+		Objects.requireNonNull(checkedAt, "checkedAt");
+		checkedUpToDateAt.accumulateAndGet(checkedAt, (current, given) -> current == null || given.isAfter(current) ? given : current);
 	}
 
 	/**

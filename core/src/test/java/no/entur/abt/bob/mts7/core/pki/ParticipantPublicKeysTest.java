@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -342,4 +343,57 @@ public class ParticipantPublicKeysTest {
 		assertEquals(List.of(), participantPublicKeys.getIssuer(99).getUnsupportedKeys());
 	}
 
+	@Test
+	public void testTimesAreNotKnownUnlessGiven() throws Exception {
+		Instant before = Instant.now();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().build();
+
+		assertNull(keys.getLoadedFromSourceAt());
+		assertNull(keys.getCheckedUpToDateAt());
+		assertNull(keys.getConfirmedUpToDateAt());
+
+		// built now
+		assertFalse(keys.getLoadedLocallyAt().isBefore(before));
+		assertFalse(keys.getLoadedLocallyAt().isAfter(Instant.now()));
+	}
+
+	@Test
+	public void testConfirmedUpToDateIsTheLaterOfLoadedFromSourceAndCheckedUpToDate() throws Exception {
+		Instant loaded = Instant.parse("2026-11-27T12:00:00Z");
+		Instant local = loaded.plusSeconds(3600);
+
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(loaded).withLoadedLocallyAt(local).build();
+		assertEquals(loaded, keys.getLoadedFromSourceAt());
+		assertEquals(local, keys.getLoadedLocallyAt());
+		assertNull(keys.getCheckedUpToDateAt());
+		// building the keys here does not confirm them
+		assertEquals(loaded, keys.getConfirmedUpToDateAt());
+
+		// a check from before the keys were loaded does not count for more than loading them
+		keys.confirmUpToDate(loaded.minusSeconds(60));
+		assertEquals(loaded.minusSeconds(60), keys.getCheckedUpToDateAt());
+		assertEquals(loaded, keys.getConfirmedUpToDateAt());
+
+		keys.confirmUpToDate(loaded.plusSeconds(60));
+		assertEquals(loaded.plusSeconds(60), keys.getCheckedUpToDateAt());
+		assertEquals(loaded.plusSeconds(60), keys.getConfirmedUpToDateAt());
+		assertEquals(loaded, keys.getLoadedFromSourceAt());
+
+		// never back in time
+		keys.confirmUpToDate(loaded.plusSeconds(30));
+		assertEquals(loaded.plusSeconds(60), keys.getCheckedUpToDateAt());
+
+		assertThrows(NullPointerException.class, () -> keys.confirmUpToDate(null));
+	}
+
+	@Test
+	public void testCheckedUpToDateWithoutLoadedFromSource() throws Exception {
+		Instant checked = Instant.parse("2026-11-27T12:00:00Z");
+
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().build();
+		keys.confirmUpToDate(checked);
+
+		assertNull(keys.getLoadedFromSourceAt());
+		assertEquals(checked, keys.getConfirmedUpToDateAt());
+	}
 }

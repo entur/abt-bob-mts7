@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
+import java.time.Instant;
+import java.util.Objects;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
@@ -14,6 +16,7 @@ import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
@@ -57,6 +60,7 @@ public class VerifyMts7CardFactory {
 	protected final ThumbprintFactory thumbprintFactory;
 	protected final ParticipantPublicKeys participantPublicKeys;
 	protected final boolean trustUnknownRootKeys;
+	protected final UnknownIssuerKeyPolicy unknownIssuerKeyPolicy;
 
 	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys) throws NoSuchAlgorithmException {
 		this(participantPublicKeys, null);
@@ -72,6 +76,21 @@ public class VerifyMts7CardFactory {
 
 	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, Provider provider) throws NoSuchAlgorithmException {
 		this(participantPublicKeys, provider, false);
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
+	 * @param provider               security provider (for signatures and digests), or null for the default
+	 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys
+	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
+	 */
+
+	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy)
+			throws NoSuchAlgorithmException {
+		this(participantPublicKeys, false, unknownIssuerKeyPolicy, new IccPublicKeyFactory(provider), new Mts7CardEnricher(), new CBORMapper(),
+				new ThumbprintFactory(provider));
 	}
 
 	/**
@@ -116,8 +135,26 @@ public class VerifyMts7CardFactory {
 
 	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory iccPublicKeyFactory,
 			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCard(), iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
+	}
+
+	/**
+	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
+	 *
+	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
+	 * @param trustUnknownRootKeys   whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
+	 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys (unless trustUnknownRootKeys)
+	 * @param iccPublicKeyFactory    factory for the public key of the card
+	 * @param enricher               card enricher
+	 * @param cborMapper             CBOR mapper
+	 * @param thumbprintFactory      thumbprint factory
+	 */
+
+	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy,
+			IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
 		this.participantPublicKeys = participantPublicKeys;
 		this.trustUnknownRootKeys = trustUnknownRootKeys;
+		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.iccPublicKeyFactory = iccPublicKeyFactory;
 		this.enricher = enricher;
 		this.cborMapper = cborMapper;
@@ -131,6 +168,14 @@ public class VerifyMts7CardFactory {
 
 	public boolean isTrustUnknownRootKeys() {
 		return trustUnknownRootKeys;
+	}
+
+	/**
+	 * @return who is to blame for a card whose issuer key is not among the issuer keys
+	 */
+
+	public UnknownIssuerKeyPolicy getUnknownIssuerKeyPolicy() {
+		return unknownIssuerKeyPolicy;
 	}
 
 	/**
@@ -172,7 +217,8 @@ public class VerifyMts7CardFactory {
 	 * @param card the payloads read from the card
 	 * @return the verified card
 	 * @throws UnknownIssuerKeyInvalidCardMts7Exception   if the issuer key of the certificate of the card is unknown (door 2, unless
-	 *                                                    <code>trustUnknownRootKeys</code>; a problem on the card side)
+	 *                                                    <code>trustUnknownRootKeys</code>; a problem on the card side), if the policy for unknown issuer
+	 *                                                    keys blames the card
 	 * @throws TrustChainInvalidCardMts7Exception         if the certificate of the card was not signed by a known issuer (door 2): the issuer signature is not
 	 *                                                    valid, its algorithm does not match the issuer key, or (as the subclass above) the issuer key is
 	 *                                                    unknown (a problem on the card side)
@@ -181,6 +227,8 @@ public class VerifyMts7CardFactory {
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is
 	 *                                                    missing or not as in MTS1 (a problem on the card side). This is also the superclass of the above, so
 	 *                                                    catch it for any problem on the card side.
+	 * @throws OutdatedIssuerKeysException                if the issuer key of the certificate of the card is unknown, and the policy for unknown issuer
+	 *                                                    keys says that the issuer keys may be out of date (a problem with the verifier)
 	 * @throws UnableToConstructIssuerKeyException        if the issuer key of the card is known, but could not be created, is not supported, or is not accepted
 	 *                                                    by the security provider (a problem with the verifier)
 	 * @throws NoSuchAlgorithmMts7Exception               if a signature algorithm is not available from the security provider (a problem with the verifier)
@@ -191,7 +239,7 @@ public class VerifyMts7CardFactory {
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
 	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
-	 *                                                    of the four above, so catch it for any problem with the verifier.
+	 *                                                    of the five above, so catch it for any problem with the verifier.
 	 */
 
 	public Mts7Card create(Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
@@ -254,8 +302,11 @@ public class VerifyMts7CardFactory {
 			// the card from the certificate as it is, and only check that the card has the private key for it (door 3), as
 			// VerifyKeyPairMts7CardFactory does. This does not say who issued the card, so the trust chain stays not verified.
 			iccPublicKey = iccPublicKeyFactory.create(header);
-		} else {
+		} else if (unknownIssuerKeyPolicy.isCardToBlame(iid, header.getKid(), participantPublicKeys, Instant.now())) {
 			throw new UnknownIssuerKeyInvalidCardMts7Exception(iid, header.getKid());
+		} else {
+			// our keys may be out of date
+			throw new OutdatedIssuerKeysException(iid, header.getKid());
 		}
 
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
