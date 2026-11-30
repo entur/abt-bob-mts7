@@ -25,6 +25,12 @@ public class MobileTicketBundleParserTest {
 	private final MobileTicketBundleParser parser = new MobileTicketBundleParser(CBOR);
 
 	@Test
+	public void testNullIsNotAMobileTicketBundle() {
+		// CBOR null, which the card can return as its MTB
+		org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> parser.parse(new byte[] { (byte) 0xF6 }));
+	}
+
+	@Test
 	public void testParseCard() throws Exception {
 		MobileTicketBundle bundle = parser.parse(Hex.decode(GET_NEXT_DATA));
 

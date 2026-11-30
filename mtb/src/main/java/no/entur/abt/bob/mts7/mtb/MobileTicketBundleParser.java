@@ -49,6 +49,10 @@ public class MobileTicketBundleParser {
 	public MobileTicketBundle parse(byte[] content) throws IOException {
 		EncodedMobileTicketBundle encoded = mobileTicketBundleReader.readValue(content);
 
+		if (encoded == null) {
+			// CBOR null
+			throw new IOException("Expected Mobile Ticket Bundle");
+		}
 		if (encoded.p == null) {
 			throw new IOException("Expected Issuer Signed Ticket Bundle (p)");
 		}

@@ -459,6 +459,10 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
 		assertArrayEquals(fromResponseApdu(SIGNATURE_RESPONSE), payloads.getInternalAuthenticateOutput());
 
+		// and the card is to blame if it does not return the application-related data to GET DATA either
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND,
+				wrongLength, getApplicationRelatedData, wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
 		// a card which did not say that there is more has not selected the application
 		byte[] extendedSelect = ByteArrayHexStringConverter.hexStringToByteArray("00A40400000006A000000781010000");
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(extendedSelect, wrongLength, GET_NEXT_DATA_COMMAND,
@@ -614,12 +618,45 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
 				GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
 
-		// nor a short Le, as the examples of GET (NEXT) DATA and GET RESPONSE in MTS7 have an extended Le
+		// a short Le which is rejected and sent again is not held against the card if it then returns the data
 		byte[] getNextDataShort = { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
 		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getNextDataShort, wrongLength,
 				getNextDataShort, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testWrongLengthWithNoOtherLengthsLeftIsCardProblem() throws Exception {
+		// A card which rejects a short Le of 00 as the last thing cannot be read, so it must not get away with blaming the reader for that.
+		byte[] wrongLength = { 0x67, 0x00 };
+		byte[] more = { 0x61, 0x00 };
+		byte[] getNextDataShort = { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
+		byte[] getApplicationRelatedData = ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00");
+		byte[] empty = { (byte) 0x90, 0x00 };
+
+		// the MTB: to every length, and to GET RESPONSE with every length
+		assertArrayEquals(getNextDataShort,
+				assertThrows(UnexpectedCardResponseException.class,
+						() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, wrongLength, getNextDataShort,
+								wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE))).getCommand());
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
+				GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND, wrongLength, GET_RESPONSE_SHORT_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND,
+				SIGNATURE_RESPONSE)));
+
+		// the signature, as a cloned card would to get around door 3
+		assertArrayEquals(GET_RESPONSE_SHORT_COMMAND, assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND,
+				SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, more, GET_RESPONSE_SHORT_COMMAND, wrongLength)))
+						.getCommand());
+
+		// the application-related data
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, empty, getApplicationRelatedData,
+				wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
+		// a reader which stopped at the extended length is still to blame
+		assertInstanceOf(InsufficientCardCommandsException.class,
+				factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
+						INTERNAL_AUTHENTICATE_COMMAND, more, GET_RESPONSE_COMMAND, wrongLength)).getInternalAuthenticateProblem());
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, wrongLength, getNextDataShort, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+				GET_NEXT_DATA_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
 	}
 
 	@Test

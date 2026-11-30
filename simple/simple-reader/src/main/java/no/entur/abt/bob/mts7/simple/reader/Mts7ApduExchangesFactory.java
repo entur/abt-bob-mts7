@@ -60,9 +60,9 @@ public class Mts7ApduExchangesFactory {
 	 * Read the card: select application, the application-related data if the select application response does not have it, the first MTB, and internal
 	 * authenticate.
 	 * <p>
-	 * A problem with the reader which does not stop the card from being checked is left to whoever checks it from the exchanges, so that a card which is not
-	 * valid is to blame for that, whatever else it did: if the rest of the select application response or the application-related data could not be retrieved,
-	 * the card is read on.
+	 * A card which is not valid is to blame for that, whatever else it did: if the rest of the select application response could not be retrieved, the card is
+	 * read on, and the application-related data retrieved with GET DATA. A card which rejects every length which a command can be sent with (6700) is to
+	 * blame for that, so that it cannot make itself unreadable and have the reader blamed.
 	 *
 	 * @param mts7Exchange              the card
 	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
@@ -146,12 +146,12 @@ public class Mts7ApduExchangesFactory {
 	 *
 	 * @param selectApplicationResponse the response, if select application has already been sent, otherwise null
 	 * @param card                      the card
-	 * @return the complete response, with the status word; or null if the card selected the application, but the rest of its response could not be retrieved
-	 *         (then the application-related data is to be retrieved with GET DATA)
+	 * @return the complete response, with the status word; or null if the card selected the application (61xx), but rejects GET RESPONSE with every length
+	 *         (then the application-related data is to be retrieved with GET DATA, and the card is to blame if it does not return it)
 	 * @throws IOException   if the card cannot be reached
 	 * @throws Mts7Exception if the card does not select the application ({@linkplain UnableToSelectApplicationException}, a problem on the card side), or the
-	 *                       command could not be sent with lengths which the card accepts ({@linkplain InsufficientCardCommandsException}, a problem with the
-	 *                       reader)
+	 *                       command was not sent again with lengths which the card accepts ({@linkplain InsufficientCardCommandsException}, a problem with
+	 *                       the reader)
 	 */
 
 	protected byte[] handleSelectApplication(byte[] selectApplicationResponse, DefaultMts7Exchange card) throws IOException, Mts7Exception {
@@ -163,6 +163,11 @@ public class Mts7ApduExchangesFactory {
 			// File Management Data, if the card returns it, possibly in parts (MTS7 section 2.1)
 			return transceiveAll(card, SELECT_BOB_COMMAND, selectApplicationResponse, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 		} catch (UnexpectedCardResponseException e) {
+			if ((e.getCommand()[1] & 0xFF) == 0xC0 && isWrongLength(e.getResponse())) {
+				// The card has selected the application (61xx), but rejects GET RESPONSE with every length. Only the application-related data is needed
+				// from the response, so the card gets to return it to GET DATA, and is to blame if it does not.
+				return null;
+			}
 			throw new UnableToSelectApplicationException(e.getCommand(), e.getResponse());
 		} catch (InsufficientCardCommandsException e) {
 			if ((e.getCommand()[1] & 0xFF) == 0xC0) {
@@ -182,7 +187,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param card the card
 	 * @return the response, with the status word, or null if it could not be retrieved
 	 * @throws IOException   if the card cannot be reached
-	 * @throws Mts7Exception if the card does not respond with success (a problem on the card side)
+	 * @throws Mts7Exception if the card does not respond with success, also if it rejects every length of the command (a problem on the card side)
 	 */
 
 	protected byte[] handleGetApplicationRelatedDataIfPossible(Mts7Exchange card) throws IOException, Mts7Exception {
@@ -218,21 +223,18 @@ public class Mts7ApduExchangesFactory {
 	 * @return the complete response: the payloads of all the parts, and the status word of the last part, which is success
 	 * @throws IOException                       if the card cannot be reached
 	 * @throws MalformedCardResponseException    if a response is shorter than a status word, which no card returns (a problem with the reader)
-	 * @throws UnexpectedCardResponseException   if the card does not respond with success, or keeps saying that there is more (a problem on the card side)
-	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept, and there are no other lengths to send
-	 *                                           it with (a problem with the reader)
+	 * @throws UnexpectedCardResponseException   if the card does not respond with success, keeps saying that there is more, or rejects a command with wrong
+	 *                                           length (6700) although there are no other lengths to send it with: a short Le of 00, or the Le which the card
+	 *                                           asked for (a problem on the card side)
+	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept, and it was not sent again with other
+	 *                                           lengths (a problem with the reader, which does not happen with the commands of this class)
 	 */
 
 	protected static byte[] transceiveAll(Mts7Exchange card, byte[] command, byte[] response, byte[] getResponseCommand)
 			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException, InsufficientCardCommandsException {
-		if (response == null) {
-			response = transceive(card, command);
-		}
-		byte[] again = getCommandAgain(command, response);
-		if (again != null) {
-			command = again;
-			response = transceive(card, command);
-		}
+		byte[][] exchange = transceiveWithLengths(card, command, response);
+		command = exchange[0];
+		response = exchange[1];
 		if (!isContinue(response)) {
 			checkSuccess(command, response);
 			return response;
@@ -249,13 +251,9 @@ public class Mts7ApduExchangesFactory {
 				throw new UnexpectedCardResponseException(command, response);
 			}
 
-			command = getResponseCommand;
-			response = transceive(card, command);
-			again = getCommandAgain(command, response);
-			if (again != null) {
-				command = again;
-				response = transceive(card, command);
-			}
+			exchange = transceiveWithLengths(card, getResponseCommand, null);
+			command = exchange[0];
+			response = exchange[1];
 		} while (isContinue(response));
 
 		checkSuccess(command, response);
@@ -265,24 +263,73 @@ public class Mts7ApduExchangesFactory {
 	}
 
 	/**
+	 * Send a command, and send it again with other lengths for as long as the card asks for that: with a short Le if the card rejects an extended one, and
+	 * with the exact Le if the card says which (6Cxx). A card which then rejects the Le which it asked for is to blame.
+	 *
+	 * @param card     the card
+	 * @param command  the command
+	 * @param response the response to the command, if it has already been sent, otherwise null
+	 * @return the command as it was last sent, and the response to it
+	 * @throws IOException                     if the card cannot be reached
+	 * @throws MalformedCardResponseException  if there is no response (a problem with the reader)
+	 * @throws UnexpectedCardResponseException if a response is shorter than a status word, or the card rejects the Le which it asked for (a problem on the
+	 *                                         card side)
+	 */
+
+	protected static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
+			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
+		if (response == null) {
+			response = transceive(card, command);
+		}
+		// at most twice: from an extended to a short length, and then with the exact Le
+		for (int i = 0; i < 2; i++) {
+			byte[] again = getCommandAgain(command, response);
+			if (again == null) {
+				break;
+			}
+			boolean asked = (response[0] & 0xFF) == 0x6C;
+			command = again;
+			response = transceive(card, command);
+			if (asked && response.length == 2 && ((response[0] & 0xFF) == 0x6C || isWrongLength(response))) {
+				// the card got the Le which it asked for
+				throw new UnexpectedCardResponseException(command, response);
+			}
+		}
+		return new byte[][] { command, response };
+	}
+
+	/**
 	 * Check that the card responded with success.
 	 *
 	 * @param command  the command
 	 * @param response the complete response to it
-	 * @throws UnexpectedCardResponseException   if not (a problem on the card side)
-	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept (6700), and there are no other lengths
-	 *                                           to send it with (a problem with the reader)
+	 * @throws UnexpectedCardResponseException   if not (a problem on the card side). That goes for wrong length (6700) too, if there are no other lengths to
+	 *                                           send the command with (see {@linkplain #hasNoOtherLengths(byte[])})
+	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept (6700), and there are other lengths to
+	 *                                           send it with (a problem with the reader)
 	 */
 
 	protected static void checkSuccess(byte[] command, byte[] response) throws UnexpectedCardResponseException, InsufficientCardCommandsException {
 		if (isSuccess(response)) {
 			return;
 		}
-		if (isWrongLength(response) && !hasExampleLengths(command)) {
-			throw new InsufficientCardCommandsException("Command rejected with wrong length (6700), and there are no other lengths to send it with", command,
-					response);
+		if (isWrongLength(response) && !hasExampleLengths(command) && !hasNoOtherLengths(command)) {
+			throw new InsufficientCardCommandsException("Command rejected with wrong length (6700), and not sent again with other lengths", command, response);
 		}
 		throw new UnexpectedCardResponseException(command, response);
+	}
+
+	/**
+	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
+	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card
+	 * which rejects that too cannot be read, and so is to blame.
+	 *
+	 * @param command the command
+	 * @return true if the command has a short Le of 00
+	 */
+
+	protected static boolean hasNoOtherLengths(byte[] command) {
+		return !isExtendedLength(command) && new CommandAPDU(command).getNe() == 256;
 	}
 
 	/**

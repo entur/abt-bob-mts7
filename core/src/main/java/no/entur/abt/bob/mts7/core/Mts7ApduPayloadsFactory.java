@@ -94,7 +94,9 @@ public class Mts7ApduPayloadsFactory {
 			// another application (MTS7 section 3.1.1)
 			throw new UnexpectedCardCommandException(select, first.getHead().getResponse());
 		}
-		InsufficientCardCommandsException selectProblem = checkChain(first);
+		// A card which rejects GET RESPONSE with every length after it selected the application (61xx) is not blamed for that here: only the
+		// application-related data is needed from the response, so the card gets to return it to GET DATA, and is to blame if it does not.
+		InsufficientCardCommandsException selectProblem = checkChain(first, false);
 		if (selectProblem != null && !first.hasContinue()) {
 			// The card did not execute select application, which everything else depends on. A card which said that there is more of its response (61xx)
 			// did, also if the rest could not be retrieved, as when it rejects the lengths of GET RESPONSE: the readers then read the card on.
@@ -343,11 +345,26 @@ public class Mts7ApduPayloadsFactory {
 	 * @return the problem with the reader if it did not retrieve all of the response: no GET RESPONSE after 61xx, or the command not sent again with other
 	 *         lengths when the card asked for it; null if it did
 	 * @throws MalformedCardCommandException   if a GET RESPONSE command is not as MTS7 specifies it (a problem with the reader)
-	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands, or
-	 *                                         asks for other lengths although it was sent the Le which it asked for (a problem on the card side)
+	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands,
+	 *                                         asks for other lengths although it was sent the Le which it asked for, or rejects the last command with wrong
+	 *                                         length (6700) although there are no other lengths to send it with (see
+	 *                                         {@linkplain #hasNoOtherLengths(byte[])}) (a problem on the card side)
 	 */
 
 	protected static InsufficientCardCommandsException checkChain(Chain chain) throws MalformedCardCommandException, UnexpectedCardResponseException {
+		return checkChain(chain, true);
+	}
+
+	/**
+	 * Check a chain, see {@linkplain #checkChain(Chain)}.
+	 *
+	 * @param chain         the chain
+	 * @param noLengthsLeft whether the card is to blame for rejecting the last command with wrong length (6700) when there are no other lengths to send it
+	 *                      with; if not, that is returned as a problem with the reader, for the caller to decide
+	 */
+
+	protected static InsufficientCardCommandsException checkChain(Chain chain, boolean noLengthsLeft)
+			throws MalformedCardCommandException, UnexpectedCardResponseException {
 		int getResponseCommands = 0;
 		for (Mts7ApduExchange exchange : chain.getExchanges()) {
 			if (isResponseCommand(exchange.getCommand())) {
@@ -367,6 +384,10 @@ public class Mts7ApduPayloadsFactory {
 		if (isAgain(last.getCommand(), last.getResponse())) {
 			if (chain.isSentAsAskedFor(chain.getExchanges().size() - 1)) {
 				// the card asks again, although it was sent the Le which it asked for
+				throw new UnexpectedCardResponseException(last.getCommand(), last.getResponse());
+			}
+			if (noLengthsLeft && isWrongLength(last.getResponse()) && hasNoOtherLengths(last.getCommand())) {
+				// the card rejects the last length which a reader can send the command with, so it cannot be read
 				throw new UnexpectedCardResponseException(last.getCommand(), last.getResponse());
 			}
 			return new InsufficientCardCommandsException(
@@ -423,6 +444,27 @@ public class Mts7ApduPayloadsFactory {
 			return apdu.getNe() == 256;
 		}
 		return false;
+	}
+
+	/**
+	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
+	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card
+	 * which rejects that too cannot be read, and so is to blame.
+	 *
+	 * @param command the command
+	 * @return true if the command has a short Le of 00
+	 */
+
+	protected static boolean hasNoOtherLengths(byte[] command) {
+		if (isExtendedLength(command)) {
+			return false;
+		}
+		try {
+			return new CommandAPDU(command).getNe() == 256;
+		} catch (RuntimeException e) {
+			// a malformed command, which is the fault of the reader anyway
+			return false;
+		}
 	}
 
 	/**

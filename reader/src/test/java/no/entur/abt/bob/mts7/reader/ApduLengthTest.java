@@ -195,14 +195,14 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWhichRejectsShortLength() throws Exception {
-		// not provably the fault of the card, as the examples of GET NEXT DATA in MTS7 have an extended Le, which the card need not support
+		// a card need not support an extended Le, but one which rejects a short Le of 00 too cannot be read, and must not get to blame the reader for that
 		WrongLengthCard card = new WrongLengthCard();
-		InsufficientCardCommandsException e = assertThrows(InsufficientCardCommandsException.class, () -> read(new DefaultMts7Card(card), random()));
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> read(new DefaultMts7Card(card), random()));
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
 		assertEquals(3, card.getCommands().size());
 
 		WrongLengthCard processorCard = new WrongLengthCard();
-		e = assertThrows(InsufficientCardCommandsException.class, () -> readWithProcessor(new DefaultMts7Card(processorCard), random()));
+		e = assertThrows(UnexpectedCardResponseException.class, () -> readWithProcessor(new DefaultMts7Card(processorCard), random()));
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
 		assertEquals(3, processorCard.getCommands().size());
 	}
@@ -446,8 +446,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	// a card which is not valid is to blame for that, whatever else it did
 
 	/**
-	 * A card without the application-related data in its select application response, which rejects GET DATA of it with wrong length, which it need not accept,
-	 * as MTS7 has no example of it.
+	 * A card without the application-related data in its select application response, which rejects GET DATA of it with wrong length, although there are no
+	 * other lengths to send it with.
 	 */
 
 	private static class WrongLengthApplicationRelatedDataCard extends SimulatedCard {
@@ -488,23 +488,21 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	}
 
 	@Test
-	public void testCardIsToBlameBeforeTheApplicationRelatedData() throws Exception {
+	public void testCardWhichDoesNotReturnTheApplicationRelatedDataIsToBlame() throws Exception {
 		byte[] empty = ByteArrayHexStringConverter.hexStringToByteArray("9000");
 
-		// the reader reads on, and the missing application-related data is only a problem with the reader if the card is valid
+		// every card has the application-related data, so a card which hides it is to blame, also if it has the private key
 		WrongLengthApplicationRelatedDataCard genuine = new WrongLengthApplicationRelatedDataCard(empty, lastResponse(participant10));
-		Mts7ApduExchanges exchanges = read(new DefaultMts7Card(genuine), MockRandomFactory.newInstance(participant10.getRandomValue()));
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
-		assertThrows(InsufficientCardCommandsException.class, () -> new VerifyKeyPairMts7CardFactory().create(payloads));
-		assertInstanceOf(InsufficientCardCommandsException.class,
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
+				() -> read(new DefaultMts7Card(genuine), MockRandomFactory.newInstance(participant10.getRandomValue())));
+		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, e.getCommand());
+		assertInstanceOf(UnexpectedCardResponseException.class,
 				verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(empty, lastResponse(participant10))));
 
-		// a cloned card is to blame
+		// and so is a cloned card
 		WrongLengthApplicationRelatedDataCard cloned = new WrongLengthApplicationRelatedDataCard(empty, clonedSignature());
-		Mts7ApduExchanges clonedExchanges = read(new DefaultMts7Card(cloned), MockRandomFactory.newInstance(participant10.getRandomValue()));
-		Mts7ApduPayloads clonedPayloads = new Mts7ApduPayloadsFactory().createCard(clonedExchanges);
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(clonedPayloads));
-		assertInstanceOf(KeyPairInvalidCardMts7Exception.class, verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(empty, clonedSignature())));
+		assertThrows(InvalidCardMts7Exception.class, () -> read(new DefaultMts7Card(cloned), MockRandomFactory.newInstance(participant10.getRandomValue())));
+		assertInstanceOf(InvalidCardMts7Exception.class, verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(empty, clonedSignature())));
 	}
 
 	@Test
