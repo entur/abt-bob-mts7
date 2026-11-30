@@ -25,6 +25,12 @@ public class MobileTicketBundleParserTest {
 	private final MobileTicketBundleParser parser = new MobileTicketBundleParser(CBOR);
 
 	@Test
+	public void testNullIsNotAMobileTicketBundle() {
+		// CBOR null, which the card can return as its MTB
+		org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> parser.parse(new byte[] { (byte) 0xF6 }));
+	}
+
+	@Test
 	public void testParseCard() throws Exception {
 		MobileTicketBundle bundle = parser.parse(Hex.decode(GET_NEXT_DATA));
 
@@ -108,6 +114,37 @@ public class MobileTicketBundleParserTest {
 		assertThrows(IOException.class, () -> parser.parse(encode(new byte[] { 1 })));
 	}
 
+	@Test
+	public void testRejectsNullElement() throws Exception {
+		// CBOR null instead of a byte string, as a signed element or as the signature
+		byte[] header = CBOR.writeValueAsBytes(header());
+		assertThrows(IOException.class, () -> parser.parse(encode(header, null, new byte[] { 1 })));
+		assertThrows(IOException.class, () -> parser.parse(encode(null, header, new byte[] { 1 })));
+		assertThrows(IOException.class, () -> parser.parse(encode(header, null)));
+	}
+
+	@Test
+	public void testSkipsElementWhichIsCborNull() throws Exception {
+		// a byte string with CBOR null in it is not an Issuer Signature Protected Header
+		byte[] cborNull = CBOR.writeValueAsBytes(null);
+
+		assertFalse(parser.parse(encode(cborNull, new byte[] { 1 })).hasIssuerSignatureProtectedHeader());
+
+		MobileTicketBundle bundle = parser.parse(encode(cborNull, CBOR.writeValueAsBytes(header()), new byte[] { 1 }));
+		assertEquals("10", bundle.getIssuerSignatureProtectedHeader().getIid());
+	}
+
+	@Test
+	public void testEmptyKidOrIidIsNoIssuerSignatureProtectedHeader() throws Exception {
+		Map<String, Object> emptyKid = header();
+		emptyKid.put("kid", "");
+		assertFalse(parser.parse(encode(CBOR.writeValueAsBytes(emptyKid), new byte[] { 1 })).hasIssuerSignatureProtectedHeader());
+
+		Map<String, Object> emptyIid = header();
+		emptyIid.put("iid", "");
+		assertFalse(parser.parse(encode(CBOR.writeValueAsBytes(emptyIid), new byte[] { 1 })).hasIssuerSignatureProtectedHeader());
+	}
+
 	private static Map<String, Object> header() {
 		Map<String, Object> tpk = new LinkedHashMap<>();
 		tpk.put("kty", "EC");
@@ -122,6 +159,110 @@ public class MobileTicketBundleParserTest {
 		header.put("miv", 6);
 		header.put("tpk", tpk);
 		return header;
+	}
+
+	// the representation (length encoding) of the Issuer Signed Ticket Bundle array (MTS1 section 2.3)
+
+	@Test
+	public void testSignedDataWithTheRecommendedArrayLengthEncoding() throws Exception {
+		MobileTicketBundle bundle = parser.parse(hex(GET_NEXT_DATA));
+
+		assertEquals(CborArrayLengthEncoding.ONE_BYTE, bundle.getArrayLengthEncoding());
+		assertArrayEquals(new MobileTicketBundleWriter().writeSignedData(bundle.getSignedElements()), bundle.getSignedData());
+	}
+
+	@Test
+	public void testSignedDataWithOtherArrayLengthEncodings() throws Exception {
+		// the signed elements are empty maps (A0), the signature is 03
+		assertSignedData("8341A041A04103", "8241A041A0", CborArrayLengthEncoding.ONE_BYTE);
+		assertSignedData("980341A041A04103", "980241A041A0", CborArrayLengthEncoding.TWO_BYTES);
+		assertSignedData("99000341A041A04103", "99000241A041A0", CborArrayLengthEncoding.THREE_BYTES);
+		assertSignedData("9A0000000341A041A04103", "9A0000000241A041A0", CborArrayLengthEncoding.FIVE_BYTES);
+		assertSignedData("9B000000000000000341A041A04103", "9B000000000000000241A041A0", CborArrayLengthEncoding.NINE_BYTES);
+		assertSignedData("9F41A041A04103FF", "9F41A041A0FF", CborArrayLengthEncoding.INDEFINITE_LENGTH);
+	}
+
+	@Test
+	public void testRejectsElementsWhichAreNotByteStringsAsMalformed() throws Exception {
+		// an array of integers or a text string, which Jackson would otherwise turn into bytes; malformed rather than unsupported
+		for (String p : new String[] { "8382010241A04103", "83624A0A41A04103", "83F641A04103" }) {
+			IOException e = assertThrows(IOException.class, () -> parser.parse(encodeP(hex(p))), p);
+			assertFalse(e instanceof UnsupportedElementEncodingException, p);
+		}
+	}
+
+	@Test
+	public void testSignedDataAndSignedElementsCannotBeChangedApart() throws Exception {
+		MobileTicketBundle bundle = parser.parse(encodeP(hex("980341A041A04103")));
+
+		bundle.getSignedElements()[1][0] = 0x01;
+		bundle.getSignature()[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1]);
+		assertArrayEquals(hex("980241A041A0"), bundle.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, bundle.getSignature());
+
+		byte[][] signedElements = new byte[][] { hex("A0"), hex("A0") };
+		byte[] signature = new byte[] { 3 };
+		MobileTicketBundle created = new MobileTicketBundle(signedElements, signature, null);
+
+		signedElements[1][0] = 0x01;
+		signature[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), created.getSignedElements()[1]);
+		assertArrayEquals(hex("8241A041A0"), created.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, created.getSignature());
+	}
+
+	@Test
+	public void testRejectsElementsWhichCannotBeReproduced() throws Exception {
+		// valid CBOR, but the issuer signed the elements as they are encoded, which is not known from their values
+		// a signed element with a longer length than needed
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("835801A041A04103"))));
+		// a signed element as an indefinite length byte string
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("835F42A161426101FF41A04104"))));
+		// the signature with a longer length than needed
+		assertThrows(UnsupportedElementEncodingException.class, () -> parser.parse(encodeP(hex("8341A041A0580103"))));
+	}
+
+	@Test
+	public void testRejectsMalformedIssuerSignedTicketBundle() throws Exception {
+		for (String p : new String[] { "", "A0", "41", "83410141", "9F41014102", "9C", "835A0000000141", "825F4101FF" }) {
+			assertThrows(IOException.class, () -> parser.parse(encodeP(hex(p))), p);
+		}
+	}
+
+	@Test
+	public void testTrailingBytesAfterIssuerSignedTicketBundleAreRejected() throws Exception {
+		// a data item after the array is not signed by the issuer
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("8241A0410300"))));
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("9F41A04103FF00"))));
+
+		// without it, the bundle is accepted
+		assertArrayEquals(hex("8141A0"), parser.parse(encodeP(hex("8241A04103"))).getSignedData());
+	}
+
+	private void assertSignedData(String p, String signedData, CborArrayLengthEncoding arrayLengthEncoding) throws Exception {
+		MobileTicketBundle bundle = parser.parse(encodeP(hex(p)));
+
+		assertEquals(arrayLengthEncoding, bundle.getArrayLengthEncoding(), p);
+		assertArrayEquals(hex(signedData), bundle.getSignedData(), p);
+		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1], p);
+		assertArrayEquals(new byte[] { 3 }, bundle.getSignature(), p);
+	}
+
+	private static byte[] hex(String hex) {
+		byte[] bytes = new byte[hex.length() / 2];
+		for (int i = 0; i < bytes.length; i++) {
+			bytes[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+		}
+		return bytes;
+	}
+
+	private static byte[] encodeP(byte[] p) throws Exception {
+		Map<String, Object> outer = new LinkedHashMap<>();
+		outer.put("p", p);
+		return CBOR.writeValueAsBytes(outer);
 	}
 
 	private static byte[] encode(byte[]... elements) throws Exception {

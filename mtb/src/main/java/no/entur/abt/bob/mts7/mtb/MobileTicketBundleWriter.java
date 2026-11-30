@@ -19,10 +19,11 @@ import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
  * <li>sign the output of {@linkplain #writeSignedData(byte[][])} for these elements,</li>
  * <li>encode the MTB Container using {@linkplain #write(MobileTicketBundle)}.</li>
  * </ol>
- * All output uses definite lengths and a fixed order of the parameters, so the encoding is stable byte for byte. This matters because the issuer signature
- * covers the encoded elements, and MTS1 section 2.3 requires the same representation to be used when signing as when assembling the Issuer Signed Ticket
- * Bundle. The CBOR generator is therefore used directly, as data binding writes maps with indefinite length. Text strings are NFC normalised, as recommended by
- * MTS1 section 2.3.
+ * Everything which this writer creates uses definite lengths and a fixed order of the parameters, so the encoding is stable byte for byte. A parsed bundle
+ * which is written again keeps the array length encoding of its Issuer Signed Ticket Bundle (see {@linkplain MobileTicketBundle#getArrayLengthEncoding()}).
+ * This matters because the issuer signature covers the encoded elements, and MTS1 section 2.3 requires the same representation to be used when signing as when
+ * assembling the Issuer Signed Ticket Bundle. The CBOR generator is therefore used directly, as data binding writes maps with indefinite length. Text strings
+ * are NFC normalised, as recommended by MTS1 section 2.3.
  * <p>
  * Instances are thread safe, so a single instance can be shared by all threads.
  */
@@ -86,21 +87,40 @@ public class MobileTicketBundleWriter {
 	}
 
 	/**
-	 * Encode the data which is signed by the issuer: a CBOR array of the elements, each encoded as a byte string.
+	 * Encode the data which is signed by the issuer: a CBOR array of the elements, each encoded as a byte string, with the shortest length encoding.
+	 * <p>
+	 * The Issuer Signed Ticket Bundle has one element more (the signature), and MTS1 section 2.3 requires the same length encoding for both, so
+	 * {@linkplain #write(MobileTicketBundle)} rejects a bundle with 23, 255, 65535 or 4294967295 signed elements.
 	 *
 	 * @param signedElements the CBOR encoded elements, starting with the Issuer Signature Protected Header
 	 * @return the input to the signing function
 	 */
 
 	public byte[] writeSignedData(byte[][] signedElements) {
+		return writeSignedData(signedElements, CborArrayLengthEncoding.shortest(signedElements.length));
+	}
+
+	/**
+	 * Encode the data which is signed by the issuer with the given array length encoding (see {@linkplain MobileTicketBundle#getSignedData()}).
+	 *
+	 * @param signedElements      the CBOR encoded elements
+	 * @param arrayLengthEncoding the length encoding of the array
+	 * @return the input to the signing function
+	 */
+
+	byte[] writeSignedData(byte[][] signedElements, CborArrayLengthEncoding arrayLengthEncoding) {
 		if (signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected at least one signed element");
 		}
-		return encode(generator -> writeByteStrings(generator, signedElements));
+		return writeArray(signedElements, arrayLengthEncoding);
 	}
 
 	/**
 	 * Encode the MTB Container (MTS1 section 2.6): a map with the major version (v) and the Issuer Signed Ticket Bundle (p).
+	 * <p>
+	 * The Issuer Signed Ticket Bundle has the {@linkplain MobileTicketBundle#getArrayLengthEncoding() array length encoding} of the bundle, which is the one of
+	 * its signed data (MTS1 section 2.3). The bundle is rejected if that length encoding cannot hold the signature too: with the shortest length encoding, this
+	 * is the case when the number of signed elements is the largest which it can hold (23, 255, 65535 or 4294967295). A parsed bundle always fits.
 	 *
 	 * @param bundle the bundle
 	 * @return the CBOR encoded MTB, in the Raw transport encoding
@@ -124,8 +144,15 @@ public class MobileTicketBundleWriter {
 		System.arraycopy(signedElements, 0, elements, 0, signedElements.length);
 		elements[signedElements.length] = signature;
 
+		CborArrayLengthEncoding arrayLengthEncoding = bundle.getArrayLengthEncoding();
+		if (!arrayLengthEncoding.canHold(elements.length)) {
+			// MTS1 section 2.3: the same representation (length encoding) when assembling as when signing
+			throw new IllegalArgumentException("The Issuer Signed Ticket Bundle cannot have " + elements.length + " elements with the " + arrayLengthEncoding
+					+ " length encoding of its signed data");
+		}
+
 		byte[] v = encode(generator -> writeString(generator, majorVersion));
-		byte[] p = encode(generator -> writeByteStrings(generator, elements));
+		byte[] p = writeArray(elements, arrayLengthEncoding);
 
 		return encode(generator -> {
 			generator.writeStartObject(bundle, 2);
@@ -227,12 +254,30 @@ public class MobileTicketBundleWriter {
 		generator.writeString(Normalizer.normalize(value, Normalizer.Form.NFC));
 	}
 
-	private static void writeByteStrings(CBORGenerator generator, byte[][] elements) throws IOException {
-		generator.writeStartArray(elements, elements.length);
-		for (byte[] element : elements) {
-			generator.writeBinary(element);
+	/**
+	 * Encode an array of byte strings with the given length encoding.
+	 *
+	 * @param elements            the content of the byte strings
+	 * @param arrayLengthEncoding the length encoding of the array
+	 * @return the encoded array
+	 */
+
+	byte[] writeArray(byte[][] elements, CborArrayLengthEncoding arrayLengthEncoding) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		arrayLengthEncoding.writeHeader(out, elements.length);
+		// the elements as a sequence of byte strings after the header, which the generator cannot write itself
+		try (CBORGenerator generator = cborFactory.createGenerator(out)) {
+			for (byte[] element : elements) {
+				generator.writeBinary(element);
+			}
+		} catch (IOException e) {
+			// writing to memory does not fail
+			throw new UncheckedIOException(e);
 		}
-		generator.writeEndArray();
+		if (arrayLengthEncoding.isIndefiniteLength()) {
+			out.write(CborArrayLengthEncoding.BREAK);
+		}
+		return out.toByteArray();
 	}
 
 	private static int count(Object... values) {
