@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
@@ -70,6 +71,33 @@ public interface UnknownIssuerKeyPolicy {
 	 */
 
 	static UnknownIssuerKeyPolicy blameCardIfConfirmedWithin(Duration maximumAge, Supplier<Instant> confirmedAt, Clock clock) {
+		Objects.requireNonNull(confirmedAt, "confirmedAt");
+		return blameCardIfConfirmedWithin(maximumAge, keys -> confirmedAt.get(), clock);
+	}
+
+	/**
+	 * A policy which blames the card only if the keys themselves say that they were confirmed to be up to date recently enough: loaded from their source, or
+	 * found to be still up to date (see {@linkplain ParticipantPublicKeys#getConfirmedUpToDateAt()}). Keys which do not say when blame the keys.
+	 *
+	 * @param maximumAge how long ago the keys may have been confirmed to be up to date
+	 * @param clock      the clock
+	 * @return the policy
+	 */
+
+	static UnknownIssuerKeyPolicy blameCardIfConfirmedWithin(Duration maximumAge, Clock clock) {
+		return blameCardIfConfirmedWithin(maximumAge, ParticipantPublicKeys::getConfirmedUpToDateAt, clock);
+	}
+
+	/**
+	 * A policy which blames the card only if the keys were confirmed to be up to date recently enough.
+	 *
+	 * @param maximumAge  how long ago the keys may have been confirmed to be up to date
+	 * @param confirmedAt when the given keys were last confirmed to be up to date, or null if never
+	 * @param clock       the clock
+	 * @return the policy
+	 */
+
+	static UnknownIssuerKeyPolicy blameCardIfConfirmedWithin(Duration maximumAge, Function<ParticipantPublicKeys, Instant> confirmedAt, Clock clock) {
 		Objects.requireNonNull(maximumAge, "maximumAge");
 		Objects.requireNonNull(confirmedAt, "confirmedAt");
 		Objects.requireNonNull(clock, "clock");
@@ -77,7 +105,7 @@ public interface UnknownIssuerKeyPolicy {
 			throw new IllegalArgumentException("Expected a maximum age which is not negative");
 		}
 		return (issuerId, keyId, keys) -> {
-			Instant confirmed = confirmedAt.get();
+			Instant confirmed = confirmedAt.apply(keys);
 			// not confirmed.plus(maximumAge), which overflows for a maximum age without a limit
 			return confirmed != null && Duration.between(confirmed, clock.instant()).compareTo(maximumAge) <= 0;
 		};
