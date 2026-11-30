@@ -288,13 +288,14 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			started = this.started;
 			close = this.close;
 		}
-		if (close) {
-			// closed before it was started, so it never will read the card
-			throw new MissingCardCommandsException("The processor was closed before the card was read");
-		}
 		if (!started) {
+			if (close) {
+				// closed before it was started, so it never will read the card
+				throw new MissingCardCommandsException("The processor was closed before the card was read");
+			}
 			throw new IllegalStateException("The processor was not started");
 		}
+		// also if closed: a processing which has begun is not finished yet, and may well verify the card
 		throw new TimeoutException("The card was not processed within " + timeout + " ms");
 	}
 

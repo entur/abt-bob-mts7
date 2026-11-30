@@ -211,18 +211,18 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
 
 		assertSame(policy, supplier.getUnknownIssuerKeyPolicy());
-		assertSame(policy, supplier.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
 
 		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
 		supplier.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
 		assertSame(policy, supplier.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
 
-		// by default the card
-		assertTrue(UpdatableVerifyMts7CardFactorySupplier.newBuilder()
-				.build()
-				.getVerifyMts7CardFactory()
-				.getUnknownIssuerKeyPolicy()
-				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+		// by default the card, but not before a set has been loaded, as there are no keys then
+		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		assertTrue(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+		assertFalse(defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build()));
+
+		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
+		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
 	}
 
 	/**

@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,13 @@ public class UnknownIssuerKeyPolicyTest {
 		assertFalse(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, () -> null, CLOCK).isCardToBlame(10, "10:1", keys()));
 
 		assertThrows(IllegalArgumentException.class, () -> UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(-1), () -> NOW, CLOCK));
+
+		// a maximum age without a limit: confirmed once is enough
+		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(ChronoUnit.FOREVER.getDuration(), () -> NOW.minus(day), CLOCK)
+				.isCardToBlame(10, "10:1", keys()));
+		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(Long.MAX_VALUE), () -> Instant.EPOCH, CLOCK)
+				.isCardToBlame(10, "10:1", keys()));
+		assertFalse(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(ChronoUnit.FOREVER.getDuration(), () -> null, CLOCK).isCardToBlame(10, "10:1", keys()));
 	}
 
 	@Test

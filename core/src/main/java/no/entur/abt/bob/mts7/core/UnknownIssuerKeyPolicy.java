@@ -78,7 +78,8 @@ public interface UnknownIssuerKeyPolicy {
 		}
 		return (issuerId, keyId, keys) -> {
 			Instant confirmed = confirmedAt.get();
-			return confirmed != null && !confirmed.plus(maximumAge).isBefore(clock.instant());
+			// not confirmed.plus(maximumAge), which overflows for a maximum age without a limit
+			return confirmed != null && Duration.between(confirmed, clock.instant()).compareTo(maximumAge) <= 0;
 		};
 	}
 }

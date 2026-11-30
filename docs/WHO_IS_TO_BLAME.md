@@ -8,13 +8,13 @@ Every problem is the problem of one side, and is reported with one of three exce
 | The reader which read the card and sent the exchanges, such as a control client | `ReaderMts7Exception` | an invalid request |
 | The verifier, which checks the card on the device or in the backend: its issuer keys, its security provider, its configuration | `VerifierMts7Exception` | an internal error |
 
-The card is only blamed when it is at fault. Every command is checked to be as MTS7 specifies it before the response of the card to it, so a card which rejects a command which is not as specified is not to blame. The processors throw the problems of the card and of the reader as they are, and a problem with the verifier as the cause of an `ExecutionException`.
+The card is only blamed when it is at fault. Every command is checked to be as MTS7 specifies it before the response of the card to it, so a card which rejects a command which is not as specified is not to blame. A command without Le which the card returned data to anyway is accepted, so that the card is checked. The processors throw the problems of the card and of the reader as they are, and a problem with the verifier as the cause of an `ExecutionException`.
 
 ## The card is checked first
 
 A card which is not valid is to blame for that, whatever else it did, so that it cannot shift the blame to the reader by making the reader fail where it can. The card is checked as far as it can be before a problem with the reader is reported:
 
- * The application-related data is read after door 2 and door 3, as it is not needed for them. If the rest of the select application response or the application-related data could not be retrieved, the readers read the card on, and `Mts7ApduPayloadsFactory` keeps the problem in the payloads (`getReaderProblem()`), so that the card factories report it only if the card passes both doors.
+ * The application-related data is read after door 2 and door 3, as it is not needed for them. If the rest of the select application response or the application-related data could not be retrieved, the readers read the card on, and `Mts7ApduPayloadsFactory` keeps the problem in the payloads (`getReaderProblem()`, and one for each response), so that the card factories report it only if the card passes both doors, and for the response which is missing. A card which said `61xx` to SELECT has selected the application, also if it then rejects the lengths of GET RESPONSE.
  * The same goes for an incomplete response to INTERNAL AUTHENTICATE, which only stops door 3: the card is still checked at door 2.
  * If `InFlightMts7CardFactory` cannot read the card completely, as it stops responding (`IOException`) or makes the reader fail (`ReaderMts7Exception`), but what was read of it shows that it is not valid, it throws that problem on the card side instead, with the other one suppressed.
 
@@ -27,7 +27,7 @@ The exceptions in the order in which they can first occur: reading the card, sor
 | `MalformedCardResponseException` | A response without a status word in the exchanges, which may not be as the card sent it. On the device, which reads the card as it is, a response shorter than a status word is the card's problem (`UnexpectedCardResponseException`) | | ✅ | |
 | `UnableToSelectApplicationException` | The card does not respond with success to SELECT, while it is read on the device | ✅ | | |
 | `MissingCardCommandsException` | Commands or responses are missing: fewer than three exchanges, no GET (NEXT) DATA of an MTB, a missing exchange, or a card which was not completely read before the processor was closed or within its lifetime | | ✅ | |
-| `MalformedCardCommandException` | A command which is not as MTS7 specifies it: shorter than its header or otherwise malformed, GET (NEXT) DATA or GET RESPONSE without Le or with data, or INTERNAL AUTHENTICATE without Le or with a challenge which is not a SHA-256 hash of 32 bytes (MTS7 4.1.4). Also a command which the card rejects, as it need not support it: SELECT of a longer application identifier than `A0 00 00 07 81 01` (MTS7 4.1.1), or INTERNAL AUTHENTICATE with an Le for less than the 256 bytes of an RSA signature, unless the card asked for that Le | | ✅ | |
+| `MalformedCardCommandException` | A command which is not as MTS7 specifies it: shorter than its header or otherwise malformed, GET (NEXT) DATA or GET RESPONSE with data or without Le, or INTERNAL AUTHENTICATE without Le (unless the card returned data to the command without Le anyway), or INTERNAL AUTHENTICATE with a challenge which is not a SHA-256 hash of 32 bytes (MTS7 4.1.4). Also a command which the card rejects, as it need not support it: SELECT of a longer application identifier than `A0 00 00 07 81 01` (MTS7 4.1.1), or INTERNAL AUTHENTICATE with an Le for less than the 256 bytes of an RSA signature, unless the card asked for that Le | | ✅ | |
 | `UnexpectedCardCommandException` | A command which MTS7 does not have at that point: not SELECT first, not INTERNAL AUTHENTICATE last (followed by GET RESPONSE if the card has more), something else than GET (NEXT) DATA or GET DATA of `6E` in between, GET RESPONSE after a complete response, or SELECT of another application than `A0 00 00 07 81 01` | | ✅ | |
 | `UnexpectedCardResponseException` | The card does not respond with success to a command as MTS7 specifies it, such as `6A82` to SELECT (not an MTS7 card), `6A88` to the first GET NEXT DATA (no MTB, MTS7 3.1.5), `6700` (wrong length) to SELECT or INTERNAL AUTHENTICATE with the lengths of their examples in MTS7, `61xx` still after 256 GET RESPONSE commands, `6Cxx` or `6700` to the Le which the card asked for, or, on the device, a response shorter than a status word | ✅ | | |
 | `InsufficientCardCommandsException` | The reader did not retrieve what the card has: the rest of a response after `61xx`, to any command (MTS7 2.1 and 4.1.3), a command which the card asked for again with other lengths (`6Cxx`, or `6700` to other lengths than in an example in MTS7 which every card must accept, also when the reader has no other lengths to send it with), or the application-related data (`6E`) with GET DATA, when the select application response has none, as it need not (MTS7 4.1.1). Reported only once the card has passed the doors which the missing response is not needed for | | ✅ | |
@@ -61,6 +61,8 @@ A card whose issuer key is not among the public keys may be forged, or genuine w
  * `UnknownIssuerKeyPolicy.blameKeys()`: `OutdatedIssuerKeysException`, a problem with the verifier.
  * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge, confirmedAt, clock)`: the card only if the keys were confirmed to be up to date (for example when the participant metadata was last downloaded or found unchanged) within the maximum age.
  * Your own, as the policy is a functional interface; policies can be combined with `and(..)`.
+
+Until `UpdatableVerifyMts7CardFactorySupplier` has loaded its first participant metadata set, it has no issuer keys at all, which is never the fault of the card: `OutdatedIssuerKeysException`, whatever the policy.
 
 ## Command by command
 
@@ -132,7 +134,7 @@ Not a problem of any side: an empty response, or one without application-related
 | What goes wrong | Exception | Card | Reader | Verifier |
 | --- | --- | :---: | :---: | :---: |
 | The select application response has no `6E`, and the reader did not send GET DATA of it, or could not retrieve it. Reported only once the card has passed door 2 and door 3 | `InsufficientCardCommandsException` | | ✅ | |
-| The command has data, or no Le | `MalformedCardCommandException` | | ✅ | |
+| The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success, such as `6A 88` (no `6E`, which every card has) | `UnexpectedCardResponseException` | ✅ | | |
 | The response has no application identifier (`4F`) of at least 16 bytes, or is malformed | `InvalidCardMts7Exception` | ✅ | | |
 
@@ -145,7 +147,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | What goes wrong | Exception | Card | Reader | Verifier |
 | --- | --- | :---: | :---: | :---: |
 | There is no GET (NEXT) DATA of `7F21` | `MissingCardCommandsException` | | ✅ | |
-| The command has data, or no Le | `MalformedCardCommandException` | | ✅ | |
+| The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
 | The card rejects both an extended and a short Le with `67 00` (device) | `InsufficientCardCommandsException` | | ✅ | |
 | `6A 88` to the first GET NEXT DATA: no MTB, although the card MUST have one (MTS7 3.1.5) | `UnexpectedCardResponseException` | ✅ | | |
 | Any other response which is not success | `UnexpectedCardResponseException` | ✅ | | |
@@ -175,7 +177,7 @@ Not a problem of any side:
 | What goes wrong | Exception | Card | Reader | Verifier |
 | --- | --- | :---: | :---: | :---: |
 | GET RESPONSE after a complete response (backend) | `UnexpectedCardCommandException` | | ✅ | |
-| The command has data, or no Le | `MalformedCardCommandException` | | ✅ | |
+| The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success or `61xx` | `UnexpectedCardResponseException` | ✅ | | |
 | The card still says `61xx` after 256 GET RESPONSE commands | `UnexpectedCardResponseException` | ✅ | | |
 
@@ -187,7 +189,7 @@ Not a problem of any side:
 | --- | --- | :---: | :---: | :---: |
 | The last command is not INTERNAL AUTHENTICATE `00 88 00 00` (backend) | `UnexpectedCardCommandException` | | ✅ | |
 | The challenge is not a SHA-256 hash of 32 bytes (MTS7 4.1.4) | `MalformedCardCommandException` | | ✅ | |
-| The command has no Le, so it does not ask for the signature | `MalformedCardCommandException` | | ✅ | |
+| The command has no Le, so it does not ask for the signature, and the card did not return it | `MalformedCardCommandException` | | ✅ | |
 | The card rejects a command with an Le for less than 256 bytes, the length of an RSA signature, which the card may not be able to return within it, unless the card asked for that Le (`6Cxx`) (backend) | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success to the last INTERNAL AUTHENTICATE, with an Le of `00` (or extended), or the Le which it asked for | `UnexpectedCardResponseException` | ✅ | | |
 | Door 3: the security provider does not have the key or signature algorithm of the card | `NoSuchAlgorithmMts7Exception` | | | ✅ |

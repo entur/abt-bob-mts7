@@ -99,7 +99,7 @@ public class VerifyKeyPairMts7CardFactory {
 
 		// what is missing was not read, which is not the fault of the card
 		if (!card.hasGetDataOutput()) {
-			throw VerifyMts7CardFactory.missing(card);
+			throw VerifyMts7CardFactory.missing(null);
 		}
 
 		MobileTicketBundle mobileTicketBundle;

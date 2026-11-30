@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 
@@ -24,7 +25,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * replaces it when a new set is loaded (see {@linkplain #update(List)}).
  * <p>
  * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so
- * every card is rejected. A new set replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A
+ * no card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A
  * key which is no longer in the set is no longer used (key rollover).
  * <p>
  * Before a new set is used, all of its issuer keys are created, and the set is checked; it is refused if
@@ -75,11 +76,6 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCard();
 
 		/**
-		 * @param provider security provider (for signatures), or null for the default
-		 * @return this builder
-		 */
-
-		/**
 		 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys, for example depending on whether the keys
 		 *                               were updated recently (by default the card)
 		 * @return this builder
@@ -89,6 +85,11 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 			return this;
 		}
+
+		/**
+		 * @param provider security provider (for signatures), or null for the default
+		 * @return this builder
+		 */
 
 		public Builder withProvider(Provider provider) {
 			this.provider = provider;
@@ -146,7 +147,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @return the supplier, without a set (so it rejects every card until a set is loaded)
+		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
 		 * @throws IllegalArgumentException if a limit is out of range
 		 */
 
@@ -199,7 +200,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the factory for the current issuer keys, which can be shared by all threads; it rejects every card until a set has been loaded
+	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded it verifies no card, which is a
+	 *         problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card
 	 */
 
 	@Override
@@ -216,7 +218,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return who is to blame for a card whose issuer key is not among the issuer keys
+	 * @return who is to blame for a card whose issuer key is not among the issuer keys, once a set has been loaded
 	 */
 
 	public UnknownIssuerKeyPolicy getUnknownIssuerKeyPolicy() {
@@ -314,8 +316,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 					.withProvider(provider)
 					.withParticipants(withKeysOnly(participants != null ? participants : Collections.<ParticipantMetadata>emptyList()))
 					.build();
-			// never trust unknown root keys, not even before a set has been loaded
-			return new Current(participants, keys, new VerifyMts7CardFactory(keys, provider, unknownIssuerKeyPolicy));
+			// never trust unknown root keys, not even before a set has been loaded. Until then there are no keys, which is not the fault of the card
+			UnknownIssuerKeyPolicy policy = participants != null ? unknownIssuerKeyPolicy : UnknownIssuerKeyPolicy.blameKeys();
+			return new Current(participants, keys, new VerifyMts7CardFactory(keys, provider, policy));
 		} catch (Exception e) {
 			throw new IllegalStateException("Unable to create issuer keys", e);
 		}

@@ -22,26 +22,78 @@ public class Mts7ApduPayloads {
 	private byte[] internalAuthenticateOutput;
 
 	// not part of equals and hashCode
-	private ReaderMts7Exception readerProblem;
+	private ReaderMts7Exception selectApplicationProblem;
+	private ReaderMts7Exception applicationRelatedDataProblem;
+	private ReaderMts7Exception internalAuthenticateProblem;
 
 	/**
 	 * A problem with the reader, because of which a response is missing which is not needed to check the card at door 2 (the select application response, the
 	 * application-related data and the signature). It is reported only once the card has been checked as far as it can be, so that a card which is not valid is
-	 * to blame for that, whatever else it did.
+	 * to blame for that, whatever else it did. Each response has its own problem, so that the one which is reported is for the response which is missing.
 	 *
-	 * @return the problem, or null if none
+	 * @return the first problem (of the select application response, the signature and the application-related data, in that order), or null if none
 	 */
 
 	public ReaderMts7Exception getReaderProblem() {
-		return readerProblem;
+		if (selectApplicationProblem != null) {
+			return selectApplicationProblem;
+		}
+		if (internalAuthenticateProblem != null) {
+			return internalAuthenticateProblem;
+		}
+		return applicationRelatedDataProblem;
 	}
 
 	public boolean hasReaderProblem() {
-		return readerProblem != null;
+		return getReaderProblem() != null;
 	}
 
-	public void setReaderProblem(ReaderMts7Exception readerProblem) {
-		this.readerProblem = readerProblem;
+	/**
+	 * @return the problem with the reader because of which the select application response is missing, or null if none
+	 */
+
+	public ReaderMts7Exception getSelectApplicationProblem() {
+		return selectApplicationProblem;
+	}
+
+	public boolean hasSelectApplicationProblem() {
+		return selectApplicationProblem != null;
+	}
+
+	public void setSelectApplicationProblem(ReaderMts7Exception selectApplicationProblem) {
+		this.selectApplicationProblem = selectApplicationProblem;
+	}
+
+	/**
+	 * @return the problem with the reader because of which the response to GET DATA of the application-related data (6E) is missing, or null if none
+	 */
+
+	public ReaderMts7Exception getApplicationRelatedDataProblem() {
+		return applicationRelatedDataProblem;
+	}
+
+	public boolean hasApplicationRelatedDataProblem() {
+		return applicationRelatedDataProblem != null;
+	}
+
+	public void setApplicationRelatedDataProblem(ReaderMts7Exception applicationRelatedDataProblem) {
+		this.applicationRelatedDataProblem = applicationRelatedDataProblem;
+	}
+
+	/**
+	 * @return the problem with the reader because of which the signature (the response to internal authenticate) is missing, or null if none
+	 */
+
+	public ReaderMts7Exception getInternalAuthenticateProblem() {
+		return internalAuthenticateProblem;
+	}
+
+	public boolean hasInternalAuthenticateProblem() {
+		return internalAuthenticateProblem != null;
+	}
+
+	public void setInternalAuthenticateProblem(ReaderMts7Exception internalAuthenticateProblem) {
+		this.internalAuthenticateProblem = internalAuthenticateProblem;
 	}
 
 	public byte[] getGetDataOutput() {

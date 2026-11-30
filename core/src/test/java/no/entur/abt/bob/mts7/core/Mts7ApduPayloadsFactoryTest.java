@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -418,8 +419,67 @@ public class Mts7ApduPayloadsFactoryTest {
 				new byte[] { (byte) 0x90, 0x00 }, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
 		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getDataWithData,
 				GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		// the card says that there was no more, so the rest of the MTB is missing because of the reader, not the card
 		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, firstPart(), getResponseWithoutLe, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+				GET_NEXT_DATA_COMMAND, firstPart(), getResponseWithoutLe, new byte[] { (byte) 0x90, 0x00 }, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testCommandsWithoutLeWhichTheCardReturnedDataToAreAccepted() throws Exception {
+		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
+		byte[] getDataWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00CA7F21");
+		byte[] getResponseWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00C00000");
+		byte[] internalAuthenticateWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32));
+
+		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getDataWithoutLe, GET_DATA_RESPONSE,
+				INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(),
+				getResponseWithoutLe, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND,
+				GET_DATA_RESPONSE, internalAuthenticateWithoutLe, SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testSelectedApplicationWhoseGetResponseIsRejectedIsReadOn() throws Exception {
+		// The card selected the application (61xx), but rejects the lengths of GET RESPONSE. The readers then retrieve the application-related data
+		// with GET DATA and read the card on, so the card must still be checked.
+		byte[][] parts = split(SELECT_APPLICATION_RESPONSE, 16);
+		byte[] wrongLength = { 0x67, 0x00 };
+		byte[] getApplicationRelatedData = ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00");
+		byte[] applicationRelatedData = ByteArrayHexStringConverter
+				.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, wrongLength,
+				getApplicationRelatedData, applicationRelatedData, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+
+		assertFalse(payloads.hasSelectApplicationOutput());
+		assertArrayEquals(GET_RESPONSE_SHORT_COMMAND,
+				assertInstanceOf(InsufficientCardCommandsException.class, payloads.getSelectApplicationProblem()).getCommand());
+		assertArrayEquals(fromResponseApdu(applicationRelatedData), payloads.getApplicationRelatedDataOutput());
+		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
+		assertArrayEquals(fromResponseApdu(SIGNATURE_RESPONSE), payloads.getInternalAuthenticateOutput());
+
+		// a card which did not say that there is more has not selected the application
+		byte[] extendedSelect = ByteArrayHexStringConverter.hexStringToByteArray("00A40400000006A000000781010000");
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(extendedSelect, wrongLength, GET_NEXT_DATA_COMMAND,
+				GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testEachMissingResponseHasItsOwnReaderProblem() throws Exception {
+		byte[][] parts = split(SELECT_APPLICATION_RESPONSE, 16);
+		byte[] wrongLe = { 0x6C, 0x40 };
+
+		// neither the rest of the select application response nor the signature was retrieved
+		Mts7ApduPayloads payloads = factory.createCard(
+				exchanges(SELECT_BOB_COMMAND, parts[0], GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLe));
+
+		assertArrayEquals(SELECT_BOB_COMMAND, assertInstanceOf(InsufficientCardCommandsException.class, payloads.getSelectApplicationProblem()).getCommand());
+		assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND,
+				assertInstanceOf(InsufficientCardCommandsException.class, payloads.getInternalAuthenticateProblem()).getCommand());
+		assertFalse(payloads.hasApplicationRelatedDataProblem());
+		// the first one
+		assertSame(payloads.getSelectApplicationProblem(), payloads.getReaderProblem());
 	}
 
 	@Test

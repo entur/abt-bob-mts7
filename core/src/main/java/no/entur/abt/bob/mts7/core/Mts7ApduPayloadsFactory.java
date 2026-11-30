@@ -56,8 +56,8 @@ public class Mts7ApduPayloadsFactory {
 	 *
 	 * @param mts7ApduExchanges the exchanges with the card
 	 * @return the payloads. A response which is not needed to check the card at door 2 may be missing because of a problem with the reader (the select
-	 *         application response, the application-related data or the signature), which is then kept in the payloads, to be reported once the card has been
-	 *         checked as far as it can be (see {@linkplain Mts7ApduPayloads#getReaderProblem()})
+	 *         application response, the application-related data or the signature), which is then kept in the payloads for that response, to be reported
+	 *         once the card has been checked as far as it can be (see {@linkplain Mts7ApduPayloads#getReaderProblem()})
 	 * @throws ReaderMts7Exception      if the exchanges are not as a reader following MTS7 sends them (a problem with the reader): commands are missing
 	 *                                  ({@linkplain MissingCardCommandsException}), too few to retrieve all of a response
 	 *                                  ({@linkplain InsufficientCardCommandsException}), unexpected ({@linkplain UnexpectedCardCommandException}), or malformed
@@ -95,15 +95,16 @@ public class Mts7ApduPayloadsFactory {
 			throw new UnexpectedCardCommandException(select, first.getHead().getResponse());
 		}
 		InsufficientCardCommandsException selectProblem = checkChain(first);
-		if (selectProblem != null && !isContinue(first.getLast().getResponse())) {
-			// the card did not execute select application, which everything else depends on
+		if (selectProblem != null && !first.hasContinue()) {
+			// The card did not execute select application, which everything else depends on. A card which said that there is more of its response (61xx)
+			// did, also if the rest could not be retrieved, as when it rejects the lengths of GET RESPONSE: the readers then read the card on.
 			throw selectProblem;
 		}
 
 		if (selectProblem != null) {
 			// The card has selected the application, but the rest of its response is missing. Only the application-related data is needed from it, which
 			// the reader may also have retrieved with GET DATA.
-			deferReaderProblem(payloads, selectProblem);
+			payloads.setSelectApplicationProblem(selectProblem);
 		} else if (!isSuccess(first.getLast().getResponse())) {
 			if (applicationIdentifier.length != APPLICATION_IDENTIFIER.length) {
 				// only the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
@@ -123,21 +124,22 @@ public class Mts7ApduPayloadsFactory {
 		}
 
 		// the challenge SHALL be a SHA-256 hash (MTS7, section 4.1.4), and the signature is only returned if asked for (Le). Checked before the response, as
-		// a card may well reject another command.
+		// a card may well reject another command. If the card returned data to a command without Le anyway, the card is checked like any other, so that
+		// a card which is not valid is not reported as a problem with the reader.
 		CommandAPDU internalAuthenticate = parseCommand(last.getCommand());
 		byte[] challenge = internalAuthenticate.getData();
 		if (challenge.length != CHALLENGE_LENGTH) {
 			throw new MalformedCardCommandException("Challenge for internal authenticate of " + challenge.length + " bytes, not " + CHALLENGE_LENGTH);
 		}
-		if (internalAuthenticate.getNe() == 0) {
-			throw new MalformedCardCommandException("Internal authenticate without Le, so it does not ask for the signature");
+		if (internalAuthenticate.getNe() == 0 && !hasData(last.getHead().getResponse())) {
+			throw new MalformedCardCommandException("Internal authenticate without Le, so it does not ask for the signature, which the card did not return");
 		}
 		InsufficientCardCommandsException internalAuthenticateProblem = checkChain(last);
 
 		payloads.setInternalAuthenticateInput(challenge);
 		if (internalAuthenticateProblem != null) {
 			// the signature is missing, but the card can still be checked at door 2
-			deferReaderProblem(payloads, internalAuthenticateProblem);
+			payloads.setInternalAuthenticateProblem(internalAuthenticateProblem);
 		} else if (!isSuccess(last.getLast().getResponse())) {
 			if (internalAuthenticate.getNe() < MAXIMUM_SIGNATURE_LENGTH && !last.isHeadSentAsAskedFor()) {
 				// the card may not be able to return its signature within Le, unless it asked for that Le
@@ -167,7 +169,7 @@ public class Mts7ApduPayloadsFactory {
 			if (!mobileTicketBundle && !isGetApplicationRelatedDataCommand(command)) {
 				throw new UnexpectedCardCommandException(command, chain.getHead().getResponse());
 			}
-			checkGetCommand(command);
+			checkGetCommand(command, chain.getHead().getResponse());
 			InsufficientCardCommandsException problem = checkChain(chain);
 			if (problem != null) {
 				if (mobileTicketBundle) {
@@ -175,7 +177,9 @@ public class Mts7ApduPayloadsFactory {
 					throw problem;
 				}
 				// the application-related data is not needed to check the card
-				deferReaderProblem(payloads, problem);
+				if (!payloads.hasApplicationRelatedDataProblem()) {
+					payloads.setApplicationRelatedDataProblem(problem);
+				}
 				continue;
 			}
 
@@ -271,6 +275,19 @@ public class Mts7ApduPayloadsFactory {
 			return exchanges.get(exchanges.size() - 1);
 		}
 
+		/**
+		 * @return whether the card said that there is more of its response (61xx) to any of the commands, so that it has executed the command
+		 */
+
+		public boolean hasContinue() {
+			for (Mts7ApduExchange exchange : exchanges) {
+				if (isContinue(exchange.getResponse())) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		public List<Mts7ApduExchange> getExchanges() {
 			return exchanges;
 		}
@@ -334,7 +351,7 @@ public class Mts7ApduPayloadsFactory {
 		int getResponseCommands = 0;
 		for (Mts7ApduExchange exchange : chain.getExchanges()) {
 			if (isResponseCommand(exchange.getCommand())) {
-				checkGetCommand(exchange.getCommand());
+				checkGetCommand(exchange.getCommand(), exchange.getResponse());
 				getResponseCommands++;
 			}
 		}
@@ -357,17 +374,6 @@ public class Mts7ApduPayloadsFactory {
 					last.getCommand(), last.getResponse());
 		}
 		return null;
-	}
-
-	/**
-	 * Keep a problem with the reader to report once the card has been checked as far as it can be (see {@linkplain Mts7ApduPayloads#getReaderProblem()}). The
-	 * first one is kept.
-	 */
-
-	protected static void deferReaderProblem(Mts7ApduPayloads payloads, ReaderMts7Exception problem) {
-		if (!payloads.hasReaderProblem()) {
-			payloads.setReaderProblem(problem);
-		}
 	}
 
 	/**
@@ -466,20 +472,30 @@ public class Mts7ApduPayloadsFactory {
 
 	/**
 	 * Check a command which gets data from the card (GET DATA, GET NEXT DATA or GET RESPONSE): it has no data, and asks for the response (Le), or the card
-	 * would rightly return nothing.
+	 * would rightly return nothing. A command without Le which the card returned data to anyway is accepted, so that the card is checked.
 	 *
-	 * @param apdu the command
+	 * @param apdu     the command
+	 * @param response the response to it
 	 * @throws MalformedCardCommandException if the command is not like that (a problem with the reader)
 	 */
 
-	protected static void checkGetCommand(byte[] apdu) throws MalformedCardCommandException {
+	protected static void checkGetCommand(byte[] apdu, byte[] response) throws MalformedCardCommandException {
 		CommandAPDU command = parseCommand(apdu);
 		if (command.getNc() != 0) {
 			throw new MalformedCardCommandException("Unexpected data in a command which gets data from the card");
 		}
-		if (command.getNe() == 0) {
-			throw new MalformedCardCommandException("Command which gets data from the card without Le");
+		if (command.getNe() == 0 && !hasData(response)) {
+			throw new MalformedCardCommandException("Command which gets data from the card without Le, which the card did not return data to");
 		}
+	}
+
+	/**
+	 * @param response a response
+	 * @return whether the card returned data, with success or saying that there is more (61xx)
+	 */
+
+	protected static boolean hasData(byte[] response) {
+		return response.length > 2 && (isSuccess(response) || isContinue(response));
 	}
 
 	private static boolean startsWith(byte[] data, byte[] prefix) {

@@ -115,7 +115,7 @@ Implementation using 'thin' client:
  * Create `Mts7ApduExchanges` from `Mts7ApduExchangesFactory.createCard(..)`. Pass the response to *select application* if your platform has already selected the application, or null to have the library do it.
  * Post the exchanges (`getTagId()` and `getExchanges()`) to the backend.
 
-`createCard(..)` throws `IOException` if the card cannot be reached (for example if it is moved away from the reader) and an `InvalidCardMts7Exception` if the card answers something unexpected (`UnableToSelectApplicationException` if the application cannot be selected, `UnexpectedCardResponseException` for other status words).
+`createCard(..)` throws `IOException` if the card cannot be reached (for example if it is moved away from the reader) and an `InvalidCardMts7Exception` if the card answers something unexpected (`UnableToSelectApplicationException` if the application cannot be selected, `UnexpectedCardResponseException` for other status words). It throws a `ReaderMts7Exception` if the card could not be read as MTS7 specifies, which is not the fault of the card: `InsufficientCardCommandsException` if the card rejects all the lengths which a command can be sent with, or `MalformedCardResponseException` if your `Mts7Exchange` returns no response.
 
 <details>
   <summary>Code example (backend stands for your own code)</summary>

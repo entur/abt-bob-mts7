@@ -241,7 +241,7 @@ public class VerifyMts7CardFactory {
 
 		// what is missing was not read, which is not the fault of the card
 		if (!card.hasGetDataOutput()) {
-			throw missing(card);
+			throw missing(null);
 		}
 
 		MobileTicketBundle mobileTicketBundle;
@@ -311,12 +311,13 @@ public class VerifyMts7CardFactory {
 	}
 
 	/**
-	 * @return the problem with the reader because of which a response is missing, or {@linkplain MissingCardCommandsException} if it is not known
+	 * @param problem the problem with the reader because of which the response is missing, or null if it is not known
+	 * @return the problem, or {@linkplain MissingCardCommandsException} if it is not known
 	 */
 
-	static ReaderMts7Exception missing(Mts7ApduPayloads card) {
-		if (card.hasReaderProblem()) {
-			return card.getReaderProblem();
+	static ReaderMts7Exception missing(ReaderMts7Exception problem) {
+		if (problem != null) {
+			return problem;
 		}
 		return new MissingCardCommandsException("Missing response from the card");
 	}
@@ -327,7 +328,8 @@ public class VerifyMts7CardFactory {
 
 	static void verifyPrivateKey(Mts7ApduPayloads card, IccPublicKey iccPublicKey) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
 		if (!card.hasInternalAuthenticateOutput()) {
-			throw missing(card);
+			// why the signature is missing, not any other response
+			throw missing(card.getInternalAuthenticateProblem());
 		}
 		byte[] challenge = card.getInternalAuthenticateInput();
 		if (challenge == null || challenge.length != Mts7ApduPayloadsFactory.CHALLENGE_LENGTH) {
@@ -346,8 +348,11 @@ public class VerifyMts7CardFactory {
 		try {
 			enricher.enrich(result, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
 		} catch (InsufficientCardCommandsException e) {
-			// why it is missing, if known
-			throw card.hasReaderProblem() ? card.getReaderProblem() : e;
+			// why it is missing, if known: from the select application response first, as GET DATA of it is only needed if it is not there
+			if (card.hasSelectApplicationProblem()) {
+				throw card.getSelectApplicationProblem();
+			}
+			throw card.hasApplicationRelatedDataProblem() ? card.getApplicationRelatedDataProblem() : e;
 		}
 	}
 
