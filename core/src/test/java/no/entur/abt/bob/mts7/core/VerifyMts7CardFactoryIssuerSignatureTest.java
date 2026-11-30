@@ -143,8 +143,16 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	}
 
 	private byte[] header(String issuerId, String issuerKid, KeyPair tokenKeyPair) throws Exception {
+		return header("ES256", issuerId, issuerKid, tokenKeyPair);
+	}
+
+	/**
+	 * @param alg the algorithm of the issuer signature
+	 */
+
+	private byte[] header(String alg, String issuerId, String issuerKid, KeyPair tokenKeyPair) throws Exception {
 		Map<String, Object> header = new LinkedHashMap<>();
-		header.put("alg", "ES256");
+		header.put("alg", alg);
 		header.put("iid", issuerId);
 		header.put("kid", issuerKid);
 		header.put("miv", 6);
@@ -353,7 +361,8 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		KeyPair tokenKeyPair = generateEc();
 		KeyPair issuerKeyPair = generateRsa();
 
-		byte[] header = header("78", "78:test", tokenKeyPair);
+		// the card has an EC key, but the issuer signature is RS256
+		byte[] header = header("RS256", "78", "78:test", tokenKeyPair);
 		byte[] getData = bundle(header, genuineSecondElement, signRsa(issuerKeyPair.getPrivate(), signedData(header, genuineSecondElement)));
 
 		assertTrusted(rsaIssuer(78, "78:test", issuerKeyPair), payloads(getData, internalAuthenticate(tokenKeyPair)));
@@ -365,10 +374,34 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		KeyPair issuerKeyPair = generateRsa();
 		KeyPair attackerIssuerKeyPair = generateRsa();
 
-		byte[] header = header("78", "78:test", tokenKeyPair);
+		byte[] header = header("RS256", "78", "78:test", tokenKeyPair);
 		byte[] getData = bundle(header, genuineSecondElement, signRsa(attackerIssuerKeyPair.getPrivate(), signedData(header, genuineSecondElement)));
 
 		assertRejected(rsaIssuer(78, "78:test", issuerKeyPair), payloads(getData, internalAuthenticate(tokenKeyPair)));
+	}
+
+	@Test
+	public void testCardWithAlgorithmWhichDoesNotMatchTheIssuerKeyIsRejected() throws Exception {
+		// signed by the RSA issuer key, but the card says ES256
+		KeyPair tokenKeyPair = generateEc();
+		KeyPair issuerKeyPair = generateRsa();
+
+		byte[] header = header("ES256", "78", "78:test", tokenKeyPair);
+		byte[] getData = bundle(header, genuineSecondElement, signRsa(issuerKeyPair.getPrivate(), signedData(header, genuineSecondElement)));
+
+		assertRejected(rsaIssuer(78, "78:test", issuerKeyPair), payloads(getData, internalAuthenticate(tokenKeyPair)));
+	}
+
+	@Test
+	public void testCardWithAlgorithmNotInTheSpecificationIsRejected() throws Exception {
+		// signed by the issuer key, but MTS1 does not have the algorithm
+		KeyPair tokenKeyPair = generateEc();
+		KeyPair issuerKeyPair = generateEc();
+
+		byte[] header = header("HS256", "77", "77:test", tokenKeyPair);
+		byte[] getData = bundle(header, genuineSecondElement, signEc(issuerKeyPair.getPrivate(), signedData(header, genuineSecondElement)));
+
+		assertRejected(ecIssuer(77, "77:test", issuerKeyPair), payloads(getData, internalAuthenticate(tokenKeyPair)));
 	}
 
 	@Test

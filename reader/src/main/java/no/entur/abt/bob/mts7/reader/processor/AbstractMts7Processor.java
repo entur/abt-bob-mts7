@@ -10,6 +10,8 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 
 /**
@@ -299,6 +301,25 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 *
 	 * @throws Exception if the processing failed
 	 */
+
+	/**
+	 * Check that the card has the private key for its public key.
+	 *
+	 * @param iccPublicKey the public key of the card
+	 * @param command      the challenge
+	 * @param response     the signature of the card
+	 * @return true if the signature is valid; false if it is not, or if it could not be checked
+	 */
+
+	protected boolean verify(IccPublicKey iccPublicKey, byte[] command, byte[] response) {
+		try {
+			iccPublicKey.verify(command, response);
+			return true;
+		} catch (Mts7Exception | RuntimeException e) {
+			logger.info("Unable to verify signature", e);
+			return false;
+		}
+	}
 
 	protected abstract void process() throws Exception;
 

@@ -12,8 +12,14 @@ import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
+import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
 
 /**
@@ -38,7 +44,9 @@ public class Mts7ExceptionSidesTest {
 
 	@Test
 	public void testCardSide() {
-		assertSide(InvalidCardMts7Exception.class, UnexpectedCardResponseException.class, UnableToSelectApplicationException.class);
+		assertSide(InvalidCardMts7Exception.class, NonCompliantIccKeyInvalidCardMts7Exception.class, KeyPairInvalidCardMts7Exception.class,
+				TrustChainInvalidCardMts7Exception.class, UnexpectedCardResponseException.class,
+				UnableToSelectApplicationException.class);
 	}
 
 	@Test
@@ -48,7 +56,8 @@ public class Mts7ExceptionSidesTest {
 
 	@Test
 	public void testOurSide() {
-		assertSide(VerifierMts7Exception.class, UnableToConstructIssuerKeyException.class);
+		assertSide(VerifierMts7Exception.class, UnableToConstructIssuerKeyException.class, NoSuchAlgorithmMts7Exception.class,
+				UnableToConstructThumbprintKeyException.class, UnableToConstructIccKeyException.class);
 	}
 
 }
