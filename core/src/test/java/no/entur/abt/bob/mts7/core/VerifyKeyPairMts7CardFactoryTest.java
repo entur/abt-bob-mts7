@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 import java.security.Provider;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
@@ -110,6 +117,79 @@ public class VerifyKeyPairMts7CardFactoryTest {
 				new ThumbprintFactory(null));
 
 		assertThrows(NoSuchAlgorithmMts7Exception.class, () -> factory.create(card(GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE)));
+	}
+
+	// the select application response is read last, by both factories
+
+	private interface Factory {
+		Mts7Card create(Mts7ApduPayloads payloads) throws Exception;
+	}
+
+	private static Factory[] factories() throws Exception {
+		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory();
+		// the root key of the card is not known, so only door 3 is checked
+		VerifyMts7CardFactory trustChain = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
+		return new Factory[] { keyPair::create, trustChain::create };
+	}
+
+	@Test
+	public void testMissingSelectApplicationResponseIsReaderProblem() throws Exception {
+		for (Factory factory : factories()) {
+			Mts7ApduPayloads payloads = card(GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE);
+			payloads.setSelectApplicationOutput(null);
+
+			assertThrows(ReaderMts7Exception.class, () -> factory.create(payloads));
+		}
+	}
+
+	@Test
+	public void testCardWithoutPrivateKeyIsToBlameAlsoIfTheSelectApplicationResponseIsMissing() throws Exception {
+		// the card is checked as far as it can be before a problem with the reader is reported
+		for (Factory factory : factories()) {
+			Mts7ApduPayloads payloads = card(GET_NEXT_DATA_RESPONSE, OTHER_SIGNATURE_RESPONSE);
+			payloads.setSelectApplicationOutput(null);
+
+			assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(payloads));
+		}
+	}
+
+	@Test
+	public void testSelectApplicationResponseWhichIsNotValidIsNeverABug() throws Exception {
+		// whatever the select application response is, the card is verified or one of the three sides is to blame
+		byte[] valid = fromResponseApdu(SELECT_APPLICATION_RESPONSE);
+
+		List<byte[]> responses = new ArrayList<>();
+		for (int length = 0; length < valid.length; length++) {
+			responses.add(Arrays.copyOf(valid, length));
+		}
+		for (int i = 0; i < valid.length; i++) {
+			for (int value : new int[] { 0x00, 0x7F, 0x80, 0x81, 0x82, 0x84, 0xFF }) {
+				byte[] changed = valid.clone();
+				changed[i] = (byte) value;
+				responses.add(changed);
+			}
+		}
+		Random random = new Random(1);
+		for (int i = 0; i < 2000; i++) {
+			byte[] garbage = new byte[random.nextInt(64)];
+			random.nextBytes(garbage);
+			responses.add(garbage);
+		}
+
+		for (Factory factory : factories()) {
+			for (byte[] response : responses) {
+				Mts7ApduPayloads payloads = card(GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE);
+				payloads.setSelectApplicationOutput(response);
+
+				try {
+					assertTrue(factory.create(payloads).isVerifiedPrivateKeyPresent());
+				} catch (InvalidCardMts7Exception | ReaderMts7Exception | VerifierMts7Exception e) {
+					// one of the three sides
+				} catch (RuntimeException e) {
+					throw new AssertionError(ByteArrayHexStringConverter.toHexString(response), e);
+				}
+			}
+		}
 	}
 
 	private static Mts7ApduPayloads card(String getNextDataResponse, String signatureResponse) {
