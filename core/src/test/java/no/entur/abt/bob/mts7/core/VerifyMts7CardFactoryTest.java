@@ -2,12 +2,15 @@ package no.entur.abt.bob.mts7.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.Provider;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -25,7 +28,14 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
+import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.IssuerPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IssuerSignatureFactory;
@@ -35,6 +45,7 @@ import no.entur.abt.bob.mts7.core.pki.jws.ParticipantMetadataJwsParser;
 import no.entur.abt.bob.mts7.core.pki.jws.ParticipantMetadataJwsVerifier;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadataFactory;
+import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class VerifyMts7CardFactoryTest {
@@ -48,8 +59,14 @@ public class VerifyMts7CardFactoryTest {
 	private static final String SELECT_APPLICATION_RESPONSE = "64296E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000";
 	private static final String GET_NEXT_DATA_RESPONSE = "A26176426131617058F88358B1A663616C6765455332353663696964623130636B69646B31303A3230323330323133636D69766136636E6266703230323330363136543131303233365A6374706BA4636B74796245436363727665502D3235366178782B67524531454B772D63475F37415543306835372D54355759416E51634457597275374A776D4C476756666F6179782B706B516B6A56636832543264615F582D4B5368735141515A306A47485A483179775A47546456646236645141A05840A5D45B265A806B649F19432F05F91FAB5854AEAFCFC1B75A63072B88F2EB35BA5A7A3B53B5FC71A3C3DCC7727E9C8C9845F7DEF2756179D54D111E46E58C46039000";
 	private static final String SIGNATURE_RESPONSE = "DCC5F055C2B689A3D5FBAE8ABB9892FF6B0228D05AAA69BBA435324F1E9A6D900C2B6F8DC7D43DD2D9DF47847C7ADF786E99474102E2EA1E19EDF0177221FE349000";
+
+	// the Ticket Bundle (41 A0) with the length in an extra byte (58 01 A0), which is valid CBOR, but cannot be reproduced from its value
+	private static final String UNSUPPORTED_ELEMENT_ENCODING_GET_NEXT_DATA_RESPONSE = GET_NEXT_DATA_RESPONSE.replace("58F88358B1", "58F98358B1")
+			.replace("41A05840", "5801A05840");
 	// as from a cloned card, which does not have the private key
 	private static final String OTHER_SIGNATURE_RESPONSE = SIGNATURE_RESPONSE.replace("DCC5", "DCC6");
+	// the genuine card with alg HS256 instead of ES256, which is not in MTS1 (the issuer signature is then not valid either)
+	private static final String HS256_GET_NEXT_DATA_RESPONSE = GET_NEXT_DATA_RESPONSE.replace("616C67654553323536", "616C67654853323536");
 
 	@Test
 	public void testHelpersCanBeSharedWithOtherFactories() throws Exception {
@@ -108,8 +125,10 @@ public class VerifyMts7CardFactoryTest {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
 
 		assertFalse(factory.isTrustUnknownRootKeys());
-		UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
-		assertFalse(e.getResult().isVerifiedTrustChain());
+		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
+				() -> factory.create(card(SIGNATURE_RESPONSE)));
+		assertEquals(10, e.getIssuerId());
+		assertEquals("10:20230213", e.getKeyId());
 	}
 
 	@Test
@@ -129,7 +148,7 @@ public class VerifyMts7CardFactoryTest {
 	public void testUnknownRootKeyWithoutPrivateKeyIsRejectedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
 
-		assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card(OTHER_SIGNATURE_RESPONSE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(card(OTHER_SIGNATURE_RESPONSE)));
 	}
 
 	@Test
@@ -150,27 +169,27 @@ public class VerifyMts7CardFactoryTest {
 		ParticipantMetadata issuer = new ParticipantMetadata().pid(10L).organisationName("Ten").mtbPublicKeys(List.of(otherJwk));
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipants(List.of(issuer)).build(), null, true);
 
-		UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		TrustChainInvalidCardMts7Exception e = assertThrows(TrustChainInvalidCardMts7Exception.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
 
-		assertFalse(e.getResult().isVerifiedTrustChain());
+		// the key is known, so the issuer signature is not valid
+		assertFalse(e instanceof UnknownIssuerKeyInvalidCardMts7Exception);
 	}
 
 	@Test
 	public void testCardWithoutPrivateKeyIsRejectedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys(), null, true);
 
-		UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card(OTHER_SIGNATURE_RESPONSE)));
-
-		assertTrue(e.getResult().isVerifiedTrustChain());
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(card(OTHER_SIGNATURE_RESPONSE)));
 	}
 
 	@Test
-	public void testKnownUnsupportedRootKeyIsRejectedWithOption() throws Exception {
+	public void testKnownUnsupportedRootKeyIsNotInvalidCard() throws Exception {
+		// a problem with the verifier, also with the option: the key is known, so it is not an unknown key, and the card is not to blame
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(unsupportedRootKey(), null, true);
 
-		UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		UnableToConstructIssuerKeyException e = assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
 
-		assertFalse(e.getResult().isVerifiedTrustChain());
+		assertTrue(e.getMessage().contains("not supported"), e.getMessage());
 	}
 
 	@Test
@@ -192,23 +211,96 @@ public class VerifyMts7CardFactoryTest {
 		assertTrue(card.isVerifiedTrustChain());
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 
-		assertThrows(UnableToVerifyKeyPairException.class, () -> new VerifyMts7CardFactory(keys).create(card(OTHER_SIGNATURE_RESPONSE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(keys).create(card(OTHER_SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testAlgorithmNotInTheSpecificationIsBlamedOnTheCardBeforeTheIssuerKey() throws Exception {
+		// the issuer key of the card is known but cannot be used (the verifier), but the card is not as in the specification, so it is to blame
+		IssuerSignatureFactory broken = new IssuerSignatureFactory() {
+			@Override
+			public IssuerPublicKey createIssuerPublicKey(long pid, MtbJwkPublic jwkPublic) throws UnableToConstructIssuerKeyException {
+				throw new UnableToConstructIssuerKeyException("Broken");
+			}
+		};
+		for (ParticipantPublicKeys keys : new ParticipantPublicKeys[] { unsupportedRootKey(), rootKey(broken) }) {
+			VerifyMts7CardFactory factory = new VerifyMts7CardFactory(keys);
+
+			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+					() -> factory.create(card(HS256_GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE)));
+			assertEquals(InvalidCardMts7Exception.class, e.getClass());
+			assertEquals("Issuer signature algorithm HS256 is not ES256 or RS256", e.getMessage());
+
+			// as in the specification, so the problem is with the verifier
+			assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		}
+	}
+
+	@Test
+	public void testElementEncodingWhichCannotBeReproducedIsNotInvalidCard() throws Exception {
+		// the data which the issuer signed is not known, so the card cannot be verified, but CBOR allows the encoding: a problem with the verifier
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
+
+		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
+				() -> factory.create(card(UNSUPPORTED_ELEMENT_ENCODING_GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE)));
+		assertInstanceOf(UnsupportedElementEncodingException.class, e.getCause());
+	}
+
+	@Test
+	public void testIssuerKeyWhichCannotBeCreatedIsNotInvalidCard() throws Exception {
+		// a problem with the verifier: the root key of the card is among the issuer keys, but it cannot be created
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(rootKey(new IssuerSignatureFactory() {
+			@Override
+			public IssuerPublicKey createIssuerPublicKey(long pid, MtbJwkPublic jwkPublic) throws UnableToConstructIssuerKeyException {
+				throw new UnableToConstructIssuerKeyException("Broken");
+			}
+		}), null, true);
+
+		assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testUnavailableSignatureAlgorithmIsNotInvalidCard() throws Exception {
+		// a problem with the verifier: the security provider does not have the signature algorithm of the card
+		Provider empty = new Provider("Empty", "1.0", "Without algorithms") {
+			private static final long serialVersionUID = 1L;
+		};
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys(), new IccPublicKeyFactory(empty), new Mts7CardEnricher(),
+				new CBORMapper(), new ThumbprintFactory(null));
+
+		assertThrows(NoSuchAlgorithmMts7Exception.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testMalformedMobileTicketBundleIsInvalidCard() throws Exception {
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys());
+
+		Mts7ApduPayloads payloads = card(SIGNATURE_RESPONSE);
+		payloads.setGetDataOutput(new byte[] { 0x01, 0x02, 0x03 });
+
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.create(payloads));
+
+		assertFalse(e instanceof KeyPairInvalidCardMts7Exception);
+		assertInstanceOf(IOException.class, e.getCause());
 	}
 
 	// the root key of the card is among the issuer keys, but its type is not supported
 	private static ParticipantPublicKeys unsupportedRootKey() throws Exception {
-		IssuerSignatureFactory unsupported = new IssuerSignatureFactory() {
+		return rootKey(new IssuerSignatureFactory() {
 			@Override
 			public IssuerPublicKey createIssuerPublicKey(long pid, MtbJwkPublic jwkPublic) {
 				return null;
 			}
-		};
+		});
+	}
 
+	// the root key of the card is among the issuer keys, and is created by the factory
+	private static ParticipantPublicKeys rootKey(IssuerSignatureFactory factory) {
 		Map<String, ParticipantPublicKeys.IssuerKey> keys = new HashMap<>();
 		keys.put("10:20230213", new ParticipantPublicKeys.IssuerKey(new MtbJwkPublic().kty("EC").kid("10:20230213")));
 
 		Map<Long, ParticipantPublicKeys.Issuer> issuers = new HashMap<>();
-		issuers.put(10L, new ParticipantPublicKeys.Issuer("Ten", 10L, keys, unsupported));
+		issuers.put(10L, new ParticipantPublicKeys.Issuer("Ten", 10L, keys, factory));
 
 		return new ParticipantPublicKeys(issuers);
 	}
@@ -227,9 +319,13 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	private Mts7ApduPayloads card(String signatureResponse) {
+		return card(GET_NEXT_DATA_RESPONSE, signatureResponse);
+	}
+
+	private Mts7ApduPayloads card(String getNextDataResponse, String signatureResponse) {
 		Mts7ApduPayloads card = new Mts7ApduPayloads();
 		card.setSelectApplicationOutput(fromResponseApdu(ByteArrayHexStringConverter.hexStringToByteArray(SELECT_APPLICATION_RESPONSE)));
-		card.setGetDataOutput(fromResponseApdu(ByteArrayHexStringConverter.hexStringToByteArray(GET_NEXT_DATA_RESPONSE)));
+		card.setGetDataOutput(fromResponseApdu(ByteArrayHexStringConverter.hexStringToByteArray(getNextDataResponse)));
 		card.setInternalAuthenticateInput(new byte[32]);
 		card.setInternalAuthenticateOutput(fromResponseApdu(ByteArrayHexStringConverter.hexStringToByteArray(signatureResponse)));
 		return card;
@@ -252,7 +348,7 @@ public class VerifyMts7CardFactoryTest {
 			Mts7ApduPayloads card = card(SIGNATURE_RESPONSE);
 			card.setGetDataOutput(fromResponseApdu(ByteArrayHexStringConverter.hexStringToByteArray(GET_NEXT_DATA_RESPONSE.replace(ALG_ES256, algorithm))));
 
-			assertThrows(UnableToVerifyKeyPairException.class, () -> factory.create(card), algorithm);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card), algorithm);
 		}
 	}
 
