@@ -1,6 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -28,10 +27,11 @@ public interface UnknownIssuerKeyPolicy {
 	 * @param issuerId the issuer id (iid) from the certificate of the card
 	 * @param keyId    the key id (kid) from the certificate of the card
 	 * @param keys     the issuer public keys
+	 * @param now      the current time, given by the caller, so that a policy which goes by time does not keep a clock of its own
 	 * @return true if the card is to blame, false if the keys may be out of date
 	 */
 
-	boolean isCardToBlame(long issuerId, String keyId, ParticipantPublicKeys keys);
+	boolean isCardToBlame(long issuerId, String keyId, ParticipantPublicKeys keys, Instant now);
 
 	/**
 	 * @param other another policy
@@ -40,7 +40,7 @@ public interface UnknownIssuerKeyPolicy {
 
 	default UnknownIssuerKeyPolicy and(UnknownIssuerKeyPolicy other) {
 		Objects.requireNonNull(other, "other");
-		return (issuerId, keyId, keys) -> isCardToBlame(issuerId, keyId, keys) && other.isCardToBlame(issuerId, keyId, keys);
+		return (issuerId, keyId, keys, now) -> isCardToBlame(issuerId, keyId, keys, now) && other.isCardToBlame(issuerId, keyId, keys, now);
 	}
 
 	/**
@@ -48,7 +48,7 @@ public interface UnknownIssuerKeyPolicy {
 	 */
 
 	static UnknownIssuerKeyPolicy blameCard() {
-		return (issuerId, keyId, keys) -> true;
+		return (issuerId, keyId, keys, now) -> true;
 	}
 
 	/**
@@ -56,7 +56,7 @@ public interface UnknownIssuerKeyPolicy {
 	 */
 
 	static UnknownIssuerKeyPolicy blameKeys() {
-		return (issuerId, keyId, keys) -> false;
+		return (issuerId, keyId, keys, now) -> false;
 	}
 
 	/**
@@ -65,21 +65,19 @@ public interface UnknownIssuerKeyPolicy {
 	 *
 	 * @param maximumAge  how long ago the keys may have been confirmed to be up to date
 	 * @param confirmedAt when the keys were last confirmed to be up to date, or null if never
-	 * @param clock       the clock
 	 * @return the policy
 	 */
 
-	static UnknownIssuerKeyPolicy blameCardIfConfirmedWithin(Duration maximumAge, Supplier<Instant> confirmedAt, Clock clock) {
+	static UnknownIssuerKeyPolicy blameCardIfConfirmedWithin(Duration maximumAge, Supplier<Instant> confirmedAt) {
 		Objects.requireNonNull(maximumAge, "maximumAge");
 		Objects.requireNonNull(confirmedAt, "confirmedAt");
-		Objects.requireNonNull(clock, "clock");
 		if (maximumAge.isNegative()) {
 			throw new IllegalArgumentException("Expected a maximum age which is not negative");
 		}
-		return (issuerId, keyId, keys) -> {
+		return (issuerId, keyId, keys, now) -> {
 			Instant confirmed = confirmedAt.get();
 			// not confirmed.plus(maximumAge), which overflows for a maximum age without a limit
-			return confirmed != null && Duration.between(confirmed, clock.instant()).compareTo(maximumAge) <= 0;
+			return confirmed != null && Duration.between(confirmed, now).compareTo(maximumAge) <= 0;
 		};
 	}
 }
