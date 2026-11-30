@@ -183,6 +183,38 @@ public class MobileTicketBundleParserTest {
 	}
 
 	@Test
+	public void testRejectsElementsWhichAreNotByteStringsAsMalformed() throws Exception {
+		// an array of integers or a text string, which Jackson would otherwise turn into bytes; malformed rather than unsupported
+		for (String p : new String[] { "8382010241A04103", "83624A0A41A04103", "83F641A04103" }) {
+			IOException e = assertThrows(IOException.class, () -> parser.parse(encodeP(hex(p))), p);
+			assertFalse(e instanceof UnsupportedElementEncodingException, p);
+		}
+	}
+
+	@Test
+	public void testSignedDataAndSignedElementsCannotBeChangedApart() throws Exception {
+		MobileTicketBundle bundle = parser.parse(encodeP(hex("980341A041A04103")));
+
+		bundle.getSignedElements()[1][0] = 0x01;
+		bundle.getSignature()[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), bundle.getSignedElements()[1]);
+		assertArrayEquals(hex("980241A041A0"), bundle.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, bundle.getSignature());
+
+		byte[][] signedElements = new byte[][] { hex("A0"), hex("A0") };
+		byte[] signature = new byte[] { 3 };
+		MobileTicketBundle created = new MobileTicketBundle(signedElements, signature, null);
+
+		signedElements[1][0] = 0x01;
+		signature[0] = 0x01;
+
+		assertArrayEquals(hex("A0"), created.getSignedElements()[1]);
+		assertArrayEquals(hex("8241A041A0"), created.getSignedData());
+		assertArrayEquals(new byte[] { 3 }, created.getSignature());
+	}
+
+	@Test
 	public void testRejectsElementsWhichCannotBeReproduced() throws Exception {
 		// valid CBOR, but the issuer signed the elements as they are encoded, which is not known from their values
 		// a signed element with a longer length than needed

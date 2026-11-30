@@ -9,6 +9,9 @@ package no.entur.abt.bob.mts7.mtb;
  * <p>
  * The signed elements are kept in their CBOR encoded form, as they are needed to verify the issuer signature, together with the length encoding of the array
  * (see {@linkplain #getSignedData()}).
+ * <p>
+ * The byte arrays are copied when given and when returned, so that the signed data, the signed elements and the decoded Issuer Signature Protected Header
+ * cannot be changed apart.
  */
 
 public class MobileTicketBundle {
@@ -48,12 +51,12 @@ public class MobileTicketBundle {
 	MobileTicketBundle(String majorVersion, byte[][] signedElements, byte[] signature, IssuerSignatureProtectedHeader issuerSignatureProtectedHeader,
 			CborArrayLengthEncoding arrayLengthEncoding) {
 		this.majorVersion = majorVersion;
-		this.signedElements = signedElements;
+		this.signedElements = copy(signedElements);
 		if (arrayLengthEncoding == null && signedElements != null) {
 			arrayLengthEncoding = CborArrayLengthEncoding.shortest(signedElements.length);
 		}
 		this.arrayLengthEncoding = arrayLengthEncoding;
-		this.signature = signature;
+		this.signature = copy(signature);
 		this.issuerSignatureProtectedHeader = issuerSignatureProtectedHeader;
 	}
 
@@ -82,7 +85,7 @@ public class MobileTicketBundle {
 	 */
 
 	public byte[][] getSignedElements() {
-		return signedElements;
+		return copy(signedElements);
 	}
 
 	/**
@@ -111,7 +114,7 @@ public class MobileTicketBundle {
 	 */
 
 	public byte[] getSignature() {
-		return signature;
+		return copy(signature);
 	}
 
 	/**
@@ -137,6 +140,21 @@ public class MobileTicketBundle {
 		}
 		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature=" + toHexString(signature)
 				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+	}
+
+	private static byte[] copy(byte[] data) {
+		return data == null ? null : data.clone();
+	}
+
+	private static byte[][] copy(byte[][] data) {
+		if (data == null) {
+			return null;
+		}
+		byte[][] copy = new byte[data.length][];
+		for (int i = 0; i < data.length; i++) {
+			copy[i] = copy(data[i]);
+		}
+		return copy;
 	}
 
 	private static String toHexString(byte[] data) {

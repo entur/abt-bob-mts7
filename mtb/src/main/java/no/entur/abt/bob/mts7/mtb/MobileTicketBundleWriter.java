@@ -87,7 +87,10 @@ public class MobileTicketBundleWriter {
 	}
 
 	/**
-	 * Encode the data which is signed by the issuer: a CBOR array of the elements, each encoded as a byte string.
+	 * Encode the data which is signed by the issuer: a CBOR array of the elements, each encoded as a byte string, with the shortest length encoding.
+	 * <p>
+	 * The Issuer Signed Ticket Bundle has one element more (the signature), and MTS1 section 2.3 requires the same length encoding for both, so
+	 * {@linkplain #write(MobileTicketBundle)} rejects a bundle with 23, 255, 65535 or 4294967295 signed elements.
 	 *
 	 * @param signedElements the CBOR encoded elements, starting with the Issuer Signature Protected Header
 	 * @return the input to the signing function
@@ -117,7 +120,7 @@ public class MobileTicketBundleWriter {
 	 * <p>
 	 * The Issuer Signed Ticket Bundle has the {@linkplain MobileTicketBundle#getArrayLengthEncoding() array length encoding} of the bundle, which is the one of
 	 * its signed data (MTS1 section 2.3). The bundle is rejected if that length encoding cannot hold the signature too: with the shortest length encoding, this
-	 * is the case for 23 and 255 signed elements.
+	 * is the case when the number of signed elements is the largest which it can hold (23, 255, 65535 or 4294967295). A parsed bundle always fits.
 	 *
 	 * @param bundle the bundle
 	 * @return the CBOR encoded MTB, in the Raw transport encoding
