@@ -145,8 +145,8 @@ public class VerifyMts7CardFactoryTest {
 		ECKey other = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
 		supplier.update(Arrays.asList(new ParticipantMetadata().pid(11L)
 				.organisationName("Eleven")
-				.mtbPublicKeys(Arrays
-						.asList(new MtbJwkPublic().kty("EC").kid(other.getKeyID()).crv("P-256").x(other.getX().toString()).y(other.getY().toString())))));
+				.mtbPublicKeys(
+						Arrays.asList(new MtbJwkPublic().kty("EC").kid(other.getKeyID()).crv("P-256").x(other.getX().toString()).y(other.getY().toString())))));
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> supplier.getVerifyMts7CardFactory().create(card(SIGNATURE_RESPONSE)));
 	}
 

@@ -24,9 +24,10 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
  * Holds the current {@linkplain VerifyMts7CardFactory}, which verifies MTS7 cards against the issuer public keys (root keys) of a participant metadata set, and
  * replaces it when a new set is loaded (see {@linkplain #update(List)}).
  * <p>
- * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so
- * no card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A
- * key which is no longer in the set is no longer used (key rollover).
+ * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so no
+ * card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set
+ * replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A key which is no longer in the set
+ * is no longer used (key rollover).
  * <p>
  * Before a new set is used, all of its issuer keys are created, and the set is checked; it is refused if
  * <ul>
@@ -200,8 +201,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded it verifies no card, which is a
-	 *         problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card
+	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded it verifies no card, which is a problem
+	 *         with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card
 	 */
 
 	@Override

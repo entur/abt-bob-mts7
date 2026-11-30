@@ -153,8 +153,7 @@ public class BlameShiftTest extends AbstractTest {
 		// wrong length to every length
 		assertInstanceOf(UnexpectedCardResponseException.class, read((kind, count) -> answer(kind, GET_MTB, WRONG_LENGTH)));
 		// there is more, but not with any length of GET RESPONSE
-		assertInstanceOf(UnexpectedCardResponseException.class,
-				read((kind, count) -> kind.equals(GET_MTB) ? part : answer(kind, GET_RESPONSE, WRONG_LENGTH)));
+		assertInstanceOf(UnexpectedCardResponseException.class, read((kind, count) -> kind.equals(GET_MTB) ? part : answer(kind, GET_RESPONSE, WRONG_LENGTH)));
 		// wrong length to the Le which the card asked for
 		assertInstanceOf(UnexpectedCardResponseException.class, read((kind, count) -> kind.equals(GET_MTB) ? (count == 1 ? WRONG_LE : WRONG_LENGTH) : null));
 	}
@@ -180,8 +179,8 @@ public class BlameShiftTest extends AbstractTest {
 	public void testCardWhichDoesNotReturnItsApplicationRelatedDataIsToBlame() throws Exception {
 		assertInstanceOf(UnexpectedCardResponseException.class,
 				read((kind, count) -> kind.equals(SELECT_APPLICATION) ? SUCCESS : answer(kind, GET_APPLICATION_RELATED_DATA, WRONG_LENGTH)));
-		assertInstanceOf(UnexpectedCardResponseException.class,
-				read((kind, count) -> kind.equals(SELECT_APPLICATION) ? SUCCESS : kind.equals(GET_APPLICATION_RELATED_DATA) ? MORE : answer(kind, GET_RESPONSE, WRONG_LENGTH)));
+		assertInstanceOf(UnexpectedCardResponseException.class, read((kind, count) -> kind.equals(SELECT_APPLICATION) ? SUCCESS
+				: kind.equals(GET_APPLICATION_RELATED_DATA) ? MORE : answer(kind, GET_RESPONSE, WRONG_LENGTH)));
 	}
 
 	@Test

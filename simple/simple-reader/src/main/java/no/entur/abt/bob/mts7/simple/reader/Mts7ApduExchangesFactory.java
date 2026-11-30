@@ -61,8 +61,8 @@ public class Mts7ApduExchangesFactory {
 	 * authenticate.
 	 * <p>
 	 * A card which is not valid is to blame for that, whatever else it did: if the rest of the select application response could not be retrieved, the card is
-	 * read on, and the application-related data retrieved with GET DATA. A card which rejects every length which a command can be sent with (6700) is to
-	 * blame for that, so that it cannot make itself unreadable and have the reader blamed.
+	 * read on, and the application-related data retrieved with GET DATA. A card which rejects every length which a command can be sent with (6700) is to blame
+	 * for that, so that it cannot make itself unreadable and have the reader blamed.
 	 *
 	 * @param mts7Exchange              the card
 	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
@@ -150,8 +150,8 @@ public class Mts7ApduExchangesFactory {
 	 *         (then the application-related data is to be retrieved with GET DATA, and the card is to blame if it does not return it)
 	 * @throws IOException   if the card cannot be reached
 	 * @throws Mts7Exception if the card does not select the application ({@linkplain UnableToSelectApplicationException}, a problem on the card side), or the
-	 *                       command was not sent again with lengths which the card accepts ({@linkplain InsufficientCardCommandsException}, a problem with
-	 *                       the reader)
+	 *                       command was not sent again with lengths which the card accepts ({@linkplain InsufficientCardCommandsException}, a problem with the
+	 *                       reader)
 	 */
 
 	protected byte[] handleSelectApplication(byte[] selectApplicationResponse, DefaultMts7Exchange card) throws IOException, Mts7Exception {
@@ -263,8 +263,8 @@ public class Mts7ApduExchangesFactory {
 	}
 
 	/**
-	 * Send a command, and send it again with other lengths for as long as the card asks for that: with a short Le if the card rejects an extended one, and
-	 * with the exact Le if the card says which (6Cxx). A card which then rejects the Le which it asked for is to blame.
+	 * Send a command, and send it again with other lengths for as long as the card asks for that: with a short Le if the card rejects an extended one, and with
+	 * the exact Le if the card says which (6Cxx). A card which then rejects the Le which it asked for is to blame.
 	 *
 	 * @param card     the card
 	 * @param command  the command
@@ -272,8 +272,8 @@ public class Mts7ApduExchangesFactory {
 	 * @return the command as it was last sent, and the response to it
 	 * @throws IOException                     if the card cannot be reached
 	 * @throws MalformedCardResponseException  if there is no response (a problem with the reader)
-	 * @throws UnexpectedCardResponseException if a response is shorter than a status word, or the card rejects the Le which it asked for (a problem on the
-	 *                                         card side)
+	 * @throws UnexpectedCardResponseException if a response is shorter than a status word, or the card rejects the Le which it asked for (a problem on the card
+	 *                                         side)
 	 */
 
 	protected static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
@@ -321,8 +321,8 @@ public class Mts7ApduExchangesFactory {
 
 	/**
 	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
-	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card
-	 * which rejects that too cannot be read, and so is to blame.
+	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card which
+	 * rejects that too cannot be read, and so is to blame.
 	 *
 	 * @param command the command
 	 * @return true if the command has a short Le of 00

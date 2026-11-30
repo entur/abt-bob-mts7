@@ -56,8 +56,8 @@ public class Mts7ApduPayloadsFactory {
 	 *
 	 * @param mts7ApduExchanges the exchanges with the card
 	 * @return the payloads. A response which is not needed to check the card at door 2 may be missing because of a problem with the reader (the select
-	 *         application response, the application-related data or the signature), which is then kept in the payloads for that response, to be reported
-	 *         once the card has been checked as far as it can be (see {@linkplain Mts7ApduPayloads#getReaderProblem()})
+	 *         application response, the application-related data or the signature), which is then kept in the payloads for that response, to be reported once
+	 *         the card has been checked as far as it can be (see {@linkplain Mts7ApduPayloads#getReaderProblem()})
 	 * @throws ReaderMts7Exception      if the exchanges are not as a reader following MTS7 sends them (a problem with the reader): commands are missing
 	 *                                  ({@linkplain MissingCardCommandsException}), too few to retrieve all of a response
 	 *                                  ({@linkplain InsufficientCardCommandsException}), unexpected ({@linkplain UnexpectedCardCommandException}), or malformed
@@ -323,9 +323,9 @@ public class Mts7ApduPayloadsFactory {
 	 * Split the exchanges into chains: each command with the same command again for as long as the card asks for another Le, and the GET RESPONSE commands for
 	 * as long as the card says that there is more.
 	 * <p>
-	 * The reader sends a handful of commands (select application, GET (NEXT) DATA, internal authenticate), but the exchanges have more than that: what the
-	 * card answers decides what the reader has to send next to get all of a response. A chain is the exchanges which belong to one such command, so that the
-	 * rest of the checks can look at one command and its complete response at a time. For example, these seven exchanges are three chains:
+	 * The reader sends a handful of commands (select application, GET (NEXT) DATA, internal authenticate), but the exchanges have more than that: what the card
+	 * answers decides what the reader has to send next to get all of a response. A chain is the exchanges which belong to one such command, so that the rest of
+	 * the checks can look at one command and its complete response at a time. For example, these seven exchanges are three chains:
 	 *
 	 * <pre>
 	 * SELECT                     9000         chain 1
@@ -340,21 +340,21 @@ public class Mts7ApduPayloadsFactory {
 	 * An exchange is added to the chain only if it is what the response before it called for:
 	 * <ul>
 	 * <li>after 61xx (there is more): GET RESPONSE,</li>
-	 * <li>after 6Cxx (wrong Le), or 6700 (wrong length) to lengths which the card need not accept (see {@linkplain #isAgain(byte[], byte[])}): the same
-	 * command again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET RESPONSE sent again.</li>
+	 * <li>after 6Cxx (wrong Le), or 6700 (wrong length) to lengths which the card need not accept (see {@linkplain #isAgain(byte[], byte[])}): the same command
+	 * again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET RESPONSE sent again.</li>
 	 * </ul>
-	 * Anything else starts a new chain. So a chain ends either complete, when the card called for nothing more, or where the reader did not send what the
-	 * card called for; {@linkplain #checkChain(Chain, boolean)} tells the two apart, and decides who is to blame for the latter.
+	 * Anything else starts a new chain. So a chain ends either complete, when the card called for nothing more, or where the reader did not send what the card
+	 * called for; {@linkplain #checkChain(Chain, boolean)} tells the two apart, and decides who is to blame for the latter.
 	 * <p>
-	 * The response of a chain is the response to its head: the command as it was last sent, before any GET RESPONSE. What the card answered to the same
-	 * command with other lengths before that is not part of the response (6700 and 6Cxx are checking errors, so the card did not execute the command), and
-	 * the parts from the head on are put together by {@linkplain Chain#getResponsePayload()}.
+	 * The response of a chain is the response to its head: the command as it was last sent, before any GET RESPONSE. What the card answered to the same command
+	 * with other lengths before that is not part of the response (6700 and 6Cxx are checking errors, so the card did not execute the command), and the parts
+	 * from the head on are put together by {@linkplain Chain#getResponsePayload()}.
 	 * <p>
-	 * As the card writes the responses, the card decides how long a chain gets, but not what is in which chain: a response only ever ties the next exchange
-	 * to the command which the card was answering, and only if the reader actually sent what the card called for. A card cannot make its response to one
-	 * command count for another, and a command which the card did not call for (such as GET RESPONSE after a complete response) ends up in a chain of its
-	 * own, where it is found to be unexpected. What a card can do is to make a chain long, or make it stop early, which is what
-	 * {@linkplain #checkChain(Chain, boolean)} deals with.
+	 * As the card writes the responses, the card decides how long a chain gets, but not what is in which chain: a response only ever ties the next exchange to
+	 * the command which the card was answering, and only if the reader actually sent what the card called for. A card cannot make its response to one command
+	 * count for another, and a command which the card did not call for (such as GET RESPONSE after a complete response) ends up in a chain of its own, where it
+	 * is found to be unexpected. What a card can do is to make a chain long, or make it stop early, which is what {@linkplain #checkChain(Chain, boolean)}
+	 * deals with.
 	 *
 	 * @param exchanges the exchanges, which have been checked to be complete
 	 * @return the chains, in the order of the exchanges; each exchange is in exactly one chain
@@ -396,8 +396,8 @@ public class Mts7ApduPayloadsFactory {
 	 * <p>
 	 * A chain is one command and everything which was sent to get all of its response: the command again with other lengths, and GET RESPONSE. A chain is
 	 * complete when its last response neither says that there is more (61xx) nor asks for the command again (6Cxx, or 6700 to lengths which the card need not
-	 * accept). What that last response then is (success or not) is for the caller to check; this method only decides who is to blame for a chain which is
-	 * not complete, from where it stops:
+	 * accept). What that last response then is (success or not) is for the caller to check; this method only decides who is to blame for a chain which is not
+	 * complete, from where it stops:
 	 * <ul>
 	 * <li>at 61xx: the reader did not send GET RESPONSE, so the reader is to blame,</li>
 	 * <li>at 6Cxx, or at 6700 to an extended Le or to a short Le other than 00: the reader did not send the command again, so the reader is to blame.</li>
@@ -410,14 +410,14 @@ public class Mts7ApduPayloadsFactory {
 	 * <ul>
 	 * <li>The card keeps saying 61xx. Each GET RESPONSE gets another 61xx, so the response never ends, and a reader has to give up at some point. After
 	 * {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands the card is to blame.</li>
-	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the
-	 * reader could have sent.</li>
+	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the reader
+	 * could have sent.</li>
 	 * <li>The card rejects a short Le of 00 with 6700. That is the last length a reader can send the command with (see
 	 * {@linkplain #hasNoOtherLengths(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
 	 * be read at all.</li>
 	 * </ul>
-	 * Only the last exchange of the chain is looked at for this, as what came before it was followed up by the reader. A card can also just stop responding,
-	 * or return a response which is not success; neither ends up here, as the first never reaches the backend, and the second is a complete chain.
+	 * Only the last exchange of the chain is looked at for this, as what came before it was followed up by the reader. A card can also just stop responding, or
+	 * return a response which is not success; neither ends up here, as the first never reaches the backend, and the second is a complete chain.
 	 *
 	 * @param chain the chain
 	 * @return the problem with the reader if it did not retrieve all of the response: no GET RESPONSE after 61xx, or the command not sent again with other
@@ -425,8 +425,8 @@ public class Mts7ApduPayloadsFactory {
 	 * @throws MalformedCardCommandException   if a GET RESPONSE command is not as MTS7 specifies it (a problem with the reader)
 	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands,
 	 *                                         asks for other lengths although it was sent the Le which it asked for, or rejects the last command with wrong
-	 *                                         length (6700) although there are no other lengths to send it with (see
-	 *                                         {@linkplain #hasNoOtherLengths(byte[])}) (a problem on the card side)
+	 *                                         length (6700) although there are no other lengths to send it with (see {@linkplain #hasNoOtherLengths(byte[])})
+	 *                                         (a problem on the card side)
 	 */
 
 	protected static InsufficientCardCommandsException checkChain(Chain chain) throws MalformedCardCommandException, UnexpectedCardResponseException {
@@ -437,8 +437,8 @@ public class Mts7ApduPayloadsFactory {
 	 * Check a chain, see {@linkplain #checkChain(Chain)}.
 	 * <p>
 	 * The caller can keep the card from being blamed at once for rejecting the last length (6700 to a short Le of 00), when the response of the chain is not
-	 * needed: for select application, a card which said 61xx has selected the application, and only the application-related data is needed from the rest of
-	 * the response, which the card can still return to GET DATA. The stop is then returned as a problem with the reader, which is only reported if the
+	 * needed: for select application, a card which said 61xx has selected the application, and only the application-related data is needed from the rest of the
+	 * response, which the card can still return to GET DATA. The stop is then returned as a problem with the reader, which is only reported if the
 	 * application-related data is missing in the end.
 	 *
 	 * @param chain         the chain
@@ -552,8 +552,8 @@ public class Mts7ApduPayloadsFactory {
 
 	/**
 	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
-	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card
-	 * which rejects that too cannot be read, and so is to blame.
+	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card which
+	 * rejects that too cannot be read, and so is to blame.
 	 *
 	 * @param command the command
 	 * @return true if the command has a short Le of 00
