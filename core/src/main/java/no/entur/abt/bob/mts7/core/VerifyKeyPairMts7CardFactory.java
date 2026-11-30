@@ -8,9 +8,9 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
+import no.entur.abt.bob.mts7.api.Mts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.core.pki.Mts1Algorithms;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -80,21 +80,27 @@ public class VerifyKeyPairMts7CardFactory {
 			MobileTicketBundle mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
 
 			IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
-			if (header != null) {
+			if (header != null && !Mts1Algorithms.isIssuerSignatureAlgorithm(header.getAlg())) {
+				// MTS1 requires alg, the algorithm of the issuer signature, and has two. Without it, the card is not as in the specification, so
+				// its keys are not used.
+				LOGGER.info("Issuer signature algorithm {} is not {} or {}", header.getAlg(), Mts1Algorithms.ES256, Mts1Algorithms.RS256);
+			} else if (header != null) {
 				try {
 					iccPublicKey = iccPublicKeyFactory.create(header);
-				} catch (UnableToConstructIccKeyException e) {
+				} catch (Mts7Exception e) {
 					LOGGER.info("Unable to create ICC public key", e);
 				}
 
 				try {
 					result.setThumbprint(thumbprintFactory.create(header));
-				} catch (UnableToConstructThumbprintKeyException e) {
+				} catch (Mts7Exception e) {
 					LOGGER.info("Unable to construct thumbprint", e);
 				}
 			}
 
-			if (iccPublicKey != null && iccPublicKey.verify(card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput())) {
+			if (iccPublicKey != null) {
+				// throws if the card does not have the private key, or if the signature cannot be checked
+				iccPublicKey.verify(card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput());
 				result.setVerifiedPrivateKeyPresent(true);
 			} else {
 				LOGGER.info("Unable to verify ICC private key");

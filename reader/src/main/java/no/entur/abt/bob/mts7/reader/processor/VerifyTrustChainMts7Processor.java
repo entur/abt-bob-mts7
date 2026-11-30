@@ -1,6 +1,5 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
-import java.security.SignatureException;
 import java.util.concurrent.Executor;
 
 import org.slf4j.Logger;
@@ -8,10 +7,11 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.pki.Mts1Algorithms;
+import no.entur.abt.bob.mts7.api.Mts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
-import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
 import no.entur.abt.bob.mts7.core.exception.UnableToVerifyTrustChainException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
@@ -112,12 +112,16 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		IccPublicKey iccPublicKey = null;
 
 		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
-		if (header != null) {
+		if (header != null && !Mts1Algorithms.isIssuerSignatureAlgorithm(header.getAlg())) {
+			// MTS1 requires alg, the algorithm of the issuer signature, and has two. Without it, the card is not as in the specification, so
+			// its keys are not used.
+			LOGGER.info("Issuer signature algorithm {} is not {} or {}", header.getAlg(), Mts1Algorithms.ES256, Mts1Algorithms.RS256);
+		} else if (header != null) {
 			// note here what kind of algorithm we are using
 			// EC and RSA do not encode the input to the internal authenticate function
 			// in the same way.
 
-			setIccKeyAlgorithm(header.getAlg());
+			setIccKeyAlgorithm(Mts1Algorithms.getTokenAlgorithm(header.getTpk()));
 
 			long iid = Long.parseLong(header.getIid());
 
@@ -136,7 +140,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 			try {
 				byte[] thumbprint = thumbprintFactory.create(header);
 				updateResult(card -> card.setThumbprint(thumbprint));
-			} catch (UnableToConstructThumbprintKeyException e) {
+			} catch (Mts7Exception e) {
 				LOGGER.info("Unable to construct thumbprint", e);
 			}
 		}
@@ -156,9 +160,9 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 			} else {
 				LOGGER.info("Unable to verify ICC trust chain");
 			}
-		} catch (SignatureException e) {
+		} catch (TrustChainInvalidCardMts7Exception e) {
 			LOGGER.info("Issuer signature is not valid", e);
-		} catch (UnableToConstructIccKeyException e) {
+		} catch (Mts7Exception e) {
 			LOGGER.info("Unable to create ICC public key", e);
 		}
 
@@ -175,7 +179,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		byte[] responsePayload = input.response;
 
 		// process signature - the only time-critical part of the logic here
-		boolean verified = iccPublicKey != null && iccPublicKey.verify(commandPayload, responsePayload);
+		boolean verified = iccPublicKey != null && verify(iccPublicKey, commandPayload, responsePayload);
 		if (verified) {
 			LOGGER.info("Verified ICC private key");
 		} else {

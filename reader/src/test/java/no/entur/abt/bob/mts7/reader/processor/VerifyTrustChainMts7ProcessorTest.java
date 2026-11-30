@@ -25,6 +25,11 @@ import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 
+	// "alg": "ES256" in the Issuer Signature Protected Header, as CBOR
+	private static final String ALG_ES256 = "63616C67654553323536";
+	// an algorithm which is not in MTS1 (ES384), and no algorithm (the parameter has another name)
+	private static final String[] OTHER_ALGORITHMS = { "63616C67654553333834", "63616C78654553323536" };
+
 	// the responses of a genuine card (with status words), the challenge being 32 zero bytes; its issuer is participant 10, key 10:20230213
 	private static final String SELECT_APPLICATION_RESPONSE = "64296E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000";
 	private static final String GET_NEXT_DATA_RESPONSE = "A26176426131617058F88358B1A663616C6765455332353663696964623130636B69646B31303A3230323330323133636D69766136636E6266703230323330363136543131303233365A6374706BA4636B74796245436363727665502D3235366178782B67524531454B772D63475F37415543306835372D54355759416E51634457597275374A776D4C476756666F6179782B706B516B6A56636832543264615F582D4B5368735141515A306A47485A483179775A47546456646236645141A05840A5D45B265A806B649F19432F05F91FAB5854AEAFCFC1B75A63072B88F2EB35BA5A7A3B53B5FC71A3C3DCC7727E9C8C9845F7DEF2756179D54D111E46E58C46039000";
@@ -199,6 +204,20 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		processor.onInternalAuthenticateApdu(command.getBytes(), ByteArrayHexStringConverter.hexStringToByteArray(signatureResponse));
 		processor.run();
 		return processor;
+	}
+
+
+	@Test
+	public void testIssuerSignatureAlgorithmWhichIsNotInTheSpecificationIsRejectedWithOption() throws Exception {
+		// the card has the private key, and its root key is unknown, but MTS1 requires alg, the algorithm of the issuer signature, and has two
+		assertTrue(GET_NEXT_DATA_RESPONSE.contains(ALG_ES256));
+
+		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys.newBuilder().build(), null, true,
+				executor);
+		for (String algorithm : OTHER_ALGORITHMS) {
+			assertThrows(UnableToVerifyKeyPairException.class,
+					() -> process(factory.create(), GET_NEXT_DATA_RESPONSE.replace(ALG_ES256, algorithm), SIGNATURE_RESPONSE).waitForVerify(0), algorithm);
+		}
 	}
 
 }
