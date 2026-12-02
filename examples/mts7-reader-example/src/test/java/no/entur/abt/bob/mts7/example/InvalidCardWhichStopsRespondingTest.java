@@ -1,13 +1,12 @@
 package no.entur.abt.bob.mts7.example;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions;
 
 /**
  * A card which is not valid, and which stops responding when it is asked to sign. This is where the backend and the device differ: the device has verified
@@ -26,14 +25,14 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testForgedOnTheBackend() throws Exception {
-		assertLost(() -> readOnBackend(forged()));
+		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(forged()));
 	}
 
 	@Test
 	public void testForgedOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(forged()));
+		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(forged()));
 
-		assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertSuppressedLost(e);
 	}
 
 	// a certificate which names an issuer which the verifier has not heard of
@@ -43,14 +42,14 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testUnknownIssuerOnTheBackend() throws Exception {
-		assertLost(() -> readOnBackend(unknownIssuer()));
+		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(unknownIssuer()));
 	}
 
 	@Test
 	public void testUnknownIssuerOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = assertInvalidCard(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(unknownIssuer()));
+		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(unknownIssuer()));
 
-		assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertSuppressedLost(e);
 	}
 
 	// application-related data without an application identifier
@@ -62,23 +61,18 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheBackend() throws Exception {
-		assertLost(() -> readOnBackend(withoutApplicationIdentifier()));
+		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(withoutApplicationIdentifier()));
 	}
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = assertInvalidCard(InvalidCardMts7Exception.class, () -> readOnDevice(withoutApplicationIdentifier()));
+		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(InvalidCardMts7Exception.class, () -> readOnDevice(withoutApplicationIdentifier()));
 
-		assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertSuppressedLost(e);
 	}
 
 	@Test
 	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
 		assertLost(() -> EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.lost()).build());
-	}
-
-	private static void assertSuppressedLost(InvalidCardMts7Exception e) {
-		assertEquals(1, e.getSuppressed().length);
-		assertLost(e.getSuppressed()[0]);
 	}
 }

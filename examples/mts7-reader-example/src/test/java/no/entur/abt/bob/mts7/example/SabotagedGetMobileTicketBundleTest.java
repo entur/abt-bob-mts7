@@ -6,6 +6,7 @@ import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions;
 
 /**
  * What a card does when it is asked for its MTB, its certificate (GET DATA of 7F21): each of the known implementations, on a card which is otherwise valid.
@@ -80,7 +81,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 		EmulatedMts7Card card = changing();
 
 		assertVerified(readOnBackend(card));
-		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnBackend(card));
+		EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnBackend(card));
 	}
 
 	@Test
@@ -88,7 +89,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 		EmulatedMts7Card card = changing();
 
 		assertVerified(readOnDevice(card));
-		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(card));
+		EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(card));
 	}
 
 	private static EmulatedMts7Card changing() {

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions;
 
 /**
  * What a card does when it is asked to sign the challenge of the reader (INTERNAL AUTHENTICATE): each of the known implementations, on a card which is
@@ -38,7 +39,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 
 		assertVerified(readOnBackend(card));
-		assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnBackend(card));
+		EmulatedMts7CardAssertions.assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnBackend(card));
 	}
 
 	@Test
@@ -46,7 +47,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 
 		assertVerified(readOnDevice(card));
-		assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnDevice(card));
+		EmulatedMts7CardAssertions.assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnDevice(card));
 	}
 
 	@Test

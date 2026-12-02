@@ -1,11 +1,7 @@
 package no.entur.abt.bob.mts7.example;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -26,6 +22,7 @@ import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
@@ -36,9 +33,6 @@ import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
  */
 
 public abstract class AbstractSabotagedCardTest {
-
-	/** A read: the reader gives up after 256 GET RESPONSE commands. */
-	private static final int MAXIMUM_COMMANDS = 300;
 
 	protected static EmulatedMts7CardIssuer issuer;
 	protected static ParticipantPublicKeys keys;
@@ -77,7 +71,7 @@ public abstract class AbstractSabotagedCardTest {
 
 			return new VerifyMts7CardFactory(keys).create(payloads);
 		} finally {
-			assertReaderStopped(card);
+			EmulatedMts7CardAssertions.assertReaderStopped(card, 1);
 		}
 	}
 
@@ -100,13 +94,8 @@ public abstract class AbstractSabotagedCardTest {
 			}
 			throw e;
 		} finally {
-			assertReaderStopped(card);
+			EmulatedMts7CardAssertions.assertReaderStopped(card, 1);
 		}
-	}
-
-	// whatever the card answers, the reader stops asking
-	private static void assertReaderStopped(EmulatedMts7Card card) {
-		assertTrue(card.getCommands().size() <= MAXIMUM_COMMANDS, card.getCommands().size() + " commands");
 	}
 
 	protected static void assertVerified(Mts7Card card) {
@@ -133,21 +122,8 @@ public abstract class AbstractSabotagedCardTest {
 	 */
 
 	protected static void assertInvalidCard(Class<? extends InvalidCardMts7Exception> expected, Supplier<EmulatedMts7Card> card) {
-		assertInvalidCard(expected, () -> readOnBackend(card.get()));
-		assertInvalidCard(expected, () -> readOnDevice(card.get()));
-	}
-
-	/**
-	 * The card is to blame, with exactly this exception.
-	 *
-	 * @return the exception
-	 */
-
-	protected static InvalidCardMts7Exception assertInvalidCard(Class<? extends InvalidCardMts7Exception> expected, Read read) {
-		Exception e = assertThrows(Exception.class, read::read);
-
-		assertEquals(expected, e.getClass(), e.toString());
-		return assertInstanceOf(InvalidCardMts7Exception.class, e);
+		EmulatedMts7CardAssertions.assertInvalidCard(expected, () -> readOnBackend(card.get()));
+		EmulatedMts7CardAssertions.assertInvalidCard(expected, () -> readOnDevice(card.get()));
 	}
 
 	/**
@@ -157,23 +133,7 @@ public abstract class AbstractSabotagedCardTest {
 	 */
 
 	protected static void assertLost(Supplier<EmulatedMts7Card> card) {
-		assertLost(() -> readOnBackend(card.get()));
-		assertLost(() -> readOnDevice(card.get()));
-	}
-
-	protected static void assertLost(Read read) {
-		Exception e = assertThrows(Exception.class, read::read);
-
-		assertLost(e);
-	}
-
-	protected static void assertLost(Throwable e) {
-		assertEquals(IOException.class, e.getClass(), e.toString());
-		assertEquals(EmulatedMts7Card.LOST_MESSAGE, e.getMessage());
-	}
-
-	@FunctionalInterface
-	protected interface Read {
-		Mts7Card read() throws Exception;
+		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(card.get()));
+		EmulatedMts7CardAssertions.assertLost(() -> readOnDevice(card.get()));
 	}
 }
