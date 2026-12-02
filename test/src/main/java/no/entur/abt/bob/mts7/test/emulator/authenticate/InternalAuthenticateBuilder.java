@@ -13,13 +13,15 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class InternalAuthenticateBuilder {
 
 	private enum Choice {
-		SIGNING, RETRIED, EXACT_LE, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
+		SIGNING, RETRIED, EXACT_LE, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.SIGNING;
 	private int statusWord;
+	private int endlessDataLength;
+	private byte[] response;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
 	private InternalAuthenticate handler;
@@ -156,7 +158,19 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder endless() {
+		return endless(0);
+	}
+
+	/**
+	 * Sabotage: the card answers with some data and that there is more, for as long as the reader asks.
+	 *
+	 * @param dataLength the number of bytes of data which the card returns each time
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder endless(int dataLength) {
 		this.choice = Choice.ENDLESS;
+		this.endlessDataLength = dataLength;
 		return this;
 	}
 
@@ -181,6 +195,19 @@ public class InternalAuthenticateBuilder {
 	public InternalAuthenticateBuilder statusWord(int statusWord) {
 		this.choice = Choice.STATUS_WORD;
 		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
+	 * The card answers with a response which is given, every time: whatever the other choices do not have.
+	 *
+	 * @param response the response APDU, with its status word
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder response(byte[] response) {
+		this.choice = Choice.RESPONSE;
+		this.response = response;
 		return this;
 	}
 
@@ -258,13 +285,15 @@ public class InternalAuthenticateBuilder {
 		case INCOMPLETE_ASKING_FOR_LE:
 			return new IncompleteAskingForLeInternalAuthenticate();
 		case ENDLESS:
-			return new EndlessInternalAuthenticate();
+			return new EndlessInternalAuthenticate(endlessDataLength);
 		case LOST:
 			return new LostInternalAuthenticate();
 		case STATUS_WORD:
 			return new StatusWordInternalAuthenticate(statusWord);
 		case WITHOUT_STATUS_WORD:
 			return new WithoutStatusWordInternalAuthenticate();
+		case RESPONSE:
+			return new FixedInternalAuthenticate(response);
 		case HANDLER:
 			return handler;
 		default:

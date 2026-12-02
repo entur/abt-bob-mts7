@@ -197,7 +197,7 @@ public class EmulatedMts7CardParityTest extends AbstractTest {
 		for (String select : new String[] { "6400809000", "64026E059000" }) {
 			scenarios.add(new Scenario("SELECT: malformed (" + select + "), made up for by GET DATA",
 					(kind, count) -> answer(kind, Command.SELECT_APPLICATION, hex(select)),
-					resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(builder -> builder.malformed(hex(select))).build()));
+					resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(builder -> builder.response(hex(select))).build()));
 		}
 
 		scenarios.add(new Scenario("6E without application identifier, then lost at the MTB",

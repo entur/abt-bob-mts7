@@ -13,13 +13,15 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetApplicationRelatedDataBuilder {
 
 	private enum Choice {
-		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
+		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.VALID;
 	private int statusWord;
+	private int endlessDataLength;
+	private byte[] response;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
 	private GetApplicationRelatedData handler;
@@ -68,7 +70,19 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder endless() {
+		return endless(0);
+	}
+
+	/**
+	 * Sabotage: the card answers with some data and that there is more, for as long as the reader asks.
+	 *
+	 * @param dataLength the number of bytes of data which the card returns each time
+	 * @return this builder
+	 */
+
+	public GetApplicationRelatedDataBuilder endless(int dataLength) {
 		this.choice = Choice.ENDLESS;
+		this.endlessDataLength = dataLength;
 		return this;
 	}
 
@@ -93,6 +107,19 @@ public class GetApplicationRelatedDataBuilder {
 	public GetApplicationRelatedDataBuilder statusWord(int statusWord) {
 		this.choice = Choice.STATUS_WORD;
 		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
+	 * The card answers with a response which is given, every time: whatever the other choices do not have.
+	 *
+	 * @param response the response APDU, with its status word
+	 * @return this builder
+	 */
+
+	public GetApplicationRelatedDataBuilder response(byte[] response) {
+		this.choice = Choice.RESPONSE;
+		this.response = response;
 		return this;
 	}
 
@@ -154,13 +181,15 @@ public class GetApplicationRelatedDataBuilder {
 		case INCOMPLETE:
 			return new IncompleteGetApplicationRelatedData();
 		case ENDLESS:
-			return new EndlessGetApplicationRelatedData();
+			return new EndlessGetApplicationRelatedData(endlessDataLength);
 		case LOST:
 			return new LostGetApplicationRelatedData();
 		case STATUS_WORD:
 			return new StatusWordGetApplicationRelatedData(statusWord);
 		case WITHOUT_STATUS_WORD:
 			return new WithoutStatusWordGetApplicationRelatedData();
+		case RESPONSE:
+			return new FixedGetApplicationRelatedData(response);
 		case HANDLER:
 			return handler;
 		default:

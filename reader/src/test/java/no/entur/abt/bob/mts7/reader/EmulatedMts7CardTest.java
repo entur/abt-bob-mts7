@@ -456,4 +456,26 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 						.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
 						.build());
 	}
+
+	@Test
+	public void testResponseOfItsOwn() throws Exception {
+		// a select application response which is valid, but without the application-related data: the reader asks for it
+		assertVerified("FCI without the application-related data", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
+				.build());
+	}
+
+	@Test
+	public void testEndlessWithData() throws Exception {
+		// the card keeps returning data, and that there is more: the reader gives up, also when what it gets looks like a response
+		for (int dataLength : new int[] { 0, 1, 200 }) {
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+					.withGetMobileTicketBundle(mtb -> mtb.endless(dataLength))
+					.build();
+
+			Object result = EmulatedMts7CardReader.readOnBackend(card, keys, new SecureRandom());
+			assertEquals(UnexpectedCardResponseException.class, result.getClass(), "data of " + dataLength + " bytes");
+			assertTrue(card.getCommands().size() < 300, card.getCommands().size() + " commands");
+		}
+	}
 }

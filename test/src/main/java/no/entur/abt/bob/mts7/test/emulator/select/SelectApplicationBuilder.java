@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class SelectApplicationBuilder {
 
 	private enum Choice {
-		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
+		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
 	private final Mts7CardResources resources;
@@ -21,6 +21,7 @@ public class SelectApplicationBuilder {
 	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
 	private byte[] response;
 	private int statusWord;
+	private int endlessDataLength;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
 	private SelectApplication handler;
@@ -58,19 +59,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder malformed() {
-		return malformed(null);
-	}
-
-	/**
-	 * Sabotage: the card returns a response of its own, for example one which is not well-formed.
-	 *
-	 * @param response the response APDU, or null for one which is not well-formed
-	 * @return this builder
-	 */
-
-	public SelectApplicationBuilder malformed(byte[] response) {
 		this.choice = Choice.MALFORMED;
-		this.response = response;
 		return this;
 	}
 
@@ -114,7 +103,19 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder endless() {
+		return endless(0);
+	}
+
+	/**
+	 * Sabotage: the card answers with some data and that there is more, for as long as the reader asks.
+	 *
+	 * @param dataLength the number of bytes of data which the card returns each time
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder endless(int dataLength) {
 		this.choice = Choice.ENDLESS;
+		this.endlessDataLength = dataLength;
 		return this;
 	}
 
@@ -139,6 +140,19 @@ public class SelectApplicationBuilder {
 	public SelectApplicationBuilder statusWord(int statusWord) {
 		this.choice = Choice.STATUS_WORD;
 		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
+	 * The card answers with a response which is given, every time: whatever the other choices do not have.
+	 *
+	 * @param response the response APDU, with its status word
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder response(byte[] response) {
+		this.choice = Choice.RESPONSE;
+		this.response = response;
 		return this;
 	}
 
@@ -198,7 +212,7 @@ public class SelectApplicationBuilder {
 		case EMPTY:
 			return new EmptySelectApplication();
 		case MALFORMED:
-			return response != null ? new MalformedSelectApplication(response) : new MalformedSelectApplication();
+			return new MalformedSelectApplication();
 		case WITHOUT_APPLICATION_IDENTIFIER:
 			return new WithoutApplicationIdentifierSelectApplication();
 		case INCOMPLETE:
@@ -206,13 +220,15 @@ public class SelectApplicationBuilder {
 		case WRONG_LE:
 			return new WrongLeSelectApplication();
 		case ENDLESS:
-			return new EndlessSelectApplication();
+			return new EndlessSelectApplication(endlessDataLength);
 		case LOST:
 			return new LostSelectApplication();
 		case STATUS_WORD:
 			return new StatusWordSelectApplication(statusWord);
 		case WITHOUT_STATUS_WORD:
 			return new WithoutStatusWordSelectApplication();
+		case RESPONSE:
+			return new FixedSelectApplication(response);
 		case HANDLER:
 			return handler;
 		default:

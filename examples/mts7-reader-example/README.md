@@ -57,6 +57,8 @@ Each command has a builder with one method for each implementation: `SelectAppli
 
 * `statusWord(..)`: the card answers the command with any status word and nothing else, such as `0x6A88`,
 * `withoutStatusWord()`: the card answers with a single byte, which is too short to be a status word,
+* `response(..)`: the card answers with a response which is given, for whatever the other choices do not have,
+* `endless(dataLength)`: as `endless()`, with some data each time,
 * `inParts(length)`: the card returns its response in parts, with response chaining, whatever else is chosen,
 * `handler(..)`: a handler of your own.
 

@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetMobileTicketBundleBuilder {
 
 	private enum Choice {
-		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
+		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
 	private final Mts7CardResources resources;
@@ -23,6 +23,8 @@ public class GetMobileTicketBundleBuilder {
 	private int length;
 	private int lostAt;
 	private int statusWord;
+	private int endlessDataLength;
+	private byte[] response;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
 	private GetMobileTicketBundle handler;
@@ -121,7 +123,19 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder endless() {
+		return endless(0);
+	}
+
+	/**
+	 * Sabotage: the card answers with some data and that there is more, for as long as the reader asks.
+	 *
+	 * @param dataLength the number of bytes of data which the card returns each time
+	 * @return this builder
+	 */
+
+	public GetMobileTicketBundleBuilder endless(int dataLength) {
 		this.choice = Choice.ENDLESS;
+		this.endlessDataLength = dataLength;
 		return this;
 	}
 
@@ -172,6 +186,19 @@ public class GetMobileTicketBundleBuilder {
 	public GetMobileTicketBundleBuilder statusWord(int statusWord) {
 		this.choice = Choice.STATUS_WORD;
 		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
+	 * The card answers with a response which is given, every time: whatever the other choices do not have.
+	 *
+	 * @param response the response APDU, with its status word
+	 * @return this builder
+	 */
+
+	public GetMobileTicketBundleBuilder response(byte[] response) {
+		this.choice = Choice.RESPONSE;
+		this.response = response;
 		return this;
 	}
 
@@ -244,7 +271,7 @@ public class GetMobileTicketBundleBuilder {
 		case INCOMPLETE:
 			return new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), length);
 		case ENDLESS:
-			return new EndlessGetMobileTicketBundle();
+			return new EndlessGetMobileTicketBundle(endlessDataLength);
 		case LOST:
 			return new LostGetMobileTicketBundle();
 		case LOST_IN_THE_MIDDLE:
@@ -253,6 +280,8 @@ public class GetMobileTicketBundleBuilder {
 			return new StatusWordGetMobileTicketBundle(statusWord);
 		case WITHOUT_STATUS_WORD:
 			return new WithoutStatusWordGetMobileTicketBundle();
+		case RESPONSE:
+			return new FixedGetMobileTicketBundle(response);
 		case HANDLER:
 			return handler;
 		default:
