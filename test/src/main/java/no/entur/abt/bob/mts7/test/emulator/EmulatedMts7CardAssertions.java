@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
+import java.util.function.Supplier;
+
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
@@ -35,6 +37,19 @@ public final class EmulatedMts7CardAssertions {
 
 	public static Mts7CardReadAssert assertThatRead(ThrowingCallable read) {
 		return new Mts7CardReadAssert(Assertions.catchThrowable(read));
+	}
+
+	/**
+	 * Read and verify a card in both of the ways which the library offers, for assertions on how it went.
+	 *
+	 * @param card      creates the card, as a card is read once
+	 * @param onBackend reads everything of a card, then verifies it
+	 * @param onDevice  verifies a card while it is read
+	 * @return the assertions
+	 */
+
+	public static ReadBothWaysAssert assertThatCard(Supplier<EmulatedMts7Card> card, Mts7CardVerification onBackend, Mts7CardVerification onDevice) {
+		return new ReadBothWaysAssert(card, onBackend, onDevice);
 	}
 
 	private EmulatedMts7CardAssertions() {

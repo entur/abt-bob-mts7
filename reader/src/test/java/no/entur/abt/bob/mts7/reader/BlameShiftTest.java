@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.reader;
 import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -22,10 +23,13 @@ import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
  * The cards are emulated cards, so that what a card does is said by name. Each card has a valid certificate, unless the test says otherwise.
  */
 
-public class BlameShiftTest extends AbstractExecutorTest {
+public class BlameShiftTest {
 
 	private static EmulatedMts7CardIssuer issuer;
 	private static ParticipantPublicKeys keys;
+
+	// verifies each card while it is read, as a device does
+	private static EmulatedMts7CardVerifier verifier;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
@@ -33,6 +37,13 @@ public class BlameShiftTest extends AbstractExecutorTest {
 		keys = ParticipantPublicKeys.newBuilder()
 				.withParticipant(issuer.toParticipantMetadata())
 				.build();
+
+		verifier = new EmulatedMts7CardVerifier(keys);
+	}
+
+	@AfterAll
+	public static void closeVerifier() {
+		verifier.close();
 	}
 
 	// a valid card, also when it asks for other lengths and then accepts them
@@ -41,7 +52,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 	public void testValidCardIsVerified() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -53,7 +64,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.retried())
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -65,7 +76,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -79,7 +90,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.nullBundle())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
 
@@ -90,7 +101,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -101,7 +112,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.incomplete(100))
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -112,7 +123,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLe())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -125,7 +136,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -136,7 +147,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -147,7 +158,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLe())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -157,7 +168,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -168,7 +179,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -181,7 +192,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -193,7 +204,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetApplicationRelatedData(data -> data.incomplete())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -206,7 +217,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.response(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -218,7 +229,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.response(new byte[] { 0x64, 0x02, 0x6E, 0x05, (byte) 0x90, 0x00 }))
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -230,7 +241,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.incomplete())
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
+		Mts7Card verified = verifier.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -242,7 +253,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -253,7 +264,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.wrongLe())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(UnableToSelectApplicationException.class);
 	}
 
@@ -265,7 +276,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor)).isLost();
+		assertThatRead(() -> verifier.verifyOnDevice(card)).isLost();
 	}
 
 	@Test
@@ -274,7 +285,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor)).isLost();
+		assertThatRead(() -> verifier.verifyOnDevice(card)).isLost();
 	}
 
 	@Test
@@ -285,7 +296,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -297,7 +308,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}

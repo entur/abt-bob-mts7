@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.test.reader;
+package no.entur.abt.bob.mts7.reader;
 
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutionException;
@@ -9,15 +9,13 @@ import java.util.function.Supplier;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
-import no.entur.abt.bob.mts7.reader.InFlightMts7Card;
-import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
-import no.entur.abt.bob.mts7.reader.ProcessorMts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.ReadBothWaysAssert;
 
 /**
- * Reads and verifies emulated cards in both of the ways which the library offers, with the trust chain: on the backend, where everything is read first and
+ * For the tests: reads and verifies emulated cards in both of the ways which the library offers, with the trust chain: on the backend, where everything is read first and
  * then verified, and on the device, where the card is verified while it is read. Each read has a challenge which is random.
  *
  * <pre>
@@ -59,7 +57,7 @@ public class EmulatedMts7CardVerifier implements AutoCloseable {
 	 */
 
 	public ReadBothWaysAssert assertThatCard(Supplier<EmulatedMts7Card> card) {
-		return new ReadBothWaysAssert(card, this);
+		return new ReadBothWaysAssert(card, this::verifyOnBackend, this::verifyOnDevice);
 	}
 
 	/**

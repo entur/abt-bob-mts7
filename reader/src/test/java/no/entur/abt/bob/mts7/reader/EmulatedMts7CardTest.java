@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.test.reader;
+package no.entur.abt.bob.mts7.reader;
 
 import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;

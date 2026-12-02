@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeAll;
 
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
-import no.entur.abt.bob.mts7.test.reader.EmulatedMts7CardVerifier;
 
 /**
  * For the tests of cards which sabotage the reading, or which are forged or cloned: an issuer whose key the verifier has, and a verifier which reads a

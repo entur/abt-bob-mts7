@@ -26,7 +26,7 @@ import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Except
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.reader.AbstractExecutorTest;
-import no.entur.abt.bob.mts7.reader.EmulatedMts7CardReader;
+import no.entur.abt.bob.mts7.reader.EmulatedMts7CardVerifier;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
@@ -87,7 +87,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 				.withSerial(0x175F96B61DL)
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifier.process(processorFactory.create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerifiedWithoutTrustChain();
 
@@ -102,7 +102,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 				.withSerial(0x175F96B61DL)
 				.build();
 
-		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifier.process(processorFactory.create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerifiedWithoutTrustChain();
 
@@ -114,7 +114,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	public void testCardWithoutPrivateKeyIsRejected() throws Exception {
 		// as from a cloned card, which does not have the private key
 		assertThrows(KeyPairInvalidCardMts7Exception.class,
-				() -> EmulatedMts7CardReader.process(processorFactory.create(),
+				() -> EmulatedMts7CardVerifier.process(processorFactory.create(),
 						EmulatedMts7Card.newBuilder(issuer)
 								.withInternalAuthenticate(authenticate -> authenticate.cloned())
 								.build())
@@ -131,7 +131,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 				new CBORMapper(), new ThumbprintFactory(null), executor);
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardReader.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifier.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(NoSuchAlgorithmMts7Exception.class, e.getCause());
 	}
@@ -144,7 +144,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 					.withMajorVersion(majorVersion)
 					.build();
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-					() -> EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0),
+					() -> EmulatedMts7CardVerifier.process(processorFactory.create(), card).waitForVerify(0),
 					String.valueOf(majorVersion));
 			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
 		}
@@ -157,7 +157,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 				.withLongerElementLengthEncoding()
 				.build();
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
-				() -> EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0));
+				() -> EmulatedMts7CardVerifier.process(processorFactory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(InvalidCardMts7Exception.class, e);
 	}
