@@ -561,8 +561,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	 * which have not been asked anything. A handler keeps track of what it has been asked, also from one read to the next, so a card which is to be
 	 * read again as it was the first time is copied.
 	 * <p>
-	 * What the copy shares with this card is what the options gave: the resources, which do not change when the card is read, and an object of the test,
-	 * such as a handler given to {@code handler(..)}.
+	 * The copy shares the resources of this card, so it carries on where this card is, as a real card which is read again does: its signature counter goes
+	 * on from the signatures of this card, and the challenges of {@linkplain #read()} go on from the random source of this card. It also shares an object
+	 * which the test gave to an option, such as a handler given to {@code handler(..)}.
 	 *
 	 * @return the copy
 	 */
