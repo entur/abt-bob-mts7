@@ -262,7 +262,8 @@ public class VerifyMts7CardFactory {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}
 
-		// the major version is outside what the issuer signed, so anyone can change it
+		// The MTB Container has the major version (v) next to the Issuer Signed Ticket Bundle (p), not inside it, so the issuer signature does not
+		// protect it: it can be changed or left out without the signature showing it, and must be checked on its own.
 		VerifyKeyPairMts7CardFactory.checkMajorVersion(mobileTicketBundle);
 
 		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();

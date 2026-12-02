@@ -360,7 +360,7 @@ public class VerifyMts7CardFactoryTest {
 
 	@Test
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
-		// the major version is outside what the issuer signed
+		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String container : new String[] { "A26176426132", "A1" }) {
 			String getNextDataResponse = GET_NEXT_DATA_RESPONSE.replace("A26176426131", container);
 			assertNotEquals(GET_NEXT_DATA_RESPONSE, getNextDataResponse);

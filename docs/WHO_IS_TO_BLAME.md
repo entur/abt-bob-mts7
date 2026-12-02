@@ -165,7 +165,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | Any other response which is not success | `UnexpectedCardResponseException` | ✅ | | |
 | The response is not a Mobile Ticket Bundle, or has no Issuer Signature Protected Header | `InvalidCardMts7Exception` | ✅ | | |
 | The elements of the Issuer Signed Ticket Bundle are encoded in a way which cannot be reproduced from their values, such as a byte string with a longer length than needed or of indefinite length, so the data which the issuer signed is not known | `UnsupportedElementEncodingMts7Exception` | ✅ | | |
-| The major version (`v`) of the Mobile Ticket Bundle is missing, or not 1 (MTS1 2.6). It is not among what the issuer signed | `InvalidCardMts7Exception` | ✅ | | |
+| The major version (`v`) of the Mobile Ticket Bundle is missing, or not 1 (MTS1 2.6). The issuer signature covers the Issuer Signed Ticket Bundle (`p`), not `v`, so the major version is checked on its own | `InvalidCardMts7Exception` | ✅ | | |
 | `alg` is missing, or not `ES256` or `RS256` (MTS1 2.4) | `InvalidCardMts7Exception` | ✅ | | |
 | `iid` is not a number | `InvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key (`iid` and `kid`) is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | `UnableToConstructIssuerKeyException` | | | ✅ |

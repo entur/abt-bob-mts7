@@ -93,7 +93,7 @@ What is wrong with the certificate is not a handler, but an option of the builde
 | `withSigner(issuer.impostor())` | Signed by someone else than the issuer which it names | `TrustChainInvalidCardMts7Exception` |
 | `withMtb(..)` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
 | `withMtb(..)` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
-| `withMtb(..)` | Another major version (`v`) than 1, or none. It is not among what the issuer signed | `InvalidCardMts7Exception` |
+| `withMtb(..)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
 | `withHeader(header -> header.setKid(..))` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withHeader(header -> header.setIid(..))` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withHeaderReplacement("ES256", "HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |

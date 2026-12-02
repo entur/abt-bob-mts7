@@ -263,7 +263,8 @@ public class SabotagedCardTest {
 				// valid CBOR, but an element is encoded with a longer length than needed, so what the issuer signed cannot be reproduced
 				both("element with a longer length encoding", card -> card.withMtb(SabotagedCardTest::longerLengthEncoding),
 						"UnsupportedElementEncodingMts7Exception"),
-				// the major version is not among what the issuer signed, so anyone can change it, or leave it out
+				// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect
+				// it: it can be changed, or left out, in the certificate of a valid card
 				both("another major version", card -> card.withMtb(mtb -> replaceStart(mtb, "A26176426131", "A26176426132")), INVALID),
 				both("without a major version", card -> card.withMtb(mtb -> replaceStart(mtb, "A26176426131", "A1")), INVALID),
 				// from an issuer, or with a key, which the verifier has not heard of, while it has keys
