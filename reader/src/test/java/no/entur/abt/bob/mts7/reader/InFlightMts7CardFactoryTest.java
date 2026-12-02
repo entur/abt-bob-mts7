@@ -108,8 +108,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	@Test
 	public void testExchangesAreRecorded() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 		try {
@@ -135,8 +134,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	@Test
 	public void testExchangesAreRecordedWhenSelectApplicationResponseIsSupplied() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		// the application has been selected before the card is handed over, for example to tell an MTS7 card from other cards
 		byte[] selectApplicationResponse = card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
@@ -165,8 +163,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	@Test
 	public void testExchangesAreRecordedForSplitResponse() throws Exception {
 		// the card returns its MTB in two parts, i.e. 61xx followed by GET RESPONSE
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 1) / 2;
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)

@@ -135,9 +135,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	@Test
 	public void testSwappedTokenPublicKeyIsRejected() throws Exception {
 		// the issuer signature of a genuine certificate, on a certificate with our own token public key
-		byte[] genuineIssuerSignature = Mts7CardResources.newBuilder(ecIssuer)
-				.build()
-				.getIssuerSignature();
+		byte[] genuineIssuerSignature = Mts7CardResources.newBuilder(ecIssuer).build().getIssuerSignature();
 
 		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withIssuerSignature(genuineIssuerSignature)
@@ -221,17 +219,14 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 
 	@Test
 	public void testCardSignedByEcIssuerIsTrusted() throws Exception {
-		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build()
-				.read();
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).build().read();
 		assertTrusted(ecIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testCardSignedByRsaIssuerIsTrusted() throws Exception {
 		// the card has an EC key, but the issuer signature is RS256
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
 		Mts7ApduExchanges exchanges = card.read();
 		assertTrusted(rsaIssuerKeys, exchanges);
 	}

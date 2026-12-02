@@ -93,8 +93,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 						.withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair())
 						.withSerial(0x175F96B61DL)
 						.build() }) {
-			Mts7Card card = EmulatedMts7CardReader.process(processorFactory.create(), EmulatedMts7Card.newBuilder(resources)
-					.build()).waitForVerify(0);
+			Mts7Card card = EmulatedMts7CardReader.process(processorFactory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);
 
 			assertTrue(card.isVerifiedPrivateKeyPresent());
 			assertFalse(card.isVerifiedTrustChain());
@@ -124,8 +123,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(empty), new Mts7CardEnricher(),
 				new CBORMapper(), new ThumbprintFactory(null), executor);
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardReader.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(NoSuchAlgorithmMts7Exception.class, e.getCause());

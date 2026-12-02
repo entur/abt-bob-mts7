@@ -362,8 +362,7 @@ public class ParticipantPublicKeysTest {
 	@Test
 	public void testTimesAreNotKnownUnlessGiven() throws Exception {
 		Instant before = Instant.now();
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().build();
 
 		assertNull(keys.getLoadedFromSourceAt());
 		assertNull(keys.getCheckedUpToDateAt());
@@ -410,8 +409,7 @@ public class ParticipantPublicKeysTest {
 	public void testCheckedUpToDateWithoutLoadedFromSource() throws Exception {
 		Instant checked = Instant.parse("2026-11-27T12:00:00Z");
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().build();
 		keys.confirmUpToDate(checked);
 
 		assertNull(keys.getLoadedFromSourceAt());

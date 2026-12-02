@@ -74,14 +74,12 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testEcCardFromEcIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -106,14 +104,12 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testEcCardFromRsaIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer).build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer).build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -652,8 +648,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testThumbprintOfAnEcCard() throws Exception {
 		// the emulator works the thumbprint out on its own, and the library must find the same
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 
 		assertEquals(16, verified.getThumbprint().length);
@@ -819,8 +814,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testProcessorWhichVerifiesTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
 		Mts7Card verified = EmulatedMts7CardReader.process(new VerifyTrustChainMts7ProcessorFactory(keys, executor).create(), card).waitForVerify(0);
 
@@ -830,8 +824,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testProcessorWhichVerifiesTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
 		Mts7Card verified = EmulatedMts7CardReader.process(new VerifyKeyPairMts7ProcessorFactory(executor).create(), card).waitForVerify(0);
 
@@ -854,10 +847,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCertificateOfAnotherCard() throws Exception {
 		// the card returns the certificate of another card of the same issuer, which it does not have the private key for
-		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer)
-				.build()
-				.getResources()
-				.getMobileTicketBundle();
+		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getMobileTicketBundle();
 
 		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withGetMobileTicketBundle(mtb -> mtb.valid(other))

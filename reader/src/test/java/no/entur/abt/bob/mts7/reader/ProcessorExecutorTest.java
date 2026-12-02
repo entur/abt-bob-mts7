@@ -102,8 +102,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 
 		// as many readers as there are threads
 		List<Throwable> failures = ConcurrentRunner.run(3, 20, (thread, iteration) -> {
-			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer)
-					.build(), null)) {
+			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 				Mts7Card card = inFlightCard.getMts7Card(0);
 
 				assertTrue(card.isVerifiedPrivateKeyPresent());
@@ -125,8 +124,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 			InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 			List<Throwable> failures = ConcurrentRunner.run(3, 20, (thread, iteration) -> {
-				try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer)
-					.build(), null)) {
+				try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 					assertTrue(inFlightCard.getMts7Card(0).isVerifiedPrivateKeyPresent());
 				}
 			});
@@ -149,8 +147,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		for (int i = 0; i < 10; i++) {
-			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer)
-					.build(), null)) {
+			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 				assertTrue(inFlightCard.getMts7Card(0).isVerifiedPrivateKeyPresent(), "card " + i);
 			}
 		}
@@ -173,8 +170,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 		}
 
 		// the (only) thread is not interrupted, nor busy
-		try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer)
-					.build(), null)) {
+		try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 			Mts7Card card = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> inFlightCard.getMts7Card(0));
 
 			assertTrue(card.isVerifiedPrivateKeyPresent());
@@ -191,8 +187,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
-			assertThrows(RejectedExecutionException.class, () -> factory.create(EmulatedMts7Card.newBuilder(issuer)
-					.build(), null));
+			assertThrows(RejectedExecutionException.class, () -> factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null));
 		});
 
 		// a processor which could not be started does not make anyone wait for it

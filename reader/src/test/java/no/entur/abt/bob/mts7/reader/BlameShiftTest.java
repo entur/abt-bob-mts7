@@ -41,8 +41,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 	@Test
 	public void testValidCardIsVerified() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 

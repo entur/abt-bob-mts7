@@ -17,8 +17,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 
 	@Test
 	public void testValid() throws Exception {
-		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer)
-				.build());
+		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer).build());
 	}
 
 	@Test

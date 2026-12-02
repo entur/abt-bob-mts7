@@ -88,8 +88,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 	@Test
 	public void testSplitResponseIsAccepted() throws Exception {
 		// the MTB in three parts
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 2) / 3;
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
@@ -102,8 +101,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 
 	@Test
 	public void testSplitResponseIsAcceptedWithProcessor() throws Exception {
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 2) / 3;
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)

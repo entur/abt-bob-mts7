@@ -224,12 +224,10 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
 						.withParticipant(participant(11, "Eleven", elevenKey))
 						.build(), Instant.now()));
-		assertFalse(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
-				.build(), Instant.now()));
+		assertFalse(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
 		assertFalse(defaults.getVerifyMts7CardFactory()
 				.getUnknownIssuerKeyPolicy()
-				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
-						.build(), Instant.now()));
+				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
 
 		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
 		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());

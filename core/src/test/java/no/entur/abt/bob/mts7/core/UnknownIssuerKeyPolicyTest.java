@@ -112,8 +112,7 @@ public class UnknownIssuerKeyPolicyTest {
 	}
 
 	private static ParticipantPublicKeys keys() throws Exception {
-		return ParticipantPublicKeys.newBuilder()
-				.build();
+		return ParticipantPublicKeys.newBuilder().build();
 	}
 
 }

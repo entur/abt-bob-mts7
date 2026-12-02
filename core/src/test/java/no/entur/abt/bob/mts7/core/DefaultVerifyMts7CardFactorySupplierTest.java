@@ -11,8 +11,7 @@ public class DefaultVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testSuppliesTheSameFactory() throws Exception {
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder()
-				.build());
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
 
 		VerifyMts7CardFactorySupplier supplier = new DefaultVerifyMts7CardFactorySupplier(factory);
 

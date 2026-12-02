@@ -353,8 +353,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithFileManagementDataIsNotAskedForIt() throws Exception {
 		// the card returns the application-related data in its select application response, so the reader does not ask for it
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		card.read();
 
