@@ -3,12 +3,13 @@ package no.entur.abt.bob.mts7.test.emulator;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import no.entur.abt.bob.mts7.test.SimulatedCard;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.SigningInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.data.ValidGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.select.FileManagementDataSelectApplication;
+import no.entur.abt.bob.mts7.test.emulator.authenticate.InternalAuthenticateBuilder;
+import no.entur.abt.bob.mts7.test.emulator.data.GetApplicationRelatedDataBuilder;
+import no.entur.abt.bob.mts7.test.emulator.mtb.GetMobileTicketBundleBuilder;
+import no.entur.abt.bob.mts7.test.emulator.select.SelectApplicationBuilder;
 import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
@@ -18,19 +19,22 @@ import no.entur.abt.bob.mts7.utils.nfc.Card;
  * <p>
  * A card is built in two steps. First its {@linkplain Mts7CardResources resources}: its key pair, its certificate, and so on. Then the card, with a
  * {@linkplain CardCommandHandler handler} for each of the commands which a reader sends: {@linkplain SelectApplication},
- * {@linkplain GetApplicationRelatedData}, {@linkplain GetMobileTicketBundle} and {@linkplain InternalAuthenticate}. A handler gets the resources which it
- * needs when it is created.
+ * {@linkplain GetApplicationRelatedData}, {@linkplain GetMobileTicketBundle} and {@linkplain InternalAuthenticate}. Each of them has a builder with the
+ * known implementations, which is given to a consumer:
  *
  * <pre>
  * Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
  *
- * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
+ * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
+ * 		.withSelectApplication(select -&gt; select.empty())
+ * 		.withInternalAuthenticate(authenticate -&gt; authenticate.cloned())
+ * 		.build();
  * </pre>
  *
- * A handler which is not given does what a valid card does. A card which sabotages the reading has another implementation of a handler, and so has a card
+ * A handler which is not chosen does what a valid card does. A card which sabotages the reading has another implementation of a handler, and so has a card
  * which is cloned, as that shows in how it signs. What is wrong with the certificate is among the resources.
  * <p>
- * A handler may keep track of what it has been asked, so a handler is for one card.
+ * The handlers are created when the card is built, from its resources, so each card gets handlers of its own.
  */
 
 public class EmulatedMts7Card implements Card {
@@ -46,60 +50,75 @@ public class EmulatedMts7Card implements Card {
 
 		private final Mts7CardResources resources;
 
-		private SelectApplication selectApplication;
-		private GetApplicationRelatedData getApplicationRelatedData;
-		private GetMobileTicketBundle getMobileTicketBundle;
-		private InternalAuthenticate internalAuthenticate;
+		private Consumer<SelectApplicationBuilder> selectApplication = builder -> {
+		};
+		private Consumer<GetApplicationRelatedDataBuilder> getApplicationRelatedData = builder -> {
+		};
+		private Consumer<GetMobileTicketBundleBuilder> getMobileTicketBundle = builder -> {
+		};
+		private Consumer<InternalAuthenticateBuilder> internalAuthenticate = builder -> {
+		};
 
 		Builder(Mts7CardResources resources) {
 			this.resources = resources;
 		}
 
 		/**
-		 * @param selectApplication what the card does when the application is selected; by default it returns the File Management Data
+		 * @param selectApplication chooses what the card does when the application is selected; by default it returns the File Management Data
 		 * @return this builder
 		 */
 
-		public Builder withSelectApplication(SelectApplication selectApplication) {
+		public Builder withSelectApplication(Consumer<SelectApplicationBuilder> selectApplication) {
 			this.selectApplication = selectApplication;
 			return this;
 		}
 
 		/**
-		 * @param getApplicationRelatedData what the card does when it is asked for its application-related data (6E); by default it returns it
+		 * @param getApplicationRelatedData chooses what the card does when it is asked for its application-related data (6E); by default it returns it
 		 * @return this builder
 		 */
 
-		public Builder withGetApplicationRelatedData(GetApplicationRelatedData getApplicationRelatedData) {
+		public Builder withGetApplicationRelatedData(Consumer<GetApplicationRelatedDataBuilder> getApplicationRelatedData) {
 			this.getApplicationRelatedData = getApplicationRelatedData;
 			return this;
 		}
 
 		/**
-		 * @param getMobileTicketBundle what the card does when it is asked for its MTB; by default it returns it
+		 * @param getMobileTicketBundle chooses what the card does when it is asked for its MTB; by default it returns it
 		 * @return this builder
 		 */
 
-		public Builder withGetMobileTicketBundle(GetMobileTicketBundle getMobileTicketBundle) {
+		public Builder withGetMobileTicketBundle(Consumer<GetMobileTicketBundleBuilder> getMobileTicketBundle) {
 			this.getMobileTicketBundle = getMobileTicketBundle;
 			return this;
 		}
 
 		/**
-		 * @param internalAuthenticate what the card does when it is asked to sign a challenge; by default it signs it with its private key
+		 * @param internalAuthenticate chooses what the card does when it is asked to sign a challenge; by default it signs it with its private key
 		 * @return this builder
 		 */
 
-		public Builder withInternalAuthenticate(InternalAuthenticate internalAuthenticate) {
+		public Builder withInternalAuthenticate(Consumer<InternalAuthenticateBuilder> internalAuthenticate) {
 			this.internalAuthenticate = internalAuthenticate;
 			return this;
 		}
 
 		public EmulatedMts7Card build() {
-			return new EmulatedMts7Card(resources, selectApplication != null ? selectApplication : new FileManagementDataSelectApplication(resources),
-					getApplicationRelatedData != null ? getApplicationRelatedData : new ValidGetApplicationRelatedData(resources),
-					getMobileTicketBundle != null ? getMobileTicketBundle : new ValidGetMobileTicketBundle(resources),
-					internalAuthenticate != null ? internalAuthenticate : new SigningInternalAuthenticate(resources));
+			// the handlers are created here, so that each card gets handlers of its own
+			SelectApplicationBuilder selectApplicationBuilder = new SelectApplicationBuilder(resources);
+			selectApplication.accept(selectApplicationBuilder);
+
+			GetApplicationRelatedDataBuilder getApplicationRelatedDataBuilder = new GetApplicationRelatedDataBuilder(resources);
+			getApplicationRelatedData.accept(getApplicationRelatedDataBuilder);
+
+			GetMobileTicketBundleBuilder getMobileTicketBundleBuilder = new GetMobileTicketBundleBuilder(resources);
+			getMobileTicketBundle.accept(getMobileTicketBundleBuilder);
+
+			InternalAuthenticateBuilder internalAuthenticateBuilder = new InternalAuthenticateBuilder(resources);
+			internalAuthenticate.accept(internalAuthenticateBuilder);
+
+			return new EmulatedMts7Card(resources, selectApplicationBuilder.build(), getApplicationRelatedDataBuilder.build(),
+					getMobileTicketBundleBuilder.build(), internalAuthenticateBuilder.build());
 		}
 	}
 

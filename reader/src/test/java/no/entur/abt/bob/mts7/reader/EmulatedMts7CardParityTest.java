@@ -19,28 +19,6 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.AlwaysWrongLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.EmptyInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.IncompleteAskingForLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.IncompleteInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.LostInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.RetriedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.SigningInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.WrongLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.data.IncompleteGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.data.WrongLengthGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.mtb.IncompleteGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.LostGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.NullGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.RetriedGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.WrongLeGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.WrongLengthGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.select.EmptySelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.IncompleteSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.MalformedSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.WithoutApplicationIdentifierSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.WrongLeSelectApplication;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -172,83 +150,83 @@ public class EmulatedMts7CardParityTest extends AbstractTest {
 
 		scenarios.add(new Scenario("valid", (kind, count) -> null, resources -> EmulatedMts7Card.newBuilder(resources).build()));
 		scenarios.add(new Scenario("MTB: wrong length, then accepts", (kind, count) -> kind == Command.GET_MTB && count == 1 ? WRONG_LENGTH : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources))).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.retried()).build()));
 		scenarios.add(new Scenario("signature: wrong Le, then accepts",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE && count == 1 ? WRONG_LE : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources))).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.retried()).build()));
 
 		scenarios.add(new Scenario("MTB: CBOR null", (kind, count) -> answer(kind, Command.GET_MTB, new byte[] { (byte) 0xF6, (byte) 0x90, 0x00 }),
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new NullGetMobileTicketBundle()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.nullBundle()).build()));
 		scenarios.add(new Scenario("MTB: wrong length to every length", (kind, count) -> answer(kind, Command.GET_MTB, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new WrongLengthGetMobileTicketBundle()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.wrongLength()).build()));
 		byte[] part = Arrays.copyOf(MTB, 102);
 		part[100] = 0x61;
 		part[101] = 0x00;
 		scenarios.add(new Scenario("MTB: more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.GET_MTB ? part : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), 100)).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.incomplete(100)).build()));
 		scenarios.add(new Scenario("MTB: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.GET_MTB ? (count == 1 ? WRONG_LE : WRONG_LENGTH) : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new WrongLeGetMobileTicketBundle()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.wrongLe()).build()));
 
 		scenarios.add(new Scenario("signature: more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? MORE : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new IncompleteInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.incomplete()).build()));
 		scenarios.add(new Scenario("signature: more, GET RESPONSE asks for a Le, then wrong length",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? MORE
 						: kind == Command.GET_RESPONSE ? (count == 1 ? new byte[] { 0x6C, 0x10 } : WRONG_LENGTH) : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new IncompleteAskingForLeInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe()).build()));
 		scenarios.add(new Scenario("signature: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? (count == 1 ? WRONG_LE : WRONG_LENGTH) : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new WrongLeInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.wrongLe()).build()));
 		scenarios.add(new Scenario("signature: wrong Le every time", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, WRONG_LE),
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new AlwaysWrongLeInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe()).build()));
 		scenarios.add(new Scenario("signature: empty", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, SUCCESS),
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new EmptyInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.empty()).build()));
 
 		scenarios.add(new Scenario("6E: not in SELECT, wrong length to GET DATA",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? SUCCESS : answer(kind, Command.GET_APPLICATION_RELATED_DATA, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new EmptySelectApplication())
-						.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.wrongLength()).build()));
 		scenarios.add(new Scenario("6E: not in SELECT, more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? SUCCESS
 						: kind == Command.GET_APPLICATION_RELATED_DATA ? MORE : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new EmptySelectApplication())
-						.withGetApplicationRelatedData(new IncompleteGetApplicationRelatedData()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.incomplete()).build()));
 
 		for (String select : new String[] { "6400809000", "64026E059000" }) {
 			scenarios.add(new Scenario("SELECT: malformed (" + select + "), made up for by GET DATA",
 					(kind, count) -> answer(kind, Command.SELECT_APPLICATION, hex(select)),
-					resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new MalformedSelectApplication(hex(select))).build()));
+					resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(builder -> builder.malformed(hex(select))).build()));
 		}
 
 		scenarios.add(new Scenario("6E without application identifier, then lost at the MTB",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? hex("6E038A01009000") : answer(kind, Command.GET_MTB, LOST),
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
-						.withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.withoutApplicationIdentifier())
+						.withGetMobileTicketBundle(mtb -> mtb.lost()).build()));
 		scenarios.add(new Scenario("6E without application identifier, then lost at the signature",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? hex("6E038A01009000") : answer(kind, Command.INTERNAL_AUTHENTICATE, LOST),
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
-						.withInternalAuthenticate(new LostInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.withoutApplicationIdentifier())
+						.withInternalAuthenticate(authenticate -> authenticate.lost()).build()));
 		scenarios.add(new Scenario("valid, then lost at the MTB", (kind, count) -> answer(kind, Command.GET_MTB, LOST),
-				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(mtb -> mtb.lost()).build()));
 		scenarios.add(new Scenario("valid, then lost at the signature", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, LOST),
-				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new LostInternalAuthenticate()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.lost()).build()));
 
 		byte[] selectPart = new byte[18];
 		selectPart[16] = 0x61;
 		selectPart[17] = 0x10;
 		scenarios.add(new Scenario("SELECT: more, but not with any GET RESPONSE; 6E from GET DATA",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? selectPart : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new IncompleteSelectApplication()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.incomplete()).build()));
 		scenarios.add(new Scenario("SELECT: more, but not with any GET RESPONSE; 6E not from GET DATA either",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? selectPart
 						: kind == Command.GET_RESPONSE || kind == Command.GET_APPLICATION_RELATED_DATA ? WRONG_LENGTH : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new IncompleteSelectApplication())
-						.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.incomplete())
+						.withGetApplicationRelatedData(data -> data.wrongLength()).build()));
 		scenarios.add(new Scenario("SELECT: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? (count == 1 ? new byte[] { 0x6C, 0x10 } : WRONG_LENGTH) : null,
-				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(new WrongLeSelectApplication()).build()));
+				resources -> EmulatedMts7Card.newBuilder(resources).withSelectApplication(select -> select.wrongLe()).build()));
 
 		return scenarios;
 	}

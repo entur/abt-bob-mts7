@@ -11,22 +11,9 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
-import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.EmptyInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.IncompleteInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.LostInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.WrongLengthInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.data.LostGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ChangingGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.LostInTheMiddleGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.RetriedGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.select.EmptySelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.WithoutApplicationIdentifierSelectApplication;
 
 /**
  * Cards which sabotage the reading, combined with what is wrong with the card itself: every kind of card with every sabotage, read on the backend and on the
@@ -62,7 +49,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		CLONED(null, "KeyPairInvalidCardMts7Exception") {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withInternalAuthenticate(new ClonedInternalAuthenticate(resources));
+				card.withInternalAuthenticate(authenticate -> authenticate.cloned());
 			}
 		},
 		FORGED("TrustChainInvalidCardMts7Exception") {
@@ -116,7 +103,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		LOST_AT_APPLICATION_RELATED_DATA {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withSelectApplication(new EmptySelectApplication()).withGetApplicationRelatedData(new LostGetApplicationRelatedData());
+				card.withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.lost());
 			}
 		},
 		LOST_IN_THE_MIDDLE_OF_THE_MTB {
@@ -128,38 +115,38 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2));
+				card.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2));
 			}
 		},
 		/** after the certificate was read */
 		LOST_AT_SIGNATURE {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withInternalAuthenticate(new LostInternalAuthenticate());
+				card.withInternalAuthenticate(authenticate -> authenticate.lost());
 			}
 		},
 		INVALID_APPLICATION_RELATED_DATA_AND_LOST_AT_SIGNATURE {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withSelectApplication(new WithoutApplicationIdentifierSelectApplication()).withInternalAuthenticate(new LostInternalAuthenticate());
+				card.withSelectApplication(select -> select.withoutApplicationIdentifier()).withInternalAuthenticate(authenticate -> authenticate.lost());
 			}
 		},
 		WRONG_LENGTH_TO_SIGNATURE {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withInternalAuthenticate(new WrongLengthInternalAuthenticate());
+				card.withInternalAuthenticate(authenticate -> authenticate.wrongLength());
 			}
 		},
 		SIGNATURE_NEVER_COMES {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withInternalAuthenticate(new IncompleteInternalAuthenticate());
+				card.withInternalAuthenticate(authenticate -> authenticate.incomplete());
 			}
 		},
 		EMPTY_SIGNATURE {
 			@Override
 			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
-				card.withInternalAuthenticate(new EmptyInternalAuthenticate());
+				card.withInternalAuthenticate(authenticate -> authenticate.empty());
 			}
 		};
 
@@ -253,12 +240,13 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		// also when the card first rejects the length of the command: asking again with another length is not another read
 		for (boolean retried : new boolean[] { false, true }) {
 			for (boolean device : new boolean[] { false, true }) {
-				Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
-				CardCommandHandler first = new ValidGetMobileTicketBundle(resources);
-				EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
-						.withGetMobileTicketBundle(new ChangingGetMobileTicketBundle(retried ? new RetriedGetMobileTicketBundle(first) : first,
-								new ValidGetMobileTicketBundle(resources, forgedMtb)))
-						.build();
+				EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).build()).withGetMobileTicketBundle(mtb -> {
+					if (retried) {
+						mtb.retried();
+					}
+					// what was chosen so far the first time, and the forged certificate after that
+					mtb.changing(forgedMtb);
+				}).build();
 
 				for (int read = 1; read <= 2; read++) {
 					Object result = device ? EmulatedMts7CardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)

@@ -34,39 +34,6 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.AlwaysWrongLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.EmptyInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.EndlessInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.IncompleteAskingForLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.IncompleteInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.LostInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.ReplayedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.RetriedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.SigningInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.WrongLeInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.WrongLengthInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.data.EndlessGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.data.IncompleteGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.data.LostGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.data.WrongLengthGetApplicationRelatedData;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ChangingGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.EndlessGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.IncompleteGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.LostGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.LostInTheMiddleGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.NullGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.RetriedGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.WrongLeGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.mtb.WrongLengthGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.select.EmptySelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.EndlessSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.IncompleteSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.LostSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.MalformedSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.WithoutApplicationIdentifierSelectApplication;
-import no.entur.abt.bob.mts7.test.emulator.select.WrongLeSelectApplication;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
@@ -147,7 +114,8 @@ public class SabotagedCardTest {
 	private static final String UNKNOWN_ISSUER_KEY = "UnknownIssuerKeyInvalidCardMts7Exception";
 	private static final String NON_COMPLIANT_KEY = "NonCompliantIccKeyInvalidCardMts7Exception";
 
-	// A card is built in two steps: first its resources (its key pair, its certificate, and so on), then the card with its handlers.
+	// A card is built in two steps: first its resources (its key pair, its certificate, and so on), then the card, where a consumer chooses what the
+	// card does for each command.
 
 	/**
 	 * @return the resources of a valid card, with a certificate which is issued by the issuer
@@ -181,7 +149,7 @@ public class SabotagedCardTest {
 		Mts7CardResources resources = resources();
 		byte[] mtb = change.apply(resources.getMobileTicketBundle());
 
-		return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources, mtb)).build();
+		return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(bundle -> bundle.valid(mtb)).build();
 	}
 
 	@Test
@@ -193,18 +161,18 @@ public class SabotagedCardTest {
 	public void testSelectApplication() throws Exception {
 		assertCases(
 				// valid: without the application-related data, which the reader then asks for
-				both("EmptySelectApplication", () -> card().withSelectApplication(new EmptySelectApplication()).build(), VERIFIED),
+				both("EmptySelectApplication", () -> card().withSelectApplication(select -> select.empty()).build(), VERIFIED),
 				// made up for by the application-related data which the card returns when asked
 				both("MalformedSelectApplication",
-						() -> card().withSelectApplication(new MalformedSelectApplication(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
+						() -> card().withSelectApplication(select -> select.malformed(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
 								.build(),
 						VERIFIED),
-				both("IncompleteSelectApplication", () -> card().withSelectApplication(new IncompleteSelectApplication()).build(), VERIFIED),
+				both("IncompleteSelectApplication", () -> card().withSelectApplication(select -> select.incomplete()).build(), VERIFIED),
 				both("WithoutApplicationIdentifierSelectApplication",
-						() -> card().withSelectApplication(new WithoutApplicationIdentifierSelectApplication()).build(), INVALID),
-				both("WrongLeSelectApplication", () -> card().withSelectApplication(new WrongLeSelectApplication()).build(), UNABLE_TO_SELECT),
-				both("EndlessSelectApplication", () -> card().withSelectApplication(new EndlessSelectApplication()).build(), UNABLE_TO_SELECT),
-				both("LostSelectApplication", () -> card().withSelectApplication(new LostSelectApplication()).build(), LOST));
+						() -> card().withSelectApplication(select -> select.withoutApplicationIdentifier()).build(), INVALID),
+				both("WrongLeSelectApplication", () -> card().withSelectApplication(select -> select.wrongLe()).build(), UNABLE_TO_SELECT),
+				both("EndlessSelectApplication", () -> card().withSelectApplication(select -> select.endless()).build(), UNABLE_TO_SELECT),
+				both("LostSelectApplication", () -> card().withSelectApplication(select -> select.lost()).build(), LOST));
 	}
 
 	@Test
@@ -212,22 +180,22 @@ public class SabotagedCardTest {
 		// the reader only asks a card which did not return the application-related data when the application was selected
 		assertCases(
 				both("WrongLengthGetApplicationRelatedData",
-						() -> card().withSelectApplication(new EmptySelectApplication())
-								.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData())
+						() -> card().withSelectApplication(select -> select.empty())
+								.withGetApplicationRelatedData(data -> data.wrongLength())
 								.build(),
 						UNEXPECTED_RESPONSE),
 				both("IncompleteGetApplicationRelatedData",
-						() -> card().withSelectApplication(new EmptySelectApplication())
-								.withGetApplicationRelatedData(new IncompleteGetApplicationRelatedData())
+						() -> card().withSelectApplication(select -> select.empty())
+								.withGetApplicationRelatedData(data -> data.incomplete())
 								.build(),
 						UNEXPECTED_RESPONSE),
 				both("EndlessGetApplicationRelatedData",
-						() -> card().withSelectApplication(new EmptySelectApplication())
-								.withGetApplicationRelatedData(new EndlessGetApplicationRelatedData())
+						() -> card().withSelectApplication(select -> select.empty())
+								.withGetApplicationRelatedData(data -> data.endless())
 								.build(),
 						UNEXPECTED_RESPONSE),
-				both("LostGetApplicationRelatedData", () -> card().withSelectApplication(new EmptySelectApplication())
-						.withGetApplicationRelatedData(new LostGetApplicationRelatedData())
+				both("LostGetApplicationRelatedData", () -> card().withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.lost())
 						.build(), LOST));
 	}
 
@@ -235,33 +203,24 @@ public class SabotagedCardTest {
 	public void testGetMobileTicketBundle() throws Exception {
 		assertCases(
 				// valid: the reader asks again with another length
-				both("RetriedGetMobileTicketBundle", () -> {
-					Mts7CardResources resources = resources();
-					return EmulatedMts7Card.newBuilder(resources)
-							.withGetMobileTicketBundle(new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources)))
-							.build();
-				}, VERIFIED),
-				both("NullGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new NullGetMobileTicketBundle()).build(), INVALID),
-				both("WrongLengthGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new WrongLengthGetMobileTicketBundle()).build(),
+				both("RetriedGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.retried()).build(), VERIFIED),
+				both("NullGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.nullBundle()).build(), INVALID),
+				both("WrongLengthGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.wrongLength()).build(),
 						UNEXPECTED_RESPONSE),
-				both("WrongLeGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new WrongLeGetMobileTicketBundle()).build(),
+				both("WrongLeGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.wrongLe()).build(),
 						UNEXPECTED_RESPONSE),
-				both("IncompleteGetMobileTicketBundle", () -> {
-					Mts7CardResources resources = resources();
-					return EmulatedMts7Card.newBuilder(resources)
-							.withGetMobileTicketBundle(new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), 100))
-							.build();
-				}, UNEXPECTED_RESPONSE),
-				both("EndlessGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new EndlessGetMobileTicketBundle()).build(),
+				both("IncompleteGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.incomplete(100)).build(),
 						UNEXPECTED_RESPONSE),
-				both("LostGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build(), LOST),
-				both("LostInTheMiddleGetMobileTicketBundle", () -> {
-					// a card without extended length, which returns its MTB in parts of 50 bytes
-					Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(50).build();
-					return EmulatedMts7Card.newBuilder(resources)
-							.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2))
-							.build();
-				}, LOST),
+				both("EndlessGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.endless()).build(),
+						UNEXPECTED_RESPONSE),
+				both("LostGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(mtb -> mtb.lost()).build(), LOST),
+				// a card without extended length, which returns its MTB in parts of 50 bytes
+				both("LostInTheMiddleGetMobileTicketBundle",
+						() -> EmulatedMts7Card
+								.newBuilder(Mts7CardResources.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(50).build())
+								.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
+								.build(),
+						LOST),
 				// a forged certificate the second time the card is read
 				both("ChangingGetMobileTicketBundle", SabotagedCardTest::changing, VERIFIED),
 				both("ChangingGetMobileTicketBundle, second read", SabotagedCardTest::changing, TRUST_CHAIN).secondRead());
@@ -269,52 +228,38 @@ public class SabotagedCardTest {
 
 	// its own certificate the first time it is read, and a forged one after that
 	private static EmulatedMts7Card changing() {
-		Mts7CardResources resources = resources();
 		byte[] forged = Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
 
-		return EmulatedMts7Card.newBuilder(resources)
-				.withGetMobileTicketBundle(
-						new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), new ValidGetMobileTicketBundle(resources, forged)))
-				.build();
+		return card().withGetMobileTicketBundle(mtb -> mtb.changing(forged)).build();
 	}
 
 	@Test
 	public void testInternalAuthenticate() throws Exception {
 		assertCases(
 				// valid: the reader asks again with another length
-				both("RetriedInternalAuthenticate", () -> {
-					Mts7CardResources resources = resources();
-					return EmulatedMts7Card.newBuilder(resources)
-							.withInternalAuthenticate(new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources)))
-							.build();
-				}, VERIFIED),
-				both("ClonedInternalAuthenticate", () -> {
-					Mts7CardResources resources = resources();
-					return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
-				}, KEY_PAIR),
+				both("RetriedInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.retried()).build(), VERIFIED),
+				both("ClonedInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.cloned()).build(), KEY_PAIR),
 				// the first read is of a card which signs what it is asked to
 				both("ReplayedInternalAuthenticate", SabotagedCardTest::replayed, VERIFIED),
 				both("ReplayedInternalAuthenticate, second read", SabotagedCardTest::replayed, KEY_PAIR).secondRead(),
-				both("EmptyInternalAuthenticate", () -> card().withInternalAuthenticate(new EmptyInternalAuthenticate()).build(), KEY_PAIR),
-				both("WrongLengthInternalAuthenticate", () -> card().withInternalAuthenticate(new WrongLengthInternalAuthenticate()).build(),
+				both("EmptyInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.empty()).build(), KEY_PAIR),
+				both("WrongLengthInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.wrongLength()).build(),
 						UNEXPECTED_RESPONSE),
-				both("WrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(new WrongLeInternalAuthenticate()).build(),
+				both("WrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.wrongLe()).build(),
 						UNEXPECTED_RESPONSE),
-				both("AlwaysWrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(new AlwaysWrongLeInternalAuthenticate()).build(),
+				both("AlwaysWrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe()).build(),
 						UNEXPECTED_RESPONSE),
-				both("IncompleteInternalAuthenticate", () -> card().withInternalAuthenticate(new IncompleteInternalAuthenticate()).build(),
+				both("IncompleteInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.incomplete()).build(),
 						UNEXPECTED_RESPONSE),
 				both("IncompleteAskingForLeInternalAuthenticate",
-						() -> card().withInternalAuthenticate(new IncompleteAskingForLeInternalAuthenticate()).build(), UNEXPECTED_RESPONSE),
-				both("EndlessInternalAuthenticate", () -> card().withInternalAuthenticate(new EndlessInternalAuthenticate()).build(),
+						() -> card().withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe()).build(), UNEXPECTED_RESPONSE),
+				both("EndlessInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.endless()).build(),
 						UNEXPECTED_RESPONSE),
-				both("LostInternalAuthenticate", () -> card().withInternalAuthenticate(new LostInternalAuthenticate()).build(), LOST));
+				both("LostInternalAuthenticate", () -> card().withInternalAuthenticate(authenticate -> authenticate.lost()).build(), LOST));
 	}
 
 	private static EmulatedMts7Card replayed() {
-		Mts7CardResources resources = resources();
-
-		return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ReplayedInternalAuthenticate(resources)).build();
+		return card().withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 	}
 
 	@Test
@@ -358,17 +303,17 @@ public class SabotagedCardTest {
 		assertCases(
 				new Case("forged, and lost at the signature",
 						() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build())
-								.withInternalAuthenticate(new LostInternalAuthenticate())
+								.withInternalAuthenticate(authenticate -> authenticate.lost())
 								.build(),
 						LOST, TRUST_CHAIN + suppressed),
 				new Case("unknown issuer, and lost at the signature",
 						() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withIssuerId("12").build())
-								.withInternalAuthenticate(new LostInternalAuthenticate())
+								.withInternalAuthenticate(authenticate -> authenticate.lost())
 								.build(),
 						LOST, UNKNOWN_ISSUER_KEY + suppressed),
 				new Case("without application identifier, and lost at the signature",
-						() -> card().withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
-								.withInternalAuthenticate(new LostInternalAuthenticate())
+						() -> card().withSelectApplication(select -> select.withoutApplicationIdentifier())
+								.withInternalAuthenticate(authenticate -> authenticate.lost())
 								.build(),
 						LOST, INVALID + suppressed));
 	}

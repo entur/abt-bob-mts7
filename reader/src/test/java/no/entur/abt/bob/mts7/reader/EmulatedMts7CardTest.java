@@ -26,10 +26,6 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.authenticate.ReplayedInternalAuthenticate;
-import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
-import no.entur.abt.bob.mts7.test.emulator.select.EmptySelectApplication;
 
 /**
  * The emulated card, which has keys of its own: a valid card is verified with any challenge, on the backend and on the device, and a card which is forged,
@@ -73,7 +69,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	private static EmulatedMts7Card cloned(Mts7CardResources.Builder builder) {
 		Mts7CardResources resources = builder.build();
 
-		return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
+		return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
 	}
 
 	private void assertVerified(String name, Supplier<EmulatedMts7Card> card) {
@@ -104,7 +100,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertVerified("response chaining", () -> card(Mts7CardResources.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50)));
 		assertVerified("response chaining of an RSA card",
 				() -> card(Mts7CardResources.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(100)));
-		assertVerified("without file management data", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build()).withSelectApplication(new EmptySelectApplication()).build());
+		assertVerified("without file management data", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build()).withSelectApplication(select -> select.empty()).build());
 	}
 
 	@Test
@@ -168,7 +164,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).build();
 			byte[] changed = resources.getMobileTicketBundle();
 			changed[changed.length - 1] ^= 0x01;
-			return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources, changed)).build();
+			return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(bundle -> bundle.valid(changed)).build();
 		});
 
 		// an issuer key which the verifier has not heard of, while it has keys
@@ -192,7 +188,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		// the signature of an earlier challenge: the first read is verified, the next is not
 		for (boolean device : new boolean[] { false, true }) {
 			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).build();
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ReplayedInternalAuthenticate(resources)).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 
 			assertInstanceOf(Mts7Card.class, read(card, device), "first read");
 			assertEquals(KeyPairInvalidCardMts7Exception.class, read(card, device).getClass(), "second read");
@@ -235,7 +231,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		// select, the application-related data and the MTB
 		DefaultMts7Exchange three = new DefaultMts7Exchange(new DefaultMts7Card(
 				EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build())
-						.withSelectApplication(new EmptySelectApplication())
+						.withSelectApplication(select -> select.empty())
 						.build()));
 		three.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
 		three.transceive(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);

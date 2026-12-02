@@ -9,23 +9,25 @@ The tests here are examples of how to read and verify a card: `SabotagedCardTest
 
 The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
-A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, with a handler for each command which a reader sends. A handler which is not given does what a valid card does; a sabotage is another implementation of that handler. A handler which needs something of the card, such as its key, gets the resources when it is created:
+A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, where what it does for each command which a reader sends is chosen from the known implementations. What is not chosen is what a valid card does:
 
 ```java
 Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
 
 // a card which stops responding when it is asked to sign
 EmulatedMts7Card lost = EmulatedMts7Card.newBuilder(resources)
-        .withInternalAuthenticate(new LostInternalAuthenticate())
+        .withInternalAuthenticate(authenticate -> authenticate.lost())
         .build();
 
-// a card which signs with another private key than the one for its certificate
+// a card which does not return its application-related data when the application is selected,
+// and which signs with another private key than the one for its certificate
 EmulatedMts7Card cloned = EmulatedMts7Card.newBuilder(resources)
-        .withInternalAuthenticate(new ClonedInternalAuthenticate(resources))
+        .withSelectApplication(select -> select.empty())
+        .withInternalAuthenticate(authenticate -> authenticate.cloned())
         .build();
 ```
 
-A handler may keep track of what it has been asked, so a handler is for one card.
+Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. A handler of your own is given with `handler(..)`.
 
 Each card is read in both of the ways which the library offers: on the backend, where everything is read first and then verified (`VerifyMts7CardFactory`), and on the device, where the card is verified while it is read (`InFlightMts7CardFactory`). The outcome is the same on both, unless the table says otherwise.
 
@@ -35,75 +37,75 @@ No card keeps the reader busy for ever: the reader stops asking a card which nev
 
 ### SELECT of the application
 
-| Handler | What the card does | Outcome |
-| --- | --- | --- |
-| `FileManagementDataSelectApplication` (the default) | Returns the File Management Data, with its application-related data | Verified |
-| `EmptySelectApplication` | Returns nothing but success, which MTS7 allows; the reader asks for the application-related data | Verified |
-| `MalformedSelectApplication` | Returns a response which is not well-formed; the reader asks for the application-related data, which makes up for it | Verified |
-| `IncompleteSelectApplication` | Says that there is more, but never returns it; the reader asks for the application-related data, which makes up for it | Verified |
-| `WithoutApplicationIdentifierSelectApplication` | Returns application-related data without an application identifier | `InvalidCardMts7Exception` |
-| `WrongLeSelectApplication` | Asks for another Le, then rejects that length | `UnableToSelectApplicationException` |
-| `EndlessSelectApplication` | Answers with nothing but that there is more, for as long as the reader asks | `UnableToSelectApplicationException`, after 256 GET RESPONSE commands |
-| `LostSelectApplication` | Does not respond | `IOException` |
+| Method | Handler | What the card does | Outcome |
+| --- | --- | --- | --- |
+| `fileManagementData()` | `FileManagementDataSelectApplication` (the default) | Returns the File Management Data, with its application-related data | Verified |
+| `empty()` | `EmptySelectApplication` | Returns nothing but success, which MTS7 allows; the reader asks for the application-related data | Verified |
+| `malformed(response)` | `MalformedSelectApplication` | Returns a response which is not well-formed; the reader asks for the application-related data, which makes up for it | Verified |
+| `incomplete()` | `IncompleteSelectApplication` | Says that there is more, but never returns it; the reader asks for the application-related data, which makes up for it | Verified |
+| `withoutApplicationIdentifier()` | `WithoutApplicationIdentifierSelectApplication` | Returns application-related data without an application identifier | `InvalidCardMts7Exception` |
+| `wrongLe()` | `WrongLeSelectApplication` | Asks for another Le, then rejects that length | `UnableToSelectApplicationException` |
+| `endless()` | `EndlessSelectApplication` | Answers with nothing but that there is more, for as long as the reader asks | `UnableToSelectApplicationException`, after 256 GET RESPONSE commands |
+| `lost()` | `LostSelectApplication` | Does not respond | `IOException` |
 
 ### GET DATA of the application-related data
 
-The reader only sends this to a card which did not return the application-related data when the application was selected, so these cards also have `EmptySelectApplication`.
+The reader only sends this to a card which did not return the application-related data when the application was selected, so these cards also have `empty()` for SELECT.
 
-| Handler | What the card does | Outcome |
-| --- | --- | --- |
-| `ValidGetApplicationRelatedData` (the default) | Returns its application-related data | Verified |
-| `WrongLengthGetApplicationRelatedData` | Rejects every length | `UnexpectedCardResponseException` |
-| `IncompleteGetApplicationRelatedData` | Says that there is more, but never returns it | `UnexpectedCardResponseException` |
-| `EndlessGetApplicationRelatedData` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
-| `LostGetApplicationRelatedData` | Does not respond | `IOException` |
+| Method | Handler | What the card does | Outcome |
+| --- | --- | --- | --- |
+| `valid()` | `ValidGetApplicationRelatedData` (the default) | Returns its application-related data | Verified |
+| `wrongLength()` | `WrongLengthGetApplicationRelatedData` | Rejects every length | `UnexpectedCardResponseException` |
+| `incomplete()` | `IncompleteGetApplicationRelatedData` | Says that there is more, but never returns it | `UnexpectedCardResponseException` |
+| `endless()` | `EndlessGetApplicationRelatedData` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
+| `lost()` | `LostGetApplicationRelatedData` | Does not respond | `IOException` |
 
 ### GET DATA of the MTB
 
 The MTB is the certificate of the card.
 
-| Handler | What the card does | Outcome |
-| --- | --- | --- |
-| `ValidGetMobileTicketBundle` (the default) | Returns its MTB, with response chaining if it does not fit in one response | Verified |
-| `RetriedGetMobileTicketBundle` | Rejects the first length, then returns its MTB | Verified |
-| `NullGetMobileTicketBundle` | Returns CBOR null | `InvalidCardMts7Exception` |
-| `WrongLengthGetMobileTicketBundle` | Rejects every length | `UnexpectedCardResponseException` |
-| `WrongLeGetMobileTicketBundle` | Asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
-| `IncompleteGetMobileTicketBundle` | Returns the first part and says that there is more, but never returns the rest | `UnexpectedCardResponseException` |
-| `EndlessGetMobileTicketBundle` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
-| `LostGetMobileTicketBundle` | Does not respond | `IOException` |
-| `LostInTheMiddleGetMobileTicketBundle` | Returns a part of its MTB, then stops responding | `IOException` |
-| `ChangingGetMobileTicketBundle` | Returns its own MTB the first time it is read, and a forged one after that | Verified the first time, then `TrustChainInvalidCardMts7Exception` |
+| Method | Handler | What the card does | Outcome |
+| --- | --- | --- | --- |
+| `valid()` | `ValidGetMobileTicketBundle` (the default) | Returns its MTB, with response chaining if it does not fit in one response | Verified |
+| `retried()` | `RetriedGetMobileTicketBundle` | Rejects the first length, then returns its MTB | Verified |
+| `nullBundle()` | `NullGetMobileTicketBundle` | Returns CBOR null | `InvalidCardMts7Exception` |
+| `wrongLength()` | `WrongLengthGetMobileTicketBundle` | Rejects every length | `UnexpectedCardResponseException` |
+| `wrongLe()` | `WrongLeGetMobileTicketBundle` | Asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
+| `incomplete(length)` | `IncompleteGetMobileTicketBundle` | Returns the first part and says that there is more, but never returns the rest | `UnexpectedCardResponseException` |
+| `endless()` | `EndlessGetMobileTicketBundle` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
+| `lost()` | `LostGetMobileTicketBundle` | Does not respond | `IOException` |
+| `lostInTheMiddle(lostAt)` | `LostInTheMiddleGetMobileTicketBundle` | Returns a part of its MTB, then stops responding | `IOException` |
+| `changing(later)` | `ChangingGetMobileTicketBundle` | Returns its own MTB the first time it is read, and a forged one after that | Verified the first time, then `TrustChainInvalidCardMts7Exception` |
 
 ### INTERNAL AUTHENTICATE
 
 The card signs the challenge of the reader.
 
-| Handler | What the card does | Outcome |
-| --- | --- | --- |
-| `SigningInternalAuthenticate` (the default) | Signs the challenge with its private key | Verified |
-| `RetriedInternalAuthenticate` | Asks for another Le, then signs | Verified |
-| `ClonedInternalAuthenticate` | Signs with another private key than the one for its certificate, as a clone | `KeyPairInvalidCardMts7Exception` |
-| `ReplayedInternalAuthenticate` | Answers every challenge with the signature of the first one | Verified the first time, then `KeyPairInvalidCardMts7Exception` |
-| `EmptyInternalAuthenticate` | Says success, but returns no signature | `KeyPairInvalidCardMts7Exception` |
-| `WrongLengthInternalAuthenticate` | Rejects every length | `UnexpectedCardResponseException` |
-| `WrongLeInternalAuthenticate` | Asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
-| `AlwaysWrongLeInternalAuthenticate` | Asks for another Le every time | `UnexpectedCardResponseException` |
-| `IncompleteInternalAuthenticate` | Says that there is more, but never returns it | `UnexpectedCardResponseException` |
-| `IncompleteAskingForLeInternalAuthenticate` | Says that there is more, asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
-| `EndlessInternalAuthenticate` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
-| `LostInternalAuthenticate` | Does not respond | `IOException` |
+| Method | Handler | What the card does | Outcome |
+| --- | --- | --- | --- |
+| `signing()` | `SigningInternalAuthenticate` (the default) | Signs the challenge with its private key | Verified |
+| `retried()` | `RetriedInternalAuthenticate` | Asks for another Le, then signs | Verified |
+| `cloned()` | `ClonedInternalAuthenticate` | Signs with another private key than the one for its certificate, as a clone | `KeyPairInvalidCardMts7Exception` |
+| `replayed()` | `ReplayedInternalAuthenticate` | Answers every challenge with the signature of the first one | Verified the first time, then `KeyPairInvalidCardMts7Exception` |
+| `empty()` | `EmptyInternalAuthenticate` | Says success, but returns no signature | `KeyPairInvalidCardMts7Exception` |
+| `wrongLength()` | `WrongLengthInternalAuthenticate` | Rejects every length | `UnexpectedCardResponseException` |
+| `wrongLe()` | `WrongLeInternalAuthenticate` | Asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
+| `alwaysWrongLe()` | `AlwaysWrongLeInternalAuthenticate` | Asks for another Le every time | `UnexpectedCardResponseException` |
+| `incomplete()` | `IncompleteInternalAuthenticate` | Says that there is more, but never returns it | `UnexpectedCardResponseException` |
+| `incompleteAskingForLe()` | `IncompleteAskingForLeInternalAuthenticate` | Says that there is more, asks for another Le, then rejects that length | `UnexpectedCardResponseException` |
+| `endless()` | `EndlessInternalAuthenticate` | Answers with nothing but that there is more, for as long as the reader asks | `UnexpectedCardResponseException`, after 256 GET RESPONSE commands |
+| `lost()` | `LostInternalAuthenticate` | Does not respond | `IOException` |
 
 ### The certificate
 
-What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by giving the handler which returns the MTB other bytes: `new ValidGetMobileTicketBundle(resources, mtb)`.
+What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by having the card return other bytes than `resources.getMobileTicketBundle()`: `withGetMobileTicketBundle(mtb -> mtb.valid(changed))`.
 
 | How | The certificate | Outcome |
 | --- | --- | --- |
 | `withSigner(issuer.impostor())` | Signed by someone else than the issuer which it names | `TrustChainInvalidCardMts7Exception` |
-| `new ValidGetMobileTicketBundle(resources, mtb)` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
-| `new ValidGetMobileTicketBundle(resources, mtb)` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
-| `new ValidGetMobileTicketBundle(resources, mtb)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
+| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
+| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
+| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
 | `withKeyId(..)` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withIssuerId(..)` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withAlgorithm("HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |
@@ -117,9 +119,9 @@ Here the backend and the device differ. The device has verified what it has read
 
 | The card | Backend | Device |
 | --- | --- | --- |
-| Forged (`withSigner(issuer.impostor())`), and `LostInternalAuthenticate` | `IOException` | `TrustChainInvalidCardMts7Exception` |
-| Unknown issuer, and `LostInternalAuthenticate` | `IOException` | `UnknownIssuerKeyInvalidCardMts7Exception` |
-| `WithoutApplicationIdentifierSelectApplication`, and `LostInternalAuthenticate` | `IOException` | `InvalidCardMts7Exception` |
+| Forged (`withSigner(issuer.impostor())`), and `lost()` at INTERNAL AUTHENTICATE | `IOException` | `TrustChainInvalidCardMts7Exception` |
+| Unknown issuer, and `lost()` at INTERNAL AUTHENTICATE | `IOException` | `UnknownIssuerKeyInvalidCardMts7Exception` |
+| `withoutApplicationIdentifier()` at SELECT, and `lost()` at INTERNAL AUTHENTICATE | `IOException` | `InvalidCardMts7Exception` |
 
 ## The full suite for a real card
 
