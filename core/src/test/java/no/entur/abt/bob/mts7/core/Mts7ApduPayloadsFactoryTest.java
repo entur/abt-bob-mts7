@@ -169,18 +169,6 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertEquals(decoded, binaryCard);
 	}
 
-	/**
-	 * Create exchanges from alternating commands and responses
-	 */
-
-	private static Mts7ApduExchanges exchanges(byte[]... commandsAndResponses) {
-		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
-		for (int i = 0; i < commandsAndResponses.length; i += 2) {
-			exchanges.add(commandsAndResponses[i], commandsAndResponses[i + 1]);
-		}
-		return exchanges;
-	}
-
 	// the get data response split in two, i.e. the first part says that there is more (61xx), the second is the rest
 
 	private byte[] firstPart() {
@@ -213,24 +201,43 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testSplitResponseSanity() throws Exception {
 		// guard the helpers used below
-		Mts7ApduPayloads decoded = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(),
-				GET_RESPONSE_COMMAND, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, secondPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
 		assertEquals(expectedPayloads(), decoded);
 	}
 
 	@Test
 	public void testIgnoreUnsuccessfulInternalAuthenticateAfterGetData() throws Exception {
-		Mts7ApduPayloads decoded = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
 		assertEquals(expectedPayloads(), decoded);
 	}
 
 	@Test
 	public void testIgnoreUnsuccessfulInternalAuthenticateBeforeGetData() throws Exception {
-		Mts7ApduPayloads decoded = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED,
-				GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, secondPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
 		assertEquals(expectedPayloads(), decoded);
 	}
@@ -238,15 +245,25 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testUnsuccessfulInternalAuthenticateIsNotGetData() {
 		// nothing but an unsuccessful internal authenticate between select application and the final internal authenticate
-		assertThrows(MissingCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(MissingCardCommandsException.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test
 	public void testFailedGetResponseIsRejected() {
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND,
-						FILE_NOT_FOUND, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, FILE_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(GET_RESPONSE_COMMAND, e.getCommand());
 		assertArrayEquals(FILE_NOT_FOUND, e.getResponse());
@@ -255,9 +272,15 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testFailedGetResponseIsRejectedWhenFollowedByAnotherGetNextData() {
 		// whether the failure is detected must not depend on what happens to follow the failed response
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND,
-						FILE_NOT_FOUND, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(GET_RESPONSE_COMMAND, e.getCommand());
 		assertArrayEquals(FILE_NOT_FOUND, e.getResponse());
@@ -266,9 +289,14 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testIncompleteResponseIsRejected() {
 		// the card says there is more to get (61xx), but no get response follows: the reader did not retrieve it (MTS7, section 4.1.3)
-		InsufficientCardCommandsException e = assertThrows(InsufficientCardCommandsException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), GET_NEXT_DATA_COMMAND,
-						GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		InsufficientCardCommandsException e = assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(GET_NEXT_DATA_COMMAND, e.getCommand());
 		assertArrayEquals(firstPart(), e.getResponse());
@@ -277,8 +305,13 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testIncompleteResponseBeforeInternalAuthenticateIsReaderProblem() {
 		// the card says there is more to get (61xx), but the reader goes on to internal authenticate
-		InsufficientCardCommandsException e = assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND,
-				SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		InsufficientCardCommandsException e = assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(GET_NEXT_DATA_COMMAND, e.getCommand());
 		assertArrayEquals(firstPart(), e.getResponse());
@@ -287,9 +320,15 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testFailedGetResponseInTheMiddleIsRejected() {
 		// do not silently drop the data from a get response which failed
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND,
-						FILE_NOT_FOUND, GET_RESPONSE_COMMAND, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_RESPONSE_COMMAND, secondPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(FILE_NOT_FOUND, e.getResponse());
 	}
@@ -297,9 +336,14 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testGetResponseAfterCompleteResponseIsRejected() {
 		// get response is only valid when the previous response said there was more (61xx); do not append it to a complete response
-		UnexpectedCardCommandException e = assertThrows(UnexpectedCardCommandException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-						GET_RESPONSE_COMMAND, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(GET_RESPONSE_COMMAND, secondPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		UnexpectedCardCommandException e = assertThrows(UnexpectedCardCommandException.class, () -> factory.createCard(exchanges));
 
 		assertArrayEquals(GET_RESPONSE_COMMAND, e.getCommand());
 	}
@@ -315,8 +359,13 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testShortCommandIsReaderProblem() {
 		for (byte[] command : new byte[][] { null, {}, { 0x00, (byte) 0xCA, 0x7F } }) {
-			MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(
-					exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, command, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+			Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+					.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+					.withExchange(command, GET_DATA_RESPONSE)
+					.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+					.build();
+
+			MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 			assertTrue(e.getMessage().startsWith("Malformed command"), e.getMessage());
 		}
 	}
@@ -324,16 +373,24 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testShortResponseIsReaderProblem() {
 		for (byte[] response : new byte[][] { null, {}, { (byte) 0x90 } }) {
-			MalformedCardResponseException e = assertThrows(MalformedCardResponseException.class, () -> factory.createCard(
-					exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, response, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+			Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+					.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+					.withExchange(GET_DATA_COMMAND, response)
+					.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+					.build();
+
+			MalformedCardResponseException e = assertThrows(MalformedCardResponseException.class, () -> factory.createCard(exchanges));
 			assertTrue(e.getMessage().startsWith("Malformed response"), e.getMessage());
 		}
 	}
 
 	@Test
 	public void testMissingExchangeIsReaderProblem() {
-		Mts7ApduExchanges exchanges = exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE);
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
 		exchanges.getExchanges().add(1, null);
 
 		assertThrows(MissingCardCommandsException.class, () -> factory.createCard(exchanges));
@@ -344,8 +401,13 @@ public class Mts7ApduPayloadsFactoryTest {
 		// says 32 bytes of data, but has 3
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "000000");
 
-		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, command, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(command, SIGNATURE_RESPONSE)
+				.build();
+
+		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 		assertEquals("Malformed command", e.getMessage());
 	}
 
@@ -363,10 +425,13 @@ public class Mts7ApduPayloadsFactoryTest {
 			hex.append("00");
 			byte[] command = ByteArrayHexStringConverter.hexStringToByteArray(hex.toString());
 
-			MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class,
-					() -> factory.createCard(
-							exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, command, SIGNATURE_RESPONSE)),
-					"" + length);
+			Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+					.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+					.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+					.withExchange(command, SIGNATURE_RESPONSE)
+					.build();
+
+			MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges), "" + length);
 			assertEquals("Challenge for internal authenticate of " + length + " bytes, not 32", e.getMessage());
 		}
 	}
@@ -377,15 +442,25 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000010" + "00000000000000000000000000000000" + "00");
 		byte[] wrongLength = { 0x67, 0x00 };
 
-		assertThrows(MalformedCardCommandException.class, () -> factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, command, wrongLength)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(command, wrongLength)
+				.build();
+
+		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test
 	public void testUnexpectedResponseIsCardProblem() {
 		// the card does not have the application
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, FILE_NOT_FOUND, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(exchanges));
 		assertInstanceOf(UnexpectedCardResponseException.class, e);
 		assertEquals("Unexpected response from the card: status word 6A82", e.getMessage());
 	}
@@ -396,8 +471,13 @@ public class Mts7ApduPayloadsFactoryTest {
 	public void testSelectOfAnotherApplicationIsReaderProblem() {
 		byte[] selectOther = ByteArrayHexStringConverter.hexStringToByteArray("00A4040007A0000000041010");
 
-		assertThrows(UnexpectedCardCommandException.class, () -> factory
-				.createCard(exchanges(selectOther, FILE_NOT_FOUND, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(selectOther, FILE_NOT_FOUND)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(UnexpectedCardCommandException.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test
@@ -405,8 +485,13 @@ public class Mts7ApduPayloadsFactoryTest {
 		// it starts with the part which MTS7 selects
 		byte[] select = ByteArrayHexStringConverter.hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00");
 
-		assertNotNull(factory.createCard(
-				exchanges(select, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(select, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertNotNull(factory.createCard(exchanges));
 	}
 
 	@Test
@@ -414,8 +499,13 @@ public class Mts7ApduPayloadsFactoryTest {
 		// the card would rightly not return the signature
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32));
 
-		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, command, new byte[] { (byte) 0x90, 0x00 })));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(command, new byte[] { (byte) 0x90, 0x00 })
+				.build();
+
+		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 		assertTrue(e.getMessage().contains("without Le"), e.getMessage());
 	}
 
@@ -425,14 +515,27 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] getDataWithData = ByteArrayHexStringConverter.hexStringToByteArray("00CA7F210101");
 		byte[] getResponseWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00C00000");
 
-		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getDataWithoutLe,
-				new byte[] { (byte) 0x90, 0x00 }, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
-		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getDataWithData,
-				GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges withGetDataWithoutLe = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(getDataWithoutLe, new byte[] { (byte) 0x90, 0x00 })
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(withGetDataWithoutLe));
+
+		Mts7ApduExchanges withGetDataWithData = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(getDataWithData, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(withGetDataWithData));
 		// the card says that there was no more, so the rest of the MTB is missing because of the reader, not the card
-		assertThrows(MalformedCardCommandException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), getResponseWithoutLe,
-						new byte[] { (byte) 0x90, 0x00 }, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges withGetResponseWithoutLe = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(getResponseWithoutLe, new byte[] { (byte) 0x90, 0x00 })
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(withGetResponseWithoutLe));
 	}
 
 	@Test
@@ -442,12 +545,27 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] getResponseWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00C00000");
 		byte[] internalAuthenticateWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32));
 
-		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getDataWithoutLe, GET_DATA_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
-		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(),
-				getResponseWithoutLe, secondPart(), INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
-		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				internalAuthenticateWithoutLe, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges withGetDataWithoutLe = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(getDataWithoutLe, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertEquals(expectedPayloads(), factory.createCard(withGetDataWithoutLe));
+
+		Mts7ApduExchanges withGetResponseWithoutLe = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(getResponseWithoutLe, secondPart())
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertEquals(expectedPayloads(), factory.createCard(withGetResponseWithoutLe));
+
+		Mts7ApduExchanges withInternalAuthenticateWithoutLe = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(internalAuthenticateWithoutLe, SIGNATURE_RESPONSE)
+				.build();
+		assertEquals(expectedPayloads(), factory.createCard(withInternalAuthenticateWithoutLe));
 	}
 
 	@Test
@@ -460,9 +578,14 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] applicationRelatedData = ByteArrayHexStringConverter
 				.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
 
-		Mts7ApduPayloads payloads = factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, wrongLength, getApplicationRelatedData, applicationRelatedData,
-						GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLength)
+				.withExchange(getApplicationRelatedData, applicationRelatedData)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertFalse(payloads.hasSelectApplicationOutput());
 		assertArrayEquals(GET_RESPONSE_SHORT_COMMAND,
@@ -472,14 +595,24 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertArrayEquals(fromResponseApdu(SIGNATURE_RESPONSE), payloads.getInternalAuthenticateOutput());
 
 		// and the card is to blame if it does not return the application-related data to GET DATA either
-		assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, wrongLength, getApplicationRelatedData,
-						wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges applicationRelatedDataRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLength)
+				.withExchange(getApplicationRelatedData, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(applicationRelatedDataRejected));
 
 		// a card which did not say that there is more has not selected the application
 		byte[] extendedSelect = ByteArrayHexStringConverter.hexStringToByteArray("00A40400000006A000000781010000");
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(
-				exchanges(extendedSelect, wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
+		Mts7ApduExchanges extendedSelectRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(extendedSelect, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(extendedSelectRejected));
 	}
 
 	@Test
@@ -488,8 +621,13 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] wrongLe = { 0x6C, 0x40 };
 
 		// neither the rest of the select application response nor the signature was retrieved
-		Mts7ApduPayloads payloads = factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLe));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, parts[0])
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
+				.build();
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertArrayEquals(SELECT_BOB_COMMAND, assertInstanceOf(InsufficientCardCommandsException.class, payloads.getSelectApplicationProblem()).getCommand());
 		assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND,
@@ -502,8 +640,14 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testContinueWithoutDataIsMore() throws Exception {
 		// 61xx means that there is more, also with no data in this part of the response
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND,
-				new byte[] { 0x61, 0x00 }, GET_RESPONSE_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, new byte[] { 0x61, 0x00 })
+				.withExchange(GET_RESPONSE_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
 	}
@@ -512,8 +656,14 @@ public class Mts7ApduPayloadsFactoryTest {
 	public void testNoNextMobileTicketBundle() throws Exception {
 		// a reader which looks for more than the first MTB gets referenced data not found (MTS7 section 4.1.2)
 		byte[] notFound = { 0x6A, (byte) 0x88 };
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				GET_NEXT_DATA_COMMAND, notFound, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, notFound)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
 	}
@@ -523,16 +673,27 @@ public class Mts7ApduPayloadsFactoryTest {
 		// the card MUST have at least one MTB (MTS7 section 3.1.5)
 		byte[] notFound = { 0x6A, (byte) 0x88 };
 
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, notFound, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, notFound)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test
 	public void testFirstMobileTicketBundleIsKept() throws Exception {
 		// the card is authenticated with the public key of the first MTB (MTS7 appendix A)
 		byte[] other = ByteArrayHexStringConverter.hexStringToByteArray("A09000");
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				GET_NEXT_DATA_COMMAND, other, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, other)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
 	}
@@ -544,17 +705,26 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] applicationRelatedData = ByteArrayHexStringConverter
 				.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
 
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, new byte[] { (byte) 0x90, 0x00 }, getApplicationRelatedData,
-				applicationRelatedData, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, new byte[] { (byte) 0x90, 0x00 })
+				.withExchange(getApplicationRelatedData, applicationRelatedData)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertEquals(0, payloads.getSelectApplicationOutput().length);
 		assertArrayEquals(fromResponseApdu(applicationRelatedData), payloads.getApplicationRelatedDataOutput());
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), payloads.getGetDataOutput());
 
 		// which the card must have
-		assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, new byte[] { (byte) 0x90, 0x00 }, getApplicationRelatedData,
-						new byte[] { 0x6A, (byte) 0x88 }, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges applicationRelatedDataNotFound = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, new byte[] { (byte) 0x90, 0x00 })
+				.withExchange(getApplicationRelatedData, new byte[] { 0x6A, (byte) 0x88 })
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(applicationRelatedDataNotFound));
 	}
 
 	// every response may come in parts (MTS7 section 2.1), and the card may ask for a command again with another Le
@@ -574,14 +744,24 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testSelectApplicationResponseInParts() throws Exception {
 		byte[][] parts = split(SELECT_APPLICATION_RESPONSE, 16);
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, parts[1], GET_NEXT_DATA_COMMAND,
-				GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, parts[1])
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertEquals(expectedPayloads(), payloads);
 
 		// the reader did not retrieve the rest, which is reported once the card has been checked
-		Mts7ApduPayloads incomplete = factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, parts[0], GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges restNotRetrieved = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, parts[0])
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		Mts7ApduPayloads incomplete = factory.createCard(restNotRetrieved);
 		assertFalse(incomplete.hasSelectApplicationOutput());
 		assertArrayEquals(SELECT_BOB_COMMAND, assertInstanceOf(InsufficientCardCommandsException.class, incomplete.getReaderProblem()).getCommand());
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), incomplete.getGetDataOutput());
@@ -591,22 +771,36 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testInternalAuthenticateResponseInParts() throws Exception {
 		byte[][] parts = split(SIGNATURE_RESPONSE, 32);
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, parts[1]));
+
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, parts[1])
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 
 		assertEquals(expectedPayloads(), payloads);
 
 		// the reader did not retrieve the rest, which is reported once the card has been checked at door 2
-		Mts7ApduPayloads incomplete = factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, parts[0]));
+		Mts7ApduExchanges restNotRetrieved = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, parts[0])
+				.build();
+		Mts7ApduPayloads incomplete = factory.createCard(restNotRetrieved);
 		assertFalse(incomplete.hasInternalAuthenticateOutput());
 		assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND, assertInstanceOf(InsufficientCardCommandsException.class, incomplete.getReaderProblem()).getCommand());
 		assertArrayEquals(fromResponseApdu(GET_DATA_RESPONSE), incomplete.getGetDataOutput());
 
 		// the card fails to return the rest
-		UnexpectedCardResponseException failed = assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-						INTERNAL_AUTHENTICATE_COMMAND, parts[0], GET_RESPONSE_SHORT_COMMAND, NOT_SATISFIED)));
+		Mts7ApduExchanges restNotReturned = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, NOT_SATISFIED)
+				.build();
+		UnexpectedCardResponseException failed = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(restNotReturned));
 		assertArrayEquals(GET_RESPONSE_SHORT_COMMAND, failed.getCommand());
 	}
 
@@ -617,22 +811,46 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[][] parts = split(SIGNATURE_RESPONSE, 32);
 		byte[] extendedInternalAuthenticate = ByteArrayHexStringConverter.hexStringToByteArray("00880000000020" + "00".repeat(32) + "0000");
 
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(),
-				GET_RESPONSE_COMMAND, wrongLength, GET_RESPONSE_SHORT_COMMAND, secondPart(), extendedInternalAuthenticate, wrongLength,
-				INTERNAL_AUTHENTICATE_COMMAND, parts[0], GET_RESPONSE_COMMAND, wrongLength, GET_RESPONSE_SHORT_COMMAND, parts[1]));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, wrongLength)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, secondPart())
+				.withExchange(extendedInternalAuthenticate, wrongLength)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, parts[0])
+				.withExchange(GET_RESPONSE_COMMAND, wrongLength)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, parts[1])
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 		assertEquals(expectedPayloads(), payloads);
 
 		// not sent again: internal authenticate is reported once the card has been checked at door 2, get response at once, as the MTB is missing
-		Mts7ApduPayloads incomplete = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				extendedInternalAuthenticate, wrongLength));
+		Mts7ApduExchanges internalAuthenticateNotSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(extendedInternalAuthenticate, wrongLength)
+				.build();
+		Mts7ApduPayloads incomplete = factory.createCard(internalAuthenticateNotSentAgain);
 		assertArrayEquals(extendedInternalAuthenticate, assertInstanceOf(InsufficientCardCommandsException.class, incomplete.getReaderProblem()).getCommand());
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
+		Mts7ApduExchanges getResponseNotSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, wrongLength)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(getResponseNotSentAgain));
 
 		// a short Le which is rejected and sent again is not held against the card if it then returns the data
 		byte[] getNextDataShort = { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
-		assertEquals(expectedPayloads(), factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, getNextDataShort, wrongLength,
-				getNextDataShort, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
+		Mts7ApduExchanges shortLeSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(getNextDataShort, wrongLength)
+				.withExchange(getNextDataShort, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertEquals(expectedPayloads(), factory.createCard(shortLeSentAgain));
 	}
 
 	@Test
@@ -645,29 +863,58 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] empty = { (byte) 0x90, 0x00 };
 
 		// the MTB: to every length, and to GET RESPONSE with every length
+		Mts7ApduExchanges mobileTicketBundleRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, wrongLength)
+				.withExchange(getNextDataShort, wrongLength)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
 		assertArrayEquals(getNextDataShort,
-				assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-						GET_NEXT_DATA_COMMAND, wrongLength, getNextDataShort, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE))).getCommand());
-		assertThrows(UnexpectedCardResponseException.class,
-				() -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, firstPart(), GET_RESPONSE_COMMAND,
-						wrongLength, GET_RESPONSE_SHORT_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+				assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(mobileTicketBundleRejected)).getCommand());
+
+		Mts7ApduExchanges getResponseRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, firstPart())
+				.withExchange(GET_RESPONSE_COMMAND, wrongLength)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLength)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(getResponseRejected));
 
 		// the signature, as a cloned card would to get around door 3
+		Mts7ApduExchanges signatureRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, more)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLength)
+				.build();
 		assertArrayEquals(GET_RESPONSE_SHORT_COMMAND,
-				assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-						GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, more, GET_RESPONSE_SHORT_COMMAND, wrongLength))).getCommand());
+				assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(signatureRejected)).getCommand());
 
 		// the application-related data
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, empty, getApplicationRelatedData,
-				wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges applicationRelatedDataRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, empty)
+				.withExchange(getApplicationRelatedData, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(applicationRelatedDataRejected));
 
 		// a reader which stopped at the extended length is still to blame
-		assertInstanceOf(InsufficientCardCommandsException.class, factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND,
-						more, GET_RESPONSE_COMMAND, wrongLength))
-				.getInternalAuthenticateProblem());
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, wrongLength, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges signatureStoppedAtExtendedLength = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, more)
+				.withExchange(GET_RESPONSE_COMMAND, wrongLength)
+				.build();
+		assertInstanceOf(InsufficientCardCommandsException.class, factory.createCard(signatureStoppedAtExtendedLength).getInternalAuthenticateProblem());
+
+		Mts7ApduExchanges mobileTicketBundleStoppedAtExtendedLength = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, wrongLength)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(mobileTicketBundleStoppedAtExtendedLength));
 	}
 
 	@Test
@@ -677,17 +924,36 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] wrongLength = { 0x67, 0x00 };
 		byte[] selectWithLe = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A00000078101" + "00");
 
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
-		assertThrows(UnexpectedCardResponseException.class, () -> factory
-				.createCard(exchanges(selectWithLe, wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLength)));
+		Mts7ApduExchanges selectWithoutLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(selectWithoutLeRejected));
+
+		Mts7ApduExchanges selectWithLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(selectWithLe, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(selectWithLeRejected));
+
+		Mts7ApduExchanges internalAuthenticateRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLength)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(internalAuthenticateRejected));
 
 		// but not with another Le
 		byte[] selectWithOtherLe = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A00000078101" + "10");
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(
-				exchanges(selectWithOtherLe, wrongLength, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+
+		Mts7ApduExchanges selectWithOtherLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(selectWithOtherLe, wrongLength)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(selectWithOtherLeRejected));
 	}
 
 	@Test
@@ -697,28 +963,59 @@ public class Mts7ApduPayloadsFactoryTest {
 		byte[] wrongLe = { 0x6C, (byte) length };
 		byte[] exactLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32) + String.format("%02X", length));
 
-		Mts7ApduPayloads payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE,
-				INTERNAL_AUTHENTICATE_COMMAND, wrongLe, exactLe, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
+				.withExchange(exactLe, SIGNATURE_RESPONSE)
+				.build();
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
 		assertEquals(expectedPayloads(), payloads);
 
 		// also to select application and get next data
-		payloads = factory.createCard(exchanges(SELECT_BOB_COMMAND, new byte[] { 0x6C, 0x2B }, SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, new byte[] { 0x6C, 0x00 }, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE));
+		Mts7ApduExchanges selectAndGetNextDataSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, new byte[] { 0x6C, 0x2B })
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, new byte[] { 0x6C, 0x00 })
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		payloads = factory.createCard(selectAndGetNextDataSentAgain);
 		assertEquals(expectedPayloads(), payloads);
 
 		// not sent again: internal authenticate is reported once the card has been checked at door 2, select application at once, as the card did not
 		// execute it
-		Mts7ApduPayloads incomplete = factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLe));
+		Mts7ApduExchanges internalAuthenticateNotSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
+				.build();
+		Mts7ApduPayloads incomplete = factory.createCard(internalAuthenticateNotSentAgain);
 		assertArrayEquals(wrongLe, assertInstanceOf(InsufficientCardCommandsException.class, incomplete.getReaderProblem()).getResponse());
 
 		// a card which asks for another Le, although it was sent the one which it asked for, is to blame
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLe, exactLe, wrongLe)));
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, wrongLe, exactLe, new byte[] { 0x67, 0x00 })));
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, new byte[] { 0x6C, 0x2B },
-				GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges wrongLeAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
+				.withExchange(exactLe, wrongLe)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(wrongLeAgain));
+
+		Mts7ApduExchanges wrongLengthAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
+				.withExchange(exactLe, new byte[] { 0x67, 0x00 })
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(wrongLengthAgain));
+
+		Mts7ApduExchanges selectNotSentAgain = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, new byte[] { 0x6C, 0x2B })
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(selectNotSentAgain));
 	}
 
 	@Test
@@ -726,8 +1023,13 @@ public class Mts7ApduPayloadsFactoryTest {
 		// only the 6 bytes of the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
 		byte[] select = ByteArrayHexStringConverter.hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00");
 
-		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory
-				.createCard(exchanges(select, FILE_NOT_FOUND, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(select, FILE_NOT_FOUND)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 		assertTrue(e.getMessage().contains("16 bytes, not 6"), e.getMessage());
 	}
 
@@ -736,44 +1038,80 @@ public class Mts7ApduPayloadsFactoryTest {
 		// an Le for less than an RSA signature, which the card may not be able to return its signature within
 		byte[] shortLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32) + "40");
 
-		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, shortLe, NOT_SATISFIED)));
+		Mts7ApduExchanges shortLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(shortLe, NOT_SATISFIED)
+				.build();
+		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(shortLeRejected));
 		assertTrue(e.getMessage().contains("Le for 64 bytes"), e.getMessage());
 
 		// accepted by the card
-		assertEquals(expectedPayloads(), factory
-				.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, shortLe, SIGNATURE_RESPONSE)));
+		Mts7ApduExchanges shortLeAccepted = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(shortLe, SIGNATURE_RESPONSE)
+				.build();
+		assertEquals(expectedPayloads(), factory.createCard(shortLeAccepted));
 
 		// with an Le of 00, as in MTS7, the card is to blame
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(
-				exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)));
+		Mts7ApduExchanges leOf00Rejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(leOf00Rejected));
 
 		// as with the Le which the card asked for
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE,
-				GET_DATA_COMMAND, GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, new byte[] { 0x6C, 0x40 }, shortLe, NOT_SATISFIED)));
+		Mts7ApduExchanges askedForLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, new byte[] { 0x6C, 0x40 })
+				.withExchange(shortLe, NOT_SATISFIED)
+				.build();
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(askedForLeRejected));
 		// but not with another Le than the card asked for
-		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_DATA_COMMAND,
-				GET_DATA_RESPONSE, INTERNAL_AUTHENTICATE_COMMAND, new byte[] { 0x6C, 0x48 }, shortLe, NOT_SATISFIED)));
+		Mts7ApduExchanges otherLeRejected = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, new byte[] { 0x6C, 0x48 })
+				.withExchange(shortLe, NOT_SATISFIED)
+				.build();
+		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(otherLeRejected));
 	}
 
 	@Test
 	public void testCardWhichKeepsSayingThereIsMoreIsCardProblem() throws Exception {
 		// as many GET RESPONSE commands as the readers in this library send, after which the card is to blame
-		java.util.List<byte[]> commandsAndResponses = new java.util.ArrayList<>(
-				Arrays.asList(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_COMMAND, new byte[] { 0x61, 0x00 }));
-		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
-			commandsAndResponses.add(GET_RESPONSE_COMMAND);
-			commandsAndResponses.add(new byte[] { 0x61, 0x00 });
+		byte[] more = { 0x61, 0x00 };
+		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, more);
+		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS; i++) {
+			builder.withExchange(GET_RESPONSE_COMMAND, more);
 		}
-		commandsAndResponses.add(INTERNAL_AUTHENTICATE_COMMAND);
-		commandsAndResponses.add(SIGNATURE_RESPONSE);
+		Mts7ApduExchanges exchanges = builder
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
 
-		// one less, and the reader stopped too early
-		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges(commandsAndResponses.toArray(new byte[0][]))));
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+	}
 
-		commandsAndResponses.add(commandsAndResponses.size() - 2, GET_RESPONSE_COMMAND);
-		commandsAndResponses.add(commandsAndResponses.size() - 2, new byte[] { 0x61, 0x00 });
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges(commandsAndResponses.toArray(new byte[0][]))));
+	@Test
+	public void testReaderWhichStopsBeforeTheLastGetResponseIsReaderProblem() throws Exception {
+		// one GET RESPONSE less than the readers in this library send, so the reader stopped too early
+		byte[] more = { 0x61, 0x00 };
+		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, more);
+		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
+			builder.withExchange(GET_RESPONSE_COMMAND, more);
+		}
+		Mts7ApduExchanges exchanges = builder
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
 	}
 
 	public byte[] fromResponseApdu(byte[] response) {
