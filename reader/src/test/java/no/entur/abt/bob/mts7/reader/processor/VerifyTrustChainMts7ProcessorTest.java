@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.security.Provider;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
+import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.core.Mts7Card;
@@ -138,8 +140,31 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	}
 
 	@Test
-	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+	public void testUnknownRootKeyWithoutAnyKeysIsNotInvalidCardByDefault() throws Exception {
+		// no keys are loaded at all, so the verifier cannot tell anything about any card: a problem with the verifier
 		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys.newBuilder().build(), executor);
+
+		assertFalse(factory.isTrustUnknownRootKeys());
+		ExecutionException e = assertThrows(ExecutionException.class,
+				() -> process(factory.create(), GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE).waitForVerify(0));
+		OutdatedIssuerKeysException cause = assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
+		assertEquals(10, cause.getIssuerId());
+
+		// unless the policy says that the keys are complete
+		VerifyTrustChainMts7ProcessorFactory sure = new VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys.newBuilder().build(), null,
+				UnknownIssuerKeyPolicy.blameCard(), executor);
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
+				() -> process(sure.create(), GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE).waitForVerify(0));
+	}
+
+	@Test
+	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+		// keys are loaded, but not the issuer key of the card
+		ParticipantMetadata eleven = new ParticipantMetadata().pid(11L)
+				.organisationName("Eleven")
+				.mtbPublicKeys(Collections.singletonList(new MtbJwkPublic().kty("EC").kid("11:1").crv("P-256").x("AAAA").y("AAAA")));
+		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(
+				ParticipantPublicKeys.newBuilder().withParticipant(eleven).build(), executor);
 
 		assertFalse(factory.isTrustUnknownRootKeys());
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,

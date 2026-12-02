@@ -7,9 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
+import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 
 public class UnknownIssuerKeyPolicyTest {
@@ -20,6 +23,29 @@ public class UnknownIssuerKeyPolicyTest {
 	public void testBlameCardOrKeys() throws Exception {
 		assertTrue(UnknownIssuerKeyPolicy.blameCard().isCardToBlame(10, "10:1", keys(), NOW));
 		assertFalse(UnknownIssuerKeyPolicy.blameKeys().isCardToBlame(10, "10:1", keys(), NOW));
+	}
+
+	@Test
+	public void testBlameCardIfKeysLoaded() throws Exception {
+		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfKeysLoaded();
+
+		// no keys at all: the verifier cannot tell anything about any card
+		assertTrue(keys().isEmpty());
+		assertFalse(policy.isCardToBlame(10, "10:1", keys(), NOW));
+
+		// a participant without keys is no key either
+		ParticipantMetadata withoutKeys = new ParticipantMetadata().pid(11L).organisationName("Eleven").mtbPublicKeys(Collections.emptyList());
+		ParticipantPublicKeys none = ParticipantPublicKeys.newBuilder().withParticipant(withoutKeys).build();
+		assertTrue(none.isEmpty());
+		assertFalse(policy.isCardToBlame(10, "10:1", none, NOW));
+
+		// keys are loaded, and the key of the card is not among them
+		ParticipantMetadata withKey = new ParticipantMetadata().pid(11L)
+				.organisationName("Eleven")
+				.mtbPublicKeys(Collections.singletonList(new MtbJwkPublic().kty("EC").kid("11:1").crv("P-256").x("AAAA").y("AAAA")));
+		ParticipantPublicKeys some = ParticipantPublicKeys.newBuilder().withParticipant(withKey).build();
+		assertFalse(some.isEmpty());
+		assertTrue(policy.isCardToBlame(10, "10:1", some, NOW));
 	}
 
 	@Test

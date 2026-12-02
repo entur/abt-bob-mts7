@@ -18,7 +18,8 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
  *
  * <p>
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
- * {@linkplain ParticipantPublicKeys} is rejected. With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key (as
+ * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
+ * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}). With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key (as
  * with {@linkplain VerifyKeyPairMts7ProcessorFactory}), and {@linkplain no.entur.abt.bob.mts7.core.Mts7Card#isVerifiedTrustChain()} is false. A card whose root
  * key is known must still pass both checks.
  *
@@ -133,7 +134,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 
 	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory factory,
 			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCard(), factory, enricher, cborMapper, thumbprintFactory, executor);
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory, executor);
 	}
 
 	/**

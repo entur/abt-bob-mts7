@@ -418,6 +418,19 @@ public class ParticipantPublicKeys {
 	}
 
 	/**
+	 * @return whether there are no keys at all: no participants, or only participants without keys. Such keys were not loaded, or loaded from nothing.
+	 */
+
+	public boolean isEmpty() {
+		for (Issuer issuer : keys.values()) {
+			if (!issuer.keys.isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * @return the ids of the participants (a copy)
 	 */
 

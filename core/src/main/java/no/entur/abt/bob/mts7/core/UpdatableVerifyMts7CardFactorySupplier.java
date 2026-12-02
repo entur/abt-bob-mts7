@@ -79,11 +79,11 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		private int maximumInvalidKeys = DEFAULT_MAXIMUM_INVALID_KEYS;
 		private int minimumParticipants = DEFAULT_MINIMUM_PARTICIPANTS;
 		private Set<Long> requiredParticipants = new TreeSet<>();
-		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCard();
+		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCardIfKeysLoaded();
 
 		/**
 		 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys, for example depending on whether the keys
-		 *                               were updated recently (by default the card)
+		 *                               were updated recently (by default the card, unless no keys are loaded at all)
 		 * @return this builder
 		 */
 
@@ -191,7 +191,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	public UpdatableVerifyMts7CardFactorySupplier(Provider provider) {
 		this(provider, DEFAULT_MINIMUM_VALID_KEYS, DEFAULT_MAXIMUM_INVALID_KEYS, DEFAULT_MINIMUM_PARTICIPANTS, Collections.<Long>emptySet(),
-				UnknownIssuerKeyPolicy.blameCard());
+				UnknownIssuerKeyPolicy.blameCardIfKeysLoaded());
 	}
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,

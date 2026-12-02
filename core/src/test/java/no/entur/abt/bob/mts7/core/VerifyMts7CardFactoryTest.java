@@ -221,8 +221,29 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
-	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+	public void testUnknownRootKeyWithoutAnyKeysIsNotInvalidCardByDefault() throws Exception {
+		// no keys are loaded at all, so the verifier cannot tell anything about any card: a problem with the verifier
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
+
+		assertFalse(factory.isTrustUnknownRootKeys());
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		assertEquals(10, e.getIssuerId());
+		assertEquals("10:20230213", e.getKeyId());
+
+		// unless the policy says that the keys are complete
+		VerifyMts7CardFactory sure = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, UnknownIssuerKeyPolicy.blameCard());
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(card(SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+		// keys are loaded, but not the issuer key of the card
+		ECKey other = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+		ParticipantMetadata eleven = new ParticipantMetadata().pid(11L)
+				.organisationName("Eleven")
+				.mtbPublicKeys(
+						Arrays.asList(new MtbJwkPublic().kty("EC").kid(other.getKeyID()).crv("P-256").x(other.getX().toString()).y(other.getY().toString())));
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipant(eleven).build());
 
 		assertFalse(factory.isTrustUnknownRootKeys());
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,

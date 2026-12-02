@@ -60,7 +60,8 @@ A bug, not to be reported as the problem of any side: a `RuntimeException`, such
 
 A card whose issuer key is not among the public keys may be forged, or genuine while the issuer keys are out of date, for example because the participant metadata could not be updated after the issuer started to use a new key. The card alone does not tell, so who is to blame is decided by an `UnknownIssuerKeyPolicy`, which is given to `VerifyMts7CardFactory`, `VerifyTrustChainMts7ProcessorFactory` or `UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(..)`:
 
- * `UnknownIssuerKeyPolicy.blameCard()` (the default): `UnknownIssuerKeyInvalidCardMts7Exception`.
+ * `UnknownIssuerKeyPolicy.blameCardIfKeysLoaded()` (the default): `UnknownIssuerKeyInvalidCardMts7Exception`, unless no issuer keys are loaded at all (`ParticipantPublicKeys.isEmpty()`). A verifier without any keys cannot tell anything about any card, so that is `OutdatedIssuerKeysException`, a problem with the verifier.
+ * `UnknownIssuerKeyPolicy.blameCard()`: `UnknownIssuerKeyInvalidCardMts7Exception`, also when no issuer keys are loaded.
  * `UnknownIssuerKeyPolicy.blameKeys()`: `OutdatedIssuerKeysException`, a problem with the verifier.
  * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge)`: the card only if the keys were confirmed to be up to date within the maximum age. The keys say when themselves (`ParticipantPublicKeys.getConfirmedUpToDateAt()`): when they were loaded from their source, or when the source last said that they are still up to date. `UpdatableVerifyMts7CardFactorySupplier` is told with `update(participants, loadedFromSourceAt)` and `confirmUpToDate(checkedAt)`; keys which do not say when are never confirmed.
  * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge, confirmedAt)`: the same, with the time from a supplier of your own.

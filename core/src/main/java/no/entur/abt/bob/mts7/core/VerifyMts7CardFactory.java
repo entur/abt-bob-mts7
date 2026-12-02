@@ -40,7 +40,8 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  * Verify key + trust chain.
  * <p>
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
- * {@linkplain ParticipantPublicKeys} is rejected. With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key
+ * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
+ * {@linkplain UnknownIssuerKeyPolicy}). With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key
  * (door 3 only, as {@linkplain VerifyKeyPairMts7CardFactory}), and {@linkplain Mts7Card#isVerifiedTrustChain()} is false. A card whose root key is known must
  * still pass both doors.
  * <p>
@@ -133,7 +134,7 @@ public class VerifyMts7CardFactory {
 
 	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory iccPublicKeyFactory,
 			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCard(), iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
 	}
 
 	/**
