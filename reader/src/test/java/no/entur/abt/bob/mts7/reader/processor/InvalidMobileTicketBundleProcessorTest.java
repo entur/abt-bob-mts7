@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,12 +50,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 	public static void load() throws Exception {
 		bundles = InvalidMobileTicketBundles.load();
 
-		InvalidMobileTicketBundles.Issuer issuer = bundles.issuer;
-		ParticipantMetadata participant = new ParticipantMetadata();
-		participant.setPid(issuer.pid);
-		participant.setOrganisationName("Test issuer");
-		participant.setMtbPublicKeys(Arrays.asList(new MtbJwkPublic().kty(issuer.kty).kid(issuer.kid).crv(issuer.crv).x(issuer.x).y(issuer.y)));
-		issuers = ParticipantPublicKeys.newBuilder().withParticipant(participant).build();
+		issuers = ParticipantPublicKeys.newBuilder().withParticipant(bundles.issuer.toParticipantMetadata()).build();
 
 		executor = Executors.newCachedThreadPool();
 	}
@@ -68,21 +64,41 @@ public class InvalidMobileTicketBundleProcessorTest {
 	public Stream<DynamicTest> testTrustChain() throws Exception {
 		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(issuers, executor);
 
-		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.trustChain, true, () -> process(factory.create(), c))));
+		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
+			if (c.isTrustChainVerified()) {
+				Mts7Card card = process(factory.create(), c);
+
+				assertTrue(card.isVerifiedPrivateKeyPresent());
+				assertTrue(card.isVerifiedTrustChain());
+				assertTrue(card.hasThumprint());
+			} else {
+				InvalidMobileTicketBundles.assertNotVerified(c.trustChain, () -> process(factory.create(), c));
+			}
+		}));
 	}
 
 	@TestFactory
 	public Stream<DynamicTest> testKeyPair() throws Exception {
 		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(executor);
 
-		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.keyPair, false, () -> process(factory.create(), c))));
+		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
+			if (c.isKeyPairVerified()) {
+				Mts7Card card = process(factory.create(), c);
+
+				assertTrue(card.isVerifiedPrivateKeyPresent());
+				assertFalse(card.isVerifiedTrustChain());
+				assertTrue(card.hasThumprint());
+			} else {
+				InvalidMobileTicketBundles.assertNotVerified(c.keyPair, () -> process(factory.create(), c));
+			}
+		}));
 	}
 
 	@Test
 	public void testThumbprintWhichCannotBeCreatedIsNotInvalidCard() throws Exception {
 		// the public key of a valid card can be created, so a thumbprint which cannot is a problem with the verifier
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
-		InvalidMobileTicketBundles.Case valid = bundle("valid");
+		InvalidMobileTicketBundles.Case valid = bundles.getCase("valid");
 
 		ExecutionException trustChain = assertThrows(ExecutionException.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers,
 				new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), valid));
@@ -101,7 +117,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 		// a thumbprint which cannot be created because of the public key of the card is a problem on the card side (not expected after the key itself could
 		// be created)
 		ThumbprintFactory thumbprintFactory = cardSideFailingThumbprintFactory();
-		InvalidMobileTicketBundles.Case valid = bundle("valid");
+		InvalidMobileTicketBundles.Case valid = bundles.getCase("valid");
 
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers,
 				new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), valid));
@@ -116,7 +132,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 	public void testCardSideProblemIsReportedBeforeTheThumbprint() throws Exception {
 		// without a token public key, neither the public key of the card nor the thumbprint can be created: the card is to blame
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
-		InvalidMobileTicketBundles.Case noTpk = bundle("no tpk");
+		InvalidMobileTicketBundles.Case noTpk = bundles.getCase("no tpk");
 
 		assertThrows(InvalidCardMts7Exception.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers, new IccPublicKeyFactory(),
 				new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), noTpk));
@@ -127,25 +143,9 @@ public class InvalidMobileTicketBundleProcessorTest {
 						noTpk));
 	}
 
-	private interface Verification {
-		Mts7Card verify() throws Exception;
-	}
-
-	private static void assertOutcome(String expected, boolean trustChain, Verification verification) throws Exception {
-		if (InvalidMobileTicketBundles.VERIFIED.equals(expected)) {
-			Mts7Card card = verification.verify();
-
-			assertTrue(card.isVerifiedPrivateKeyPresent());
-			assertEquals(trustChain, card.isVerifiedTrustChain());
-			assertTrue(card.hasThumprint());
-		} else {
-			// a problem on the card side, or with the reader, never ours
-			Exception e = assertThrows(Exception.class, verification::verify);
-
-			assertEquals(expected, e.getClass().getSimpleName(), e.getMessage());
-			assertTrue(e instanceof InvalidCardMts7Exception || e instanceof ReaderMts7Exception, e.getClass().getName());
-		}
-	}
+	/**
+	 * Give a processor the responses of the card of a case, as a reader which reads the card does, and have the processor verify them.
+	 */
 
 	private static Mts7Card process(Mts7Processor processor, InvalidMobileTicketBundles.Case c) throws Exception {
 		processor.onSelectApplicationResponseApdu(bundles.selectApplicationResponseApdu(c));
@@ -177,10 +177,6 @@ public class InvalidMobileTicketBundleProcessorTest {
 				throw new NonCompliantIccKeyInvalidCardMts7Exception("Broken");
 			}
 		};
-	}
-
-	private static InvalidMobileTicketBundles.Case bundle(String name) {
-		return bundles.cases.stream().filter(c -> c.name.equals(name)).findFirst().orElseThrow(() -> new IllegalArgumentException(name));
 	}
 
 }
