@@ -13,7 +13,7 @@ import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
 
 /**
- * An issuer with a key pair of its own, which is generated when the issuer is created, for issuing the certificates (MTB) of {@linkplain EmulatedCard}s. The
+ * An issuer with a key pair of its own, which is generated when the issuer is created, for issuing the certificates (MTB) of {@linkplain EmulatedMts7Card}s. The
  * public key is given as the parameters of a JWK, as in the participant metadata, so that a test can give it to a verifier as a root key.
  * <p>
  * Also has the encodings which the card and the issuer share: MTS1 and MTS7 have EC signatures as r and s concatenated, and keys as JWK.

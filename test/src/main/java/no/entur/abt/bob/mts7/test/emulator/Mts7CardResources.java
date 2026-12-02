@@ -1,14 +1,10 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
@@ -16,7 +12,7 @@ import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 
 /**
- * What an {@linkplain EmulatedCard} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued by
+ * What an {@linkplain EmulatedMts7Card} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued by
  * a {@linkplain TestIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its handlers, which get
  * the resources they need.
  * <p>
@@ -25,13 +21,15 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * <li>forged: signed by someone else than the issuer which it names ({@linkplain Builder#withSigner(TestIssuer)}),</li>
  * <li>from an issuer, or with a key, which the verifier has not heard of ({@linkplain Builder#withIssuerId(String)},
  * {@linkplain Builder#withKeyId(String)}),</li>
- * <li>not as specified, but signed by the issuer ({@linkplain Builder#withHeaderReplacement(String, String)}).</li>
+ * <li>not as specified, but signed by the issuer: any value for the algorithm of the issuer signature, the issuer id and the token public key
+ * ({@linkplain Builder#withAlgorithm(String)}, {@linkplain Builder#withIssuerId(String)}, {@linkplain Builder#withKeyType(String)},
+ * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}).</li>
  * </ul>
  * A certificate which was changed after it was signed is not made here: give the handler which returns the MTB other bytes than
  * {@linkplain #getMobileTicketBundle()}.
  */
 
-public class CardResources {
+public class Mts7CardResources {
 
 	private static final byte[] APPLICATION_IDENTIFIER_PREFIX = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
 
@@ -50,7 +48,10 @@ public class CardResources {
 		private KeyPair keyPair;
 		private String issuerId;
 		private String keyId;
-		private final List<String[]> headerReplacements = new ArrayList<>();
+		private String algorithm;
+		private TokenPublicKey tokenPublicKey;
+		private String keyType;
+		private String curve;
 
 		private int participantId = 10;
 		private long serial = 1;
@@ -88,7 +89,8 @@ public class CardResources {
 		}
 
 		/**
-		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer; the issuer signature is valid
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer. It need not be a number, as MTS1 specifies. The
+		 *                 issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -108,17 +110,46 @@ public class CardResources {
 		}
 
 		/**
-		 * Replace a text in the encoded Issuer Signature Protected Header before it is signed, for a header which is not as in the specification, for example
-		 * <code>ES256</code> by <code>HS256</code>. The texts must have the same length, so that the header is still well-formed. The issuer signature is
-		 * valid.
-		 *
-		 * @param text        the text, which must occur exactly once
-		 * @param replacement the replacement
+		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
+		 *                  be one which MTS1 has. The issuer signature is valid.
 		 * @return this builder
 		 */
 
-		public Builder withHeaderReplacement(String text, String replacement) {
-			headerReplacements.add(new String[] { text, replacement });
+		public Builder withAlgorithm(String algorithm) {
+			this.algorithm = algorithm;
+			return this;
+		}
+
+		/**
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain #toTokenPublicKey(KeyPair)}). It need
+		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
+		 *
+		 * @param tokenPublicKey the token public key
+		 * @return this builder
+		 */
+
+		public Builder withTokenPublicKey(TokenPublicKey tokenPublicKey) {
+			this.tokenPublicKey = tokenPublicKey;
+			return this;
+		}
+
+		/**
+		 * @param keyType the key type (kty) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withKeyType(String keyType) {
+			this.keyType = keyType;
+			return this;
+		}
+
+		/**
+		 * @param curve the curve (crv) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withCurve(String curve) {
+			this.curve = curve;
 			return this;
 		}
 
@@ -172,22 +203,27 @@ public class CardResources {
 			return this;
 		}
 
-		public CardResources build() {
+		public Mts7CardResources build() {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : TestIssuer.generateEcKeyPair();
 
-			MobileTicketBundleWriter writer = new MobileTicketBundleWriter();
+			// the header is written as it is, also if it is not as specified
+			MobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
 
 			IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
-			header.setAlg(signer.getAlgorithm());
+			header.setAlg(algorithm != null ? algorithm : signer.getAlgorithm());
 			header.setIid(issuerId);
 			header.setKid(keyId);
 			header.setMiv("1");
-			header.setTpk(toTokenPublicKey(keyPair));
+			TokenPublicKey tpk = tokenPublicKey != null ? tokenPublicKey : toTokenPublicKey(keyPair);
+			if (keyType != null) {
+				tpk.setKty(keyType);
+			}
+			if (curve != null) {
+				tpk.setCrv(curve);
+			}
+			header.setTpk(tpk);
 
 			byte[] encodedHeader = writer.writeIssuerSignatureProtectedHeader(header);
-			for (String[] replacement : headerReplacements) {
-				encodedHeader = replace(encodedHeader, replacement[0].getBytes(StandardCharsets.UTF_8), replacement[1].getBytes(StandardCharsets.UTF_8));
-			}
 
 			// an ID MTB: the header and an empty Ticket Bundle
 			byte[][] signedElements = { encodedHeader, MobileTicketBundleWriter.emptyTicketBundle() };
@@ -195,11 +231,16 @@ public class CardResources {
 
 			byte[] mtb = writer.write(new MobileTicketBundle(signedElements, signature, header));
 
-			return new CardResources(this, keyPair, mtb);
+			return new Mts7CardResources(this, keyPair, mtb);
 		}
 	}
 
-	static TokenPublicKey toTokenPublicKey(KeyPair keyPair) {
+	/**
+	 * @param keyPair a key pair, EC or RSA
+	 * @return its public key as a token public key (a JWK), as in the certificate of a card with this key pair
+	 */
+
+	public static TokenPublicKey toTokenPublicKey(KeyPair keyPair) {
 		TokenPublicKey tpk = new TokenPublicKey();
 		if (keyPair.getPublic() instanceof ECPublicKey) {
 			ECPublicKey key = (ECPublicKey) keyPair.getPublic();
@@ -214,27 +255,6 @@ public class CardResources {
 			tpk.setE(TestIssuer.toBase64Url(key.getPublicExponent(), 0));
 		}
 		return tpk;
-	}
-
-	static byte[] replace(byte[] data, byte[] text, byte[] replacement) {
-		if (text.length != replacement.length) {
-			throw new IllegalArgumentException("Expected a replacement of " + text.length + " bytes");
-		}
-		int found = -1;
-		for (int i = 0; i + text.length <= data.length; i++) {
-			if (Arrays.equals(Arrays.copyOfRange(data, i, i + text.length), text)) {
-				if (found != -1) {
-					throw new IllegalArgumentException("Text occurs more than once");
-				}
-				found = i;
-			}
-		}
-		if (found == -1) {
-			throw new IllegalArgumentException("Text not found");
-		}
-		byte[] result = data.clone();
-		System.arraycopy(replacement, 0, result, found, replacement.length);
-		return result;
 	}
 
 	/**
@@ -266,7 +286,7 @@ public class CardResources {
 
 	private int signatureCounter;
 
-	protected CardResources(Builder builder, KeyPair keyPair, byte[] mtb) {
+	protected Mts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb) {
 		this.keyPair = keyPair;
 		this.mtb = mtb;
 		this.extendedLength = builder.extendedLength;

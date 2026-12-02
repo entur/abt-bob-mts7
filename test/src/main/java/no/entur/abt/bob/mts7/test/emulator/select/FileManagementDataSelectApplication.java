@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.test.emulator.select;
 
-import no.entur.abt.bob.mts7.test.emulator.CardResources;
+import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
@@ -10,14 +10,14 @@ import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
 public class FileManagementDataSelectApplication implements SelectApplication {
 
-	private final CardResources resources;
+	private final Mts7CardResources resources;
 
-	public FileManagementDataSelectApplication(CardResources resources) {
+	public FileManagementDataSelectApplication(Mts7CardResources resources) {
 		this.resources = resources;
 	}
 
 	@Override
 	public byte[] command(byte[] command) {
-		return StatusWords.success(CardResources.tlv(0x64, resources.getApplicationRelatedData()));
+		return StatusWords.success(Mts7CardResources.tlv(0x64, resources.getApplicationRelatedData()));
 	}
 }

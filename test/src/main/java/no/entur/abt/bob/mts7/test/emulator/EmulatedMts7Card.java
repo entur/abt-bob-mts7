@@ -13,15 +13,15 @@ import no.entur.abt.bob.mts7.test.emulator.select.FileManagementDataSelectApplic
  * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. The other {@linkplain SimulatedCard}s
  * replay the responses of a recording, and so only work for the challenge of that recording.
  * <p>
- * A card is built in two steps. First its {@linkplain CardResources resources}: its key pair, its certificate, and so on. Then the card, with a
+ * A card is built in two steps. First its {@linkplain Mts7CardResources resources}: its key pair, its certificate, and so on. Then the card, with a
  * {@linkplain CardCommandHandler handler} for each of the commands which a reader sends: {@linkplain SelectApplication},
  * {@linkplain GetApplicationRelatedData}, {@linkplain GetMobileTicketBundle} and {@linkplain InternalAuthenticate}. A handler gets the resources which it
  * needs when it is created.
  *
  * <pre>
- * CardResources resources = CardResources.newBuilder(issuer).build();
+ * Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
  *
- * EmulatedCard card = EmulatedCard.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
+ * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
  * </pre>
  *
  * A handler which is not given does what a valid card does. A card which sabotages the reading has another implementation of a handler, and so has a card
@@ -30,25 +30,25 @@ import no.entur.abt.bob.mts7.test.emulator.select.FileManagementDataSelectApplic
  * A handler may keep track of what it has been asked, so a handler is for one card.
  */
 
-public class EmulatedCard extends SimulatedCard {
+public class EmulatedMts7Card extends SimulatedCard {
 
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
 
-	public static Builder newBuilder(CardResources resources) {
+	public static Builder newBuilder(Mts7CardResources resources) {
 		return new Builder(resources);
 	}
 
 	public static class Builder {
 
-		private final CardResources resources;
+		private final Mts7CardResources resources;
 
 		private SelectApplication selectApplication;
 		private GetApplicationRelatedData getApplicationRelatedData;
 		private GetMobileTicketBundle getMobileTicketBundle;
 		private InternalAuthenticate internalAuthenticate;
 
-		Builder(CardResources resources) {
+		Builder(Mts7CardResources resources) {
 			this.resources = resources;
 		}
 
@@ -92,15 +92,15 @@ public class EmulatedCard extends SimulatedCard {
 			return this;
 		}
 
-		public EmulatedCard build() {
-			return new EmulatedCard(resources, selectApplication != null ? selectApplication : new FileManagementDataSelectApplication(resources),
+		public EmulatedMts7Card build() {
+			return new EmulatedMts7Card(resources, selectApplication != null ? selectApplication : new FileManagementDataSelectApplication(resources),
 					getApplicationRelatedData != null ? getApplicationRelatedData : new ValidGetApplicationRelatedData(resources),
 					getMobileTicketBundle != null ? getMobileTicketBundle : new ValidGetMobileTicketBundle(resources),
 					internalAuthenticate != null ? internalAuthenticate : new SigningInternalAuthenticate(resources));
 		}
 	}
 
-	private final CardResources resources;
+	private final Mts7CardResources resources;
 
 	private final SelectApplication selectApplication;
 	private final GetApplicationRelatedData getApplicationRelatedData;
@@ -110,7 +110,7 @@ public class EmulatedCard extends SimulatedCard {
 	// the handler of the last command which was not GET RESPONSE
 	private CardCommandHandler handler;
 
-	protected EmulatedCard(CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
+	protected EmulatedMts7Card(Mts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
 			GetMobileTicketBundle getMobileTicketBundle, InternalAuthenticate internalAuthenticate) {
 		// the simulated card is not asked: the handlers answer every command
 		super(null, resources.isExtendedLength(), resources.getMaximumResponseLength(), resources.getMobileTicketBundle(), null);
@@ -156,7 +156,7 @@ public class EmulatedCard extends SimulatedCard {
 	 * @return what the card has, and its handlers share
 	 */
 
-	public CardResources getResources() {
+	public Mts7CardResources getResources() {
 		return resources;
 	}
 }

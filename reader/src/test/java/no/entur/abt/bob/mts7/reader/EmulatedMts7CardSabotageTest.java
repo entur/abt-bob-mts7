@@ -12,8 +12,8 @@ import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
-import no.entur.abt.bob.mts7.test.emulator.CardResources;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.EmptyInternalAuthenticate;
@@ -37,7 +37,7 @@ import no.entur.abt.bob.mts7.test.emulator.select.WithoutApplicationIdentifierSe
  * known: a card which stops responding before anything shows that it is not valid is a card which could not be read.
  */
 
-public class EmulatedCardSabotageTest extends AbstractExecutorTest {
+public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 
 	private static final String VERIFIED = "verified: key pair true, trust chain true";
 	private static final String LOST = "IOException: Tag was lost";
@@ -49,7 +49,7 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = TestIssuer.ec(10, "10:1");
-		keys = EmulatedCardReader.keys(issuer);
+		keys = EmulatedMts7CardReader.keys(issuer);
 	}
 
 	/**
@@ -61,26 +61,26 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 		/** the certificate of a valid card, without its private key: only its signature shows it */
 		CLONED(null, "KeyPairInvalidCardMts7Exception") {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(new ClonedInternalAuthenticate(resources));
 			}
 		},
 		FORGED("TrustChainInvalidCardMts7Exception") {
 			@Override
-			void resources(CardResources.Builder resources) {
+			void resources(Mts7CardResources.Builder resources) {
 				resources.withSigner(issuer.impostor());
 			}
 		},
 		UNKNOWN_ISSUER("UnknownIssuerKeyInvalidCardMts7Exception") {
 			@Override
-			void resources(CardResources.Builder resources) {
+			void resources(Mts7CardResources.Builder resources) {
 				resources.withIssuerId("12");
 			}
 		},
 		NOT_AS_SPECIFIED("NonCompliantIccKeyInvalidCardMts7Exception") {
 			@Override
-			void resources(CardResources.Builder resources) {
-				resources.withHeaderReplacement("P-256", "P-384");
+			void resources(Mts7CardResources.Builder resources) {
+				resources.withCurve("P-384");
 			}
 		};
 
@@ -98,10 +98,10 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 			this.outcome = outcome;
 		}
 
-		void resources(CardResources.Builder resources) {
+		void resources(Mts7CardResources.Builder resources) {
 		}
 
-		void handlers(EmulatedCard.Builder card, CardResources resources) {
+		void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 		}
 	}
 
@@ -115,58 +115,58 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 		/** before the certificate was read */
 		LOST_AT_APPLICATION_RELATED_DATA {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withSelectApplication(new EmptySelectApplication()).withGetApplicationRelatedData(new LostGetApplicationRelatedData());
 			}
 		},
 		LOST_IN_THE_MIDDLE_OF_THE_MTB {
 			@Override
-			void resources(CardResources.Builder resources) {
+			void resources(Mts7CardResources.Builder resources) {
 				// the MTB in parts of 50 bytes
 				resources.withExtendedLength(false).withMaximumResponseLength(50);
 			}
 
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2));
 			}
 		},
 		/** after the certificate was read */
 		LOST_AT_SIGNATURE {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(new LostInternalAuthenticate());
 			}
 		},
 		INVALID_APPLICATION_RELATED_DATA_AND_LOST_AT_SIGNATURE {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withSelectApplication(new WithoutApplicationIdentifierSelectApplication()).withInternalAuthenticate(new LostInternalAuthenticate());
 			}
 		},
 		WRONG_LENGTH_TO_SIGNATURE {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(new WrongLengthInternalAuthenticate());
 			}
 		},
 		SIGNATURE_NEVER_COMES {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(new IncompleteInternalAuthenticate());
 			}
 		},
 		EMPTY_SIGNATURE {
 			@Override
-			void handlers(EmulatedCard.Builder card, CardResources resources) {
+			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(new EmptyInternalAuthenticate());
 			}
 		};
 
-		void resources(CardResources.Builder resources) {
+		void resources(Mts7CardResources.Builder resources) {
 		}
 
-		void handlers(EmulatedCard.Builder card, CardResources resources) {
+		void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
 		}
 	}
 
@@ -174,13 +174,13 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 	 * Build a card: first its resources, then its handlers, which the sabotage has the last word on.
 	 */
 
-	private static EmulatedCard card(Kind kind, Sabotage sabotage) {
-		CardResources.Builder resourcesBuilder = CardResources.newBuilder(issuer);
+	private static EmulatedMts7Card card(Kind kind, Sabotage sabotage) {
+		Mts7CardResources.Builder resourcesBuilder = Mts7CardResources.newBuilder(issuer);
 		kind.resources(resourcesBuilder);
 		sabotage.resources(resourcesBuilder);
-		CardResources resources = resourcesBuilder.build();
+		Mts7CardResources resources = resourcesBuilder.build();
 
-		EmulatedCard.Builder card = EmulatedCard.newBuilder(resources);
+		EmulatedMts7Card.Builder card = EmulatedMts7Card.newBuilder(resources);
 		kind.handlers(card, resources);
 		sabotage.handlers(card, resources);
 		return card.build();
@@ -219,9 +219,9 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 		// a new card for each read, with a challenge which is random
 		DefaultMts7Card card = new DefaultMts7Card(card(kind, sabotage));
 		if (device) {
-			return EmulatedCardReader.readOnDevice(card, keys, new SecureRandom(), executor);
+			return EmulatedMts7CardReader.readOnDevice(card, keys, new SecureRandom(), executor);
 		}
-		return EmulatedCardReader.readOnBackend(card, keys, new SecureRandom());
+		return EmulatedMts7CardReader.readOnBackend(card, keys, new SecureRandom());
 	}
 
 	@Test
@@ -232,7 +232,7 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 					String name = kind + " with " + sabotage + " on the " + (device ? "device" : "backend");
 
 					Object result = read(kind, sabotage, device);
-					String outcome = EmulatedCardReader.describe(result);
+					String outcome = EmulatedMts7CardReader.describe(result);
 
 					assertEquals(expected(kind, sabotage, device), outcome, name);
 
@@ -248,24 +248,24 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithAnotherCertificateTheSecondTime() throws Exception {
 		// the certificate of a valid card the first time it is asked for, and a forged one after that: each read is judged by what was read then
-		byte[] forgedMtb = CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
+		byte[] forgedMtb = Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
 
 		// also when the card first rejects the length of the command: asking again with another length is not another read
 		for (boolean retried : new boolean[] { false, true }) {
 			for (boolean device : new boolean[] { false, true }) {
-				CardResources resources = CardResources.newBuilder(issuer).build();
+				Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
 				CardCommandHandler first = new ValidGetMobileTicketBundle(resources);
-				EmulatedCard card = EmulatedCard.newBuilder(resources)
+				EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
 						.withGetMobileTicketBundle(new ChangingGetMobileTicketBundle(retried ? new RetriedGetMobileTicketBundle(first) : first,
 								new ValidGetMobileTicketBundle(resources, forgedMtb)))
 						.build();
 
 				for (int read = 1; read <= 2; read++) {
-					Object result = device ? EmulatedCardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)
-							: EmulatedCardReader.readOnBackend(new DefaultMts7Card(card), keys, new SecureRandom());
+					Object result = device ? EmulatedMts7CardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)
+							: EmulatedMts7CardReader.readOnBackend(new DefaultMts7Card(card), keys, new SecureRandom());
 
 					// the forged certificate has another public key than the one which the card signs for, but the certificate is checked first
-					assertEquals(read == 1 ? VERIFIED : "TrustChainInvalidCardMts7Exception", EmulatedCardReader.describe(result),
+					assertEquals(read == 1 ? VERIFIED : "TrustChainInvalidCardMts7Exception", EmulatedMts7CardReader.describe(result),
 							"read " + read + " on the " + (device ? "device" : "backend") + (retried ? ", retried" : ""));
 				}
 			}

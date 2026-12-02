@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.test.emulator.mtb;
 import java.io.IOException;
 
 import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.GetMobileTicketBundle;
 
 /**
@@ -35,7 +35,7 @@ public class LostInTheMiddleGetMobileTicketBundle implements GetMobileTicketBund
 	@Override
 	public byte[] getResponse(byte[] command) throws IOException {
 		if (++getResponses >= lostAt) {
-			throw new IOException(EmulatedCard.LOST_MESSAGE);
+			throw new IOException(EmulatedMts7Card.LOST_MESSAGE);
 		}
 		return valid.getResponse(command);
 	}

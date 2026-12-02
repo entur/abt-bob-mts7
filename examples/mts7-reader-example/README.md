@@ -7,20 +7,20 @@ The tests here are examples of how to read and verify a card: `SabotagedCardTest
 
 `SabotagedCardTest` reads cards which sabotage the reading, or which are forged or cloned, and checks who is blamed. It needs no card reader, so it is run by the build.
 
-The card is an `EmulatedCard` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
 A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, with a handler for each command which a reader sends. A handler which is not given does what a valid card does; a sabotage is another implementation of that handler. A handler which needs something of the card, such as its key, gets the resources when it is created:
 
 ```java
-CardResources resources = CardResources.newBuilder(issuer).build();
+Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
 
 // a card which stops responding when it is asked to sign
-EmulatedCard lost = EmulatedCard.newBuilder(resources)
+EmulatedMts7Card lost = EmulatedMts7Card.newBuilder(resources)
         .withInternalAuthenticate(new LostInternalAuthenticate())
         .build();
 
 // a card which signs with another private key than the one for its certificate
-EmulatedCard cloned = EmulatedCard.newBuilder(resources)
+EmulatedMts7Card cloned = EmulatedMts7Card.newBuilder(resources)
         .withInternalAuthenticate(new ClonedInternalAuthenticate(resources))
         .build();
 ```
@@ -96,7 +96,7 @@ The card signs the challenge of the reader.
 
 ### The certificate
 
-What is wrong with the certificate is not a handler, but among the resources: an option of `CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by giving the handler which returns the MTB other bytes: `new ValidGetMobileTicketBundle(resources, mtb)`.
+What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by giving the handler which returns the MTB other bytes: `new ValidGetMobileTicketBundle(resources, mtb)`.
 
 | How | The certificate | Outcome |
 | --- | --- | --- |
@@ -106,10 +106,10 @@ What is wrong with the certificate is not a handler, but among the resources: an
 | `new ValidGetMobileTicketBundle(resources, mtb)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
 | `withKeyId(..)` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withIssuerId(..)` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
-| `withHeaderReplacement("ES256", "HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |
-| `withHeaderReplacement("ciidb10", "ciidb1x")` | Signed by the issuer, with an issuer id which is not a number | `InvalidCardMts7Exception` |
-| `withHeaderReplacement("P-256", "P-384")` | Signed by the issuer, with a curve which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |
-| `withHeaderReplacement("cktybEC", "cktybXX")` | Signed by the issuer, with a key type which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |
+| `withAlgorithm("HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |
+| `withIssuerId("1x")` | Signed by the issuer, with an issuer id which is not a number | `InvalidCardMts7Exception` |
+| `withCurve("P-384")` | Signed by the issuer, with a curve which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |
+| `withKeyType("XX")` | Signed by the issuer, with a key type which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |
 
 ### A card which is not valid, and stops responding
 

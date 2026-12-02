@@ -31,8 +31,8 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFacto
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-import no.entur.abt.bob.mts7.test.emulator.CardResources;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.AlwaysWrongLeInternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
@@ -74,7 +74,7 @@ import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
  * read first and then verified, and on the device, where the card is verified while it is read. Also every way in which the certificate of the card can be
  * wrong.
  * <p>
- * The card is an {@linkplain EmulatedCard}, which needs no card reader, so the test is run by the build. The README lists the cases.
+ * The card is an {@linkplain EmulatedMts7Card}, which needs no card reader, so the test is run by the build. The README lists the cases.
  */
 
 public class SabotagedCardTest {
@@ -116,13 +116,13 @@ public class SabotagedCardTest {
 
 	private static class Case {
 		private final String name;
-		private final Supplier<EmulatedCard> card;
+		private final Supplier<EmulatedMts7Card> card;
 		private final String backend;
 		private final String device;
 		// which read of the same card the outcome is of
 		private int read = 1;
 
-		Case(String name, Supplier<EmulatedCard> card, String backend, String device) {
+		Case(String name, Supplier<EmulatedMts7Card> card, String backend, String device) {
 			this.name = name;
 			this.card = card;
 			this.backend = backend;
@@ -135,7 +135,7 @@ public class SabotagedCardTest {
 		}
 	}
 
-	private static Case both(String name, Supplier<EmulatedCard> card, String outcome) {
+	private static Case both(String name, Supplier<EmulatedMts7Card> card, String outcome) {
 		return new Case(name, card, outcome, outcome);
 	}
 
@@ -153,35 +153,35 @@ public class SabotagedCardTest {
 	 * @return the resources of a valid card, with a certificate which is issued by the issuer
 	 */
 
-	private static CardResources resources() {
-		return CardResources.newBuilder(issuer).build();
+	private static Mts7CardResources resources() {
+		return Mts7CardResources.newBuilder(issuer).build();
 	}
 
 	/**
 	 * @return a card with these resources, which answers every command as a valid card does
 	 */
 
-	private static EmulatedCard card(CardResources resources) {
-		return EmulatedCard.newBuilder(resources).build();
+	private static EmulatedMts7Card card(Mts7CardResources resources) {
+		return EmulatedMts7Card.newBuilder(resources).build();
 	}
 
 	/**
 	 * @return a card with the resources of a valid card, for adding handlers which sabotage the reading
 	 */
 
-	private static EmulatedCard.Builder card() {
-		return EmulatedCard.newBuilder(resources());
+	private static EmulatedMts7Card.Builder card() {
+		return EmulatedMts7Card.newBuilder(resources());
 	}
 
 	/**
 	 * @return a card which returns another MTB than the one which was signed
 	 */
 
-	private static EmulatedCard cardWithMobileTicketBundle(UnaryOperator<byte[]> change) {
-		CardResources resources = resources();
+	private static EmulatedMts7Card cardWithMobileTicketBundle(UnaryOperator<byte[]> change) {
+		Mts7CardResources resources = resources();
 		byte[] mtb = change.apply(resources.getMobileTicketBundle());
 
-		return EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources, mtb)).build();
+		return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources, mtb)).build();
 	}
 
 	@Test
@@ -236,8 +236,8 @@ public class SabotagedCardTest {
 		assertCases(
 				// valid: the reader asks again with another length
 				both("RetriedGetMobileTicketBundle", () -> {
-					CardResources resources = resources();
-					return EmulatedCard.newBuilder(resources)
+					Mts7CardResources resources = resources();
+					return EmulatedMts7Card.newBuilder(resources)
 							.withGetMobileTicketBundle(new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources)))
 							.build();
 				}, VERIFIED),
@@ -247,8 +247,8 @@ public class SabotagedCardTest {
 				both("WrongLeGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new WrongLeGetMobileTicketBundle()).build(),
 						UNEXPECTED_RESPONSE),
 				both("IncompleteGetMobileTicketBundle", () -> {
-					CardResources resources = resources();
-					return EmulatedCard.newBuilder(resources)
+					Mts7CardResources resources = resources();
+					return EmulatedMts7Card.newBuilder(resources)
 							.withGetMobileTicketBundle(new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), 100))
 							.build();
 				}, UNEXPECTED_RESPONSE),
@@ -257,8 +257,8 @@ public class SabotagedCardTest {
 				both("LostGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build(), LOST),
 				both("LostInTheMiddleGetMobileTicketBundle", () -> {
 					// a card without extended length, which returns its MTB in parts of 50 bytes
-					CardResources resources = CardResources.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(50).build();
-					return EmulatedCard.newBuilder(resources)
+					Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(50).build();
+					return EmulatedMts7Card.newBuilder(resources)
 							.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2))
 							.build();
 				}, LOST),
@@ -268,11 +268,11 @@ public class SabotagedCardTest {
 	}
 
 	// its own certificate the first time it is read, and a forged one after that
-	private static EmulatedCard changing() {
-		CardResources resources = resources();
-		byte[] forged = CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
+	private static EmulatedMts7Card changing() {
+		Mts7CardResources resources = resources();
+		byte[] forged = Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
 
-		return EmulatedCard.newBuilder(resources)
+		return EmulatedMts7Card.newBuilder(resources)
 				.withGetMobileTicketBundle(
 						new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), new ValidGetMobileTicketBundle(resources, forged)))
 				.build();
@@ -283,14 +283,14 @@ public class SabotagedCardTest {
 		assertCases(
 				// valid: the reader asks again with another length
 				both("RetriedInternalAuthenticate", () -> {
-					CardResources resources = resources();
-					return EmulatedCard.newBuilder(resources)
+					Mts7CardResources resources = resources();
+					return EmulatedMts7Card.newBuilder(resources)
 							.withInternalAuthenticate(new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources)))
 							.build();
 				}, VERIFIED),
 				both("ClonedInternalAuthenticate", () -> {
-					CardResources resources = resources();
-					return EmulatedCard.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
+					Mts7CardResources resources = resources();
+					return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
 				}, KEY_PAIR),
 				// the first read is of a card which signs what it is asked to
 				both("ReplayedInternalAuthenticate", SabotagedCardTest::replayed, VERIFIED),
@@ -311,10 +311,10 @@ public class SabotagedCardTest {
 				both("LostInternalAuthenticate", () -> card().withInternalAuthenticate(new LostInternalAuthenticate()).build(), LOST));
 	}
 
-	private static EmulatedCard replayed() {
-		CardResources resources = resources();
+	private static EmulatedMts7Card replayed() {
+		Mts7CardResources resources = resources();
 
-		return EmulatedCard.newBuilder(resources).withInternalAuthenticate(new ReplayedInternalAuthenticate(resources)).build();
+		return EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(new ReplayedInternalAuthenticate(resources)).build();
 	}
 
 	@Test
@@ -322,7 +322,7 @@ public class SabotagedCardTest {
 		// what is wrong with the certificate of the card, which answers every command as a valid card does
 		assertCases(
 				// forged: not signed by the issuer which it names
-				both("signed by an impostor", () -> card(CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build()), TRUST_CHAIN),
+				both("signed by an impostor", () -> card(Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build()), TRUST_CHAIN),
 				both("changed after it was signed", () -> cardWithMobileTicketBundle(mtb -> {
 					// the last byte is of the issuer signature
 					mtb[mtb.length - 1] ^= 0x01;
@@ -336,17 +336,17 @@ public class SabotagedCardTest {
 				both("another major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A26176426132")), INVALID),
 				both("without a major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A1")), INVALID),
 				// from an issuer, or with a key, which the verifier has not heard of, while it has keys
-				both("unknown key id", () -> card(CardResources.newBuilder(issuer).withKeyId("10:2").build()), UNKNOWN_ISSUER_KEY),
-				both("unknown issuer", () -> card(CardResources.newBuilder(issuer).withIssuerId("12").build()), UNKNOWN_ISSUER_KEY),
+				both("unknown key id", () -> card(Mts7CardResources.newBuilder(issuer).withKeyId("10:2").build()), UNKNOWN_ISSUER_KEY),
+				both("unknown issuer", () -> card(Mts7CardResources.newBuilder(issuer).withIssuerId("12").build()), UNKNOWN_ISSUER_KEY),
 				// signed by the issuer, but not as in the specification
-				both("alg which MTS1 does not have", () -> card(CardResources.newBuilder(issuer).withHeaderReplacement("ES256", "HS256").build()),
+				both("alg which MTS1 does not have", () -> card(Mts7CardResources.newBuilder(issuer).withAlgorithm("HS256").build()),
 						INVALID),
 				both("issuer id which is not a number",
-						() -> card(CardResources.newBuilder(issuer).withHeaderReplacement("ciidb10", "ciidb1x").build()), INVALID),
-				both("curve which MTS7 does not have", () -> card(CardResources.newBuilder(issuer).withHeaderReplacement("P-256", "P-384").build()),
+						() -> card(Mts7CardResources.newBuilder(issuer).withIssuerId("1x").build()), INVALID),
+				both("curve which MTS7 does not have", () -> card(Mts7CardResources.newBuilder(issuer).withCurve("P-384").build()),
 						NON_COMPLIANT_KEY),
 				both("key type which MTS7 does not have",
-						() -> card(CardResources.newBuilder(issuer).withHeaderReplacement("cktybEC", "cktybXX").build()), NON_COMPLIANT_KEY));
+						() -> card(Mts7CardResources.newBuilder(issuer).withKeyType("XX").build()), NON_COMPLIANT_KEY));
 	}
 
 	@Test
@@ -357,12 +357,12 @@ public class SabotagedCardTest {
 
 		assertCases(
 				new Case("forged, and lost at the signature",
-						() -> EmulatedCard.newBuilder(CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build())
+						() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build())
 								.withInternalAuthenticate(new LostInternalAuthenticate())
 								.build(),
 						LOST, TRUST_CHAIN + suppressed),
 				new Case("unknown issuer, and lost at the signature",
-						() -> EmulatedCard.newBuilder(CardResources.newBuilder(issuer).withIssuerId("12").build())
+						() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withIssuerId("12").build())
 								.withInternalAuthenticate(new LostInternalAuthenticate())
 								.build(),
 						LOST, UNKNOWN_ISSUER_KEY + suppressed),
@@ -407,7 +407,7 @@ public class SabotagedCardTest {
 				String name = c.name + " on the " + (device ? "device" : "backend");
 
 				// a new card for each way of reading it, with a challenge which is random
-				EmulatedCard card = c.card.get();
+				EmulatedMts7Card card = c.card.get();
 				Object result = null;
 				for (int read = 1; read <= c.read; read++) {
 					result = device ? readOnDevice(card) : readOnBackend(card);
@@ -427,7 +427,7 @@ public class SabotagedCardTest {
 		}
 	}
 
-	private static Object readOnBackend(EmulatedCard card) {
+	private static Object readOnBackend(EmulatedMts7Card card) {
 		try {
 			Mts7ApduExchanges exchanges = new Mts7ApduExchangesFactory(new SecureRandom()).createCard(new CardExchange(card), null);
 			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
@@ -438,7 +438,7 @@ public class SabotagedCardTest {
 		}
 	}
 
-	private static Object readOnDevice(EmulatedCard card) {
+	private static Object readOnDevice(EmulatedMts7Card card) {
 		try {
 			InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor), new SecureRandom());
 			InFlightMts7Card inFlight = factory.create(new CardExchange(card), null);
@@ -476,9 +476,9 @@ public class SabotagedCardTest {
 
 	private static class CardExchange implements Mts7Exchange {
 
-		private final EmulatedCard card;
+		private final EmulatedMts7Card card;
 
-		CardExchange(EmulatedCard card) {
+		CardExchange(EmulatedMts7Card card) {
 			this.card = card;
 		}
 

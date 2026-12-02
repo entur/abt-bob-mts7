@@ -71,7 +71,7 @@ public abstract class ScriptedCommandHandler implements CardCommandHandler {
 
 	private static byte[] respond(byte[] response) throws IOException {
 		if (response == LOST) {
-			throw new IOException(EmulatedCard.LOST_MESSAGE);
+			throw new IOException(EmulatedMts7Card.LOST_MESSAGE);
 		}
 		return response;
 	}

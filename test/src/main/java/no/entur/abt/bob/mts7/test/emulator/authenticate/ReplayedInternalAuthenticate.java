@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.test.emulator.authenticate;
 
-import no.entur.abt.bob.mts7.test.emulator.CardResources;
+import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
 /**
@@ -11,7 +11,7 @@ public class ReplayedInternalAuthenticate extends SigningInternalAuthenticate {
 
 	private byte[] first;
 
-	public ReplayedInternalAuthenticate(CardResources resources) {
+	public ReplayedInternalAuthenticate(Mts7CardResources resources) {
 		super(resources);
 	}
 

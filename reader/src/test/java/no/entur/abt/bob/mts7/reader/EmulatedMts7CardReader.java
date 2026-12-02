@@ -26,7 +26,7 @@ import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
  * then verified, and on the device, where the card is verified while it is read.
  */
 
-public class EmulatedCardReader {
+public class EmulatedMts7CardReader {
 
 	/**
 	 * @param issuers the issuers whose keys the verifier has
