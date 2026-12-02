@@ -30,6 +30,11 @@
             <groupId>no.entur.abt.bob.api</groupId>
             <artifactId>participant-metadata-model</artifactId>
         </dependency>
+        <!-- for the assertions on an emulated card and on how reading it went -->
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>

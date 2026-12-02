@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertReaderStopped;
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -41,7 +41,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 
 		// the reader gave up at a GET RESPONSE
 		assertEquals(0xC0, e.getCommand()[1] & 0xFF);
-		assertReaderStopped(card, 1);
+		assertThat(card).hasStoppedTheReader();
 	}
 
 	@Test
@@ -55,7 +55,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
 
 		assertEquals(0xC0, e.getCommand()[1] & 0xFF);
-		assertReaderStopped(card, 1);
+		assertThat(card).hasStoppedTheReader();
 	}
 
 	@Test

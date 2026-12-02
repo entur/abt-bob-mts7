@@ -73,7 +73,7 @@ public abstract class AbstractSabotagedCardTest {
 
 			return new VerifyMts7CardFactory(keys).create(payloads);
 		} finally {
-			EmulatedMts7CardAssertions.assertReaderStopped(card, 1);
+			EmulatedMts7CardAssertions.assertThat(card).hasStoppedTheReader();
 		}
 	}
 
@@ -96,7 +96,7 @@ public abstract class AbstractSabotagedCardTest {
 			}
 			throw e;
 		} finally {
-			EmulatedMts7CardAssertions.assertReaderStopped(card, 1);
+			EmulatedMts7CardAssertions.assertThat(card).hasStoppedTheReader();
 		}
 	}
 
@@ -124,8 +124,10 @@ public abstract class AbstractSabotagedCardTest {
 	 */
 
 	protected static void assertInvalidCard(Class<? extends InvalidCardMts7Exception> expected, Supplier<EmulatedMts7Card> card) {
-		EmulatedMts7CardAssertions.assertInvalidCard(expected, () -> readOnBackend(card.get()));
-		EmulatedMts7CardAssertions.assertInvalidCard(expected, () -> readOnDevice(card.get()));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card.get()))
+				.blamesTheCardWith(expected);
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card.get()))
+				.blamesTheCardWith(expected);
 	}
 
 	/**
@@ -135,7 +137,7 @@ public abstract class AbstractSabotagedCardTest {
 	 */
 
 	protected static void assertLost(Supplier<EmulatedMts7Card> card) {
-		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(card.get()));
-		EmulatedMts7CardAssertions.assertLost(() -> readOnDevice(card.get()));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card.get())).isLost();
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card.get())).isLost();
 	}
 }

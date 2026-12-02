@@ -1,17 +1,12 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertInvalidCard;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertLost;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertSuppressedLost;
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -21,7 +16,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.LenientMts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
@@ -33,13 +27,11 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.record.CardPlayback;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 import java.security.SecureRandom;
 
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
@@ -188,11 +180,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		Mts7ApduExchanges exchanges = card.read();
 
-		assertEquals(5, card.getCommands().size());
-		assertArrayEquals(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, card.getCommands().get(0));
-		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, card.getCommands().get(1));
-		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, card.getCommands().get(2));
-		assertArrayEquals(GET_RESPONSE_SHORT_LENGTH, card.getCommands().get(3));
+		assertThat(card).hasReceivedCommands(5);
+		assertThat(card).hasReceivedCommand(0, Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
+		assertThat(card).hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertThat(card).hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
+		assertThat(card).hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
 		assertEquals(0x88, card.getCommands().get(4)[1] & 0xFF);
 
 		// the MTB is read in full
@@ -210,10 +202,10 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
 		processor.close();
 
-		assertEquals(5, card.getCommands().size());
-		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, card.getCommands().get(1));
-		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, card.getCommands().get(2));
-		assertArrayEquals(GET_RESPONSE_SHORT_LENGTH, card.getCommands().get(3));
+		assertThat(card).hasReceivedCommands(5);
+		assertThat(card).hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertThat(card).hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
+		assertThat(card).hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
 
 		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
 	}
@@ -230,7 +222,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		// a card which rejects both extended and short length is not tried again
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
-		assertEquals(3, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(3);
 	}
 
 	@Test
@@ -246,7 +238,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
-		assertEquals(3, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(3);
 	}
 
 	@Test
@@ -259,7 +251,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
 
 		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, e.getCommand());
-		assertEquals(2, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(2);
 	}
 
 	@Test
@@ -274,7 +266,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, e.getCommand());
-		assertEquals(2, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(2);
 	}
 
 	// the application-related data (6E), which a card need not return in its select application response (MTS7 section 4.1.1)
@@ -289,7 +281,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		Mts7ApduExchanges exchanges = card.read();
 
-		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, card.getCommands().get(1));
+		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -310,7 +302,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7Card verified = processor.waitForVerify(0);
 		processor.close();
 
-		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, card.getCommands().get(1));
+		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -325,7 +317,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		Mts7ApduExchanges exchanges = card.read();
 
-		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, card.getCommands().get(1));
+		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -345,7 +337,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7Card verified = processor.waitForVerify(0);
 		processor.close();
 
-		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, card.getCommands().get(1));
+		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -357,9 +349,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		card.read();
 
-		for (byte[] command : card.getCommands()) {
-			assertFalse(Arrays.equals(command, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND));
-		}
+		assertThat(card).hasNotReceivedCommand(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 	}
 
 	@Test
@@ -383,7 +373,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = card.read();
 
 		// select application, get next data and internal authenticate
-		assertEquals(3, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(3);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -426,7 +416,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = card.read();
 
 		// select application in three parts, get next data, and the signature in four
-		assertEquals(8, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(8);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -447,7 +437,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7Card verified = processor.waitForVerify(0);
 		processor.close();
 
-		assertEquals(8, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(8);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -464,7 +454,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = card.read();
 
 		// select application in three parts, get next data, internal authenticate twice, and three more parts of the signature
-		assertEquals(9, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(9);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -485,7 +475,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7Card verified = processor.waitForVerify(0);
 		processor.close();
 
-		assertEquals(9, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(9);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -515,8 +505,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 		processor.start();
 
-		assertInvalidCard(UnexpectedCardResponseException.class,
-				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
+		assertThatRead(() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null))
+				.blamesTheCardWith(UnexpectedCardResponseException.class);
 		processor.close();
 	}
 
@@ -542,8 +532,9 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card, null));
-		assertSuppressedLost(e);
+		assertThatRead(() -> factory.create(card, null))
+				.isInstanceOf(InvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 	}
 
 	@Test
@@ -555,7 +546,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertLost(() -> factory.create(card, null));
+		assertThatRead(() -> factory.create(card, null)).isLost();
 	}
 
 	@Test
@@ -569,8 +560,9 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card, null));
-		assertSuppressedLost(e);
+		assertThatRead(() -> factory.create(card, null))
+				.isInstanceOf(InvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 
 		// the processing was run by the thread which waited for it, so the executor does not run it again
 		assertEquals(1, queued.size());

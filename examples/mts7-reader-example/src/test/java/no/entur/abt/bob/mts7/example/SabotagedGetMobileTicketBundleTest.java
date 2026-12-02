@@ -102,7 +102,8 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 		EmulatedMts7Card card = changing();
 
 		assertVerified(readOnBackend(card));
-		EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnBackend(card));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card))
+				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
 	@Test
@@ -110,7 +111,8 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 		EmulatedMts7Card card = changing();
 
 		assertVerified(readOnDevice(card));
-		EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(card));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card))
+				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
 	private static EmulatedMts7Card changing() {

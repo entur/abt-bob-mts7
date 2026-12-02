@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertLost;
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,7 +11,6 @@ import java.security.Provider;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -28,9 +27,7 @@ import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
-import no.entur.abt.bob.mts7.test.ListResponseCard;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 import java.security.SecureRandom;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -166,7 +163,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 					.withGetMobileTicketBundle(mtb -> mtb.lost())
 					.build();
 
-			assertLost(() -> factory.create(card, null));
+			assertThatRead(() -> factory.create(card, null)).isLost();
 		}
 
 		// the (only) thread is not interrupted, nor busy

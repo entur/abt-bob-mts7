@@ -1,14 +1,11 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -23,7 +20,6 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SlowListResponseCard;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
@@ -145,7 +141,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 			// select application was not sent to the card by the factory, but must still be part of the exchanges
 			assertEquals(3, exchanges.size());
-			assertEquals(3, card.getCommands().size());
+			assertThat(card).hasReceivedCommands(3);
 
 			assertArrayEquals(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
 			assertArrayEquals(selectApplicationResponse, exchanges.get(0).getResponse());

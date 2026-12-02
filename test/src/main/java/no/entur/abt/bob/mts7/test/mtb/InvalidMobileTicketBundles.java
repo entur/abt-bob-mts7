@@ -1,9 +1,5 @@
 package no.entur.abt.bob.mts7.test.mtb;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
@@ -14,12 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 import java.util.Collections;
 
-import org.junit.jupiter.api.function.Executable;
-
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 
@@ -180,21 +172,6 @@ public class InvalidMobileTicketBundles {
 		exchanges.add(internalAuthenticate, internalAuthenticateResponseApdu());
 
 		return exchanges;
-	}
-
-	/**
-	 * The card of a case is not verified, as the case expects: with the exception which it names, which is a problem on the card side or with the reader,
-	 * and never with the verifier.
-	 *
-	 * @param expected     the simple name of the class of the exception, as {@linkplain Case#trustChain} or {@linkplain Case#keyPair}
-	 * @param verification verifies the card of the case
-	 */
-
-	public static void assertNotVerified(String expected, Executable verification) {
-		Throwable e = assertThrows(Throwable.class, verification);
-
-		assertEquals(expected, e.getClass().getSimpleName(), e.getMessage());
-		assertTrue(e instanceof InvalidCardMts7Exception || e instanceof ReaderMts7Exception, e.getClass().getName());
 	}
 
 	public byte[] selectApplicationResponseApdu() {

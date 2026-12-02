@@ -47,7 +47,8 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.build();
 
 		assertVerified(readOnBackend(card));
-		EmulatedMts7CardAssertions.assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnBackend(card));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card))
+				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
 	@Test
@@ -57,7 +58,8 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.build();
 
 		assertVerified(readOnDevice(card));
-		EmulatedMts7CardAssertions.assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> readOnDevice(card));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card))
+				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
 	@Test

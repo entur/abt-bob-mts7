@@ -26,14 +26,14 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testForgedOnTheBackend() throws Exception {
-		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(forged()));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(forged())).isLost();
 	}
 
 	@Test
 	public void testForgedOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(forged()));
-
-		EmulatedMts7CardAssertions.assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(forged()))
+				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 	}
 
 	// a certificate which names an issuer which the verifier has not heard of
@@ -46,14 +46,14 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testUnknownIssuerOnTheBackend() throws Exception {
-		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(unknownIssuer()));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(unknownIssuer())).isLost();
 	}
 
 	@Test
 	public void testUnknownIssuerOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(unknownIssuer()));
-
-		EmulatedMts7CardAssertions.assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(unknownIssuer()))
+				.blamesTheCardWith(UnknownIssuerKeyInvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 	}
 
 	// application-related data without an application identifier
@@ -66,14 +66,14 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheBackend() throws Exception {
-		EmulatedMts7CardAssertions.assertLost(() -> readOnBackend(withoutApplicationIdentifier()));
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(withoutApplicationIdentifier())).isLost();
 	}
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheDevice() throws Exception {
-		InvalidCardMts7Exception e = EmulatedMts7CardAssertions.assertInvalidCard(InvalidCardMts7Exception.class, () -> readOnDevice(withoutApplicationIdentifier()));
-
-		EmulatedMts7CardAssertions.assertSuppressedLost(e);
+		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(withoutApplicationIdentifier()))
+				.blamesTheCardWith(InvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 	}
 
 	@Test

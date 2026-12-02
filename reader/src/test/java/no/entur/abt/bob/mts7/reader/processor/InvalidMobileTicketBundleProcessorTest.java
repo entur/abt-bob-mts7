@@ -1,12 +1,11 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,10 +19,7 @@ import org.junit.jupiter.api.TestFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
-import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
@@ -74,7 +70,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 				assertTrue(card.isVerifiedTrustChain());
 				assertTrue(card.hasThumprint());
 			} else {
-				InvalidMobileTicketBundles.assertNotVerified(c.trustChain, () -> process(factory.create(), c));
+				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.trustChain);
 			}
 		}));
 	}
@@ -91,7 +87,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 				assertFalse(card.isVerifiedTrustChain());
 				assertTrue(card.hasThumprint());
 			} else {
-				InvalidMobileTicketBundles.assertNotVerified(c.keyPair, () -> process(factory.create(), c));
+				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.keyPair);
 			}
 		}));
 	}
