@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.mtb;
 
+import java.util.function.Supplier;
+
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
@@ -12,27 +14,19 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 public class GetMobileTicketBundleBuilder {
 
-	private enum Choice {
-		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
-	}
-
 	private final EmulatedMts7CardResources resources;
 
-	private Choice choice = Choice.VALID;
-	private byte[] mtb;
-	private int length;
-	private int lostAt;
-	private int statusWord;
-	private int endlessDataLength;
-	private byte[] response;
+	// creates the handler which was chosen last
+	private Supplier<GetMobileTicketBundle> choice;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
-	private GetMobileTicketBundle handler;
 	// the MTB which the card returns from the second read, or null for what it returns the first time
 	private byte[] later;
 
 	public GetMobileTicketBundleBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
+		// by default, what a valid card does
+		this.choice = () -> new ValidGetMobileTicketBundle(resources);
 	}
 
 	/**
@@ -42,7 +36,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder valid() {
-		this.choice = Choice.VALID;
+		this.choice = () -> new ValidGetMobileTicketBundle(resources);
 		return this;
 	}
 
@@ -54,8 +48,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder valid(byte[] mtb) {
-		this.choice = Choice.VALID_OF;
-		this.mtb = mtb;
+		this.choice = () -> new ValidGetMobileTicketBundle(resources, mtb);
 		return this;
 	}
 
@@ -66,7 +59,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder retried() {
-		this.choice = Choice.RETRIED;
+		this.choice = () -> new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources));
 		return this;
 	}
 
@@ -77,7 +70,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder nullBundle() {
-		this.choice = Choice.NULL_BUNDLE;
+		this.choice = () -> new NullGetMobileTicketBundle();
 		return this;
 	}
 
@@ -88,7 +81,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder wrongLength() {
-		this.choice = Choice.WRONG_LENGTH;
+		this.choice = () -> new WrongLengthGetMobileTicketBundle();
 		return this;
 	}
 
@@ -99,7 +92,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder wrongLe() {
-		this.choice = Choice.WRONG_LE;
+		this.choice = () -> new WrongLeGetMobileTicketBundle();
 		return this;
 	}
 
@@ -111,8 +104,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder incomplete(int length) {
-		this.choice = Choice.INCOMPLETE;
-		this.length = length;
+		this.choice = () -> new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), length);
 		return this;
 	}
 
@@ -134,8 +126,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder endless(int dataLength) {
-		this.choice = Choice.ENDLESS;
-		this.endlessDataLength = dataLength;
+		this.choice = () -> new EndlessGetMobileTicketBundle(dataLength);
 		return this;
 	}
 
@@ -146,7 +137,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder lost() {
-		this.choice = Choice.LOST;
+		this.choice = () -> new LostGetMobileTicketBundle();
 		return this;
 	}
 
@@ -158,8 +149,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder lostInTheMiddle(int lostAt) {
-		this.choice = Choice.LOST_IN_THE_MIDDLE;
-		this.lostAt = lostAt;
+		this.choice = () -> new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), lostAt);
 		return this;
 	}
 
@@ -184,8 +174,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder statusWord(int statusWord) {
-		this.choice = Choice.STATUS_WORD;
-		this.statusWord = statusWord;
+		this.choice = () -> new StatusWordGetMobileTicketBundle(statusWord);
 		return this;
 	}
 
@@ -197,8 +186,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder response(byte[] response) {
-		this.choice = Choice.RESPONSE;
-		this.response = response;
+		this.choice = () -> new FixedGetMobileTicketBundle(response);
 		return this;
 	}
 
@@ -209,7 +197,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder withoutStatusWord() {
-		this.choice = Choice.WITHOUT_STATUS_WORD;
+		this.choice = () -> new WithoutStatusWordGetMobileTicketBundle();
 		return this;
 	}
 
@@ -234,8 +222,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundleBuilder handler(GetMobileTicketBundle handler) {
-		this.choice = Choice.HANDLER;
-		this.handler = handler;
+		this.choice = () -> handler;
 		return this;
 	}
 
@@ -244,7 +231,7 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundle build() {
-		GetMobileTicketBundle chosen = create();
+		GetMobileTicketBundle chosen = choice.get();
 		if (later != null) {
 			chosen = new ChangingGetMobileTicketBundle(chosen, new ValidGetMobileTicketBundle(resources, later));
 		}
@@ -252,40 +239,5 @@ public class GetMobileTicketBundleBuilder {
 			chosen = new InPartsGetMobileTicketBundle(chosen, partLength);
 		}
 		return chosen;
-	}
-
-	private GetMobileTicketBundle create() {
-		switch (choice) {
-		case VALID:
-			return new ValidGetMobileTicketBundle(resources);
-		case VALID_OF:
-			return new ValidGetMobileTicketBundle(resources, mtb);
-		case RETRIED:
-			return new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources));
-		case NULL_BUNDLE:
-			return new NullGetMobileTicketBundle();
-		case WRONG_LENGTH:
-			return new WrongLengthGetMobileTicketBundle();
-		case WRONG_LE:
-			return new WrongLeGetMobileTicketBundle();
-		case INCOMPLETE:
-			return new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), length);
-		case ENDLESS:
-			return new EndlessGetMobileTicketBundle(endlessDataLength);
-		case LOST:
-			return new LostGetMobileTicketBundle();
-		case LOST_IN_THE_MIDDLE:
-			return new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), lostAt);
-		case STATUS_WORD:
-			return new StatusWordGetMobileTicketBundle(statusWord);
-		case WITHOUT_STATUS_WORD:
-			return new WithoutStatusWordGetMobileTicketBundle();
-		case RESPONSE:
-			return new FixedGetMobileTicketBundle(response);
-		case HANDLER:
-			return handler;
-		default:
-			throw new IllegalStateException(choice.name());
-		}
 	}
 }

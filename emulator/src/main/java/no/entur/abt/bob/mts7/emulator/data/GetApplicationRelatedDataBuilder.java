@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.data;
 
+import java.util.function.Supplier;
+
 import no.entur.abt.bob.mts7.emulator.GetApplicationRelatedData;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
@@ -12,22 +14,17 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 public class GetApplicationRelatedDataBuilder {
 
-	private enum Choice {
-		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
-	}
-
 	private final EmulatedMts7CardResources resources;
 
-	private Choice choice = Choice.VALID;
-	private int statusWord;
-	private int endlessDataLength;
-	private byte[] response;
+	// creates the handler which was chosen last
+	private Supplier<GetApplicationRelatedData> choice;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
-	private GetApplicationRelatedData handler;
 
 	public GetApplicationRelatedDataBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
+		// by default, what a valid card does
+		this.choice = () -> new ValidGetApplicationRelatedData(resources);
 	}
 
 	/**
@@ -37,7 +34,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder valid() {
-		this.choice = Choice.VALID;
+		this.choice = () -> new ValidGetApplicationRelatedData(resources);
 		return this;
 	}
 
@@ -48,7 +45,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder wrongLength() {
-		this.choice = Choice.WRONG_LENGTH;
+		this.choice = () -> new WrongLengthGetApplicationRelatedData();
 		return this;
 	}
 
@@ -59,7 +56,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder incomplete() {
-		this.choice = Choice.INCOMPLETE;
+		this.choice = () -> new IncompleteGetApplicationRelatedData();
 		return this;
 	}
 
@@ -81,8 +78,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder endless(int dataLength) {
-		this.choice = Choice.ENDLESS;
-		this.endlessDataLength = dataLength;
+		this.choice = () -> new EndlessGetApplicationRelatedData(dataLength);
 		return this;
 	}
 
@@ -93,7 +89,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder lost() {
-		this.choice = Choice.LOST;
+		this.choice = () -> new LostGetApplicationRelatedData();
 		return this;
 	}
 
@@ -105,8 +101,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder statusWord(int statusWord) {
-		this.choice = Choice.STATUS_WORD;
-		this.statusWord = statusWord;
+		this.choice = () -> new StatusWordGetApplicationRelatedData(statusWord);
 		return this;
 	}
 
@@ -118,8 +113,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder response(byte[] response) {
-		this.choice = Choice.RESPONSE;
-		this.response = response;
+		this.choice = () -> new FixedGetApplicationRelatedData(response);
 		return this;
 	}
 
@@ -130,7 +124,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder withoutStatusWord() {
-		this.choice = Choice.WITHOUT_STATUS_WORD;
+		this.choice = () -> new WithoutStatusWordGetApplicationRelatedData();
 		return this;
 	}
 
@@ -155,8 +149,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder handler(GetApplicationRelatedData handler) {
-		this.choice = Choice.HANDLER;
-		this.handler = handler;
+		this.choice = () -> handler;
 		return this;
 	}
 
@@ -165,35 +158,10 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedData build() {
-		GetApplicationRelatedData chosen = create();
+		GetApplicationRelatedData chosen = choice.get();
 		if (partLength != null) {
 			chosen = new InPartsGetApplicationRelatedData(chosen, partLength);
 		}
 		return chosen;
-	}
-
-	private GetApplicationRelatedData create() {
-		switch (choice) {
-		case VALID:
-			return new ValidGetApplicationRelatedData(resources);
-		case WRONG_LENGTH:
-			return new WrongLengthGetApplicationRelatedData();
-		case INCOMPLETE:
-			return new IncompleteGetApplicationRelatedData();
-		case ENDLESS:
-			return new EndlessGetApplicationRelatedData(endlessDataLength);
-		case LOST:
-			return new LostGetApplicationRelatedData();
-		case STATUS_WORD:
-			return new StatusWordGetApplicationRelatedData(statusWord);
-		case WITHOUT_STATUS_WORD:
-			return new WithoutStatusWordGetApplicationRelatedData();
-		case RESPONSE:
-			return new FixedGetApplicationRelatedData(response);
-		case HANDLER:
-			return handler;
-		default:
-			throw new IllegalStateException(choice.name());
-		}
 	}
 }

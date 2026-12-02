@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.select;
 
+import java.util.function.Supplier;
+
 import no.entur.abt.bob.mts7.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
@@ -12,22 +14,17 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 public class SelectApplicationBuilder {
 
-	private enum Choice {
-		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
-	}
-
 	private final EmulatedMts7CardResources resources;
 
-	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
-	private byte[] response;
-	private int statusWord;
-	private int endlessDataLength;
+	// creates the handler which was chosen last
+	private Supplier<SelectApplication> choice;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
-	private SelectApplication handler;
 
 	public SelectApplicationBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
+		// by default, what a valid card does
+		this.choice = () -> new FileManagementDataSelectApplication(resources);
 	}
 
 	/**
@@ -37,7 +34,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder fileManagementData() {
-		this.choice = Choice.FILE_MANAGEMENT_DATA;
+		this.choice = () -> new FileManagementDataSelectApplication(resources);
 		return this;
 	}
 
@@ -48,7 +45,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder empty() {
-		this.choice = Choice.EMPTY;
+		this.choice = () -> new EmptySelectApplication();
 		return this;
 	}
 
@@ -59,7 +56,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder malformed() {
-		this.choice = Choice.MALFORMED;
+		this.choice = () -> new MalformedSelectApplication();
 		return this;
 	}
 
@@ -70,7 +67,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder withoutApplicationIdentifier() {
-		this.choice = Choice.WITHOUT_APPLICATION_IDENTIFIER;
+		this.choice = () -> new WithoutApplicationIdentifierSelectApplication();
 		return this;
 	}
 
@@ -81,7 +78,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder incomplete() {
-		this.choice = Choice.INCOMPLETE;
+		this.choice = () -> new IncompleteSelectApplication();
 		return this;
 	}
 
@@ -92,7 +89,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder wrongLe() {
-		this.choice = Choice.WRONG_LE;
+		this.choice = () -> new WrongLeSelectApplication();
 		return this;
 	}
 
@@ -114,8 +111,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder endless(int dataLength) {
-		this.choice = Choice.ENDLESS;
-		this.endlessDataLength = dataLength;
+		this.choice = () -> new EndlessSelectApplication(dataLength);
 		return this;
 	}
 
@@ -126,7 +122,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder lost() {
-		this.choice = Choice.LOST;
+		this.choice = () -> new LostSelectApplication();
 		return this;
 	}
 
@@ -138,8 +134,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder statusWord(int statusWord) {
-		this.choice = Choice.STATUS_WORD;
-		this.statusWord = statusWord;
+		this.choice = () -> new StatusWordSelectApplication(statusWord);
 		return this;
 	}
 
@@ -151,8 +146,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder response(byte[] response) {
-		this.choice = Choice.RESPONSE;
-		this.response = response;
+		this.choice = () -> new FixedSelectApplication(response);
 		return this;
 	}
 
@@ -163,7 +157,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder withoutStatusWord() {
-		this.choice = Choice.WITHOUT_STATUS_WORD;
+		this.choice = () -> new WithoutStatusWordSelectApplication();
 		return this;
 	}
 
@@ -188,8 +182,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder handler(SelectApplication handler) {
-		this.choice = Choice.HANDLER;
-		this.handler = handler;
+		this.choice = () -> handler;
 		return this;
 	}
 
@@ -198,41 +191,10 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplication build() {
-		SelectApplication chosen = create();
+		SelectApplication chosen = choice.get();
 		if (partLength != null) {
 			chosen = new InPartsSelectApplication(chosen, partLength);
 		}
 		return chosen;
-	}
-
-	private SelectApplication create() {
-		switch (choice) {
-		case FILE_MANAGEMENT_DATA:
-			return new FileManagementDataSelectApplication(resources);
-		case EMPTY:
-			return new EmptySelectApplication();
-		case MALFORMED:
-			return new MalformedSelectApplication();
-		case WITHOUT_APPLICATION_IDENTIFIER:
-			return new WithoutApplicationIdentifierSelectApplication();
-		case INCOMPLETE:
-			return new IncompleteSelectApplication();
-		case WRONG_LE:
-			return new WrongLeSelectApplication();
-		case ENDLESS:
-			return new EndlessSelectApplication(endlessDataLength);
-		case LOST:
-			return new LostSelectApplication();
-		case STATUS_WORD:
-			return new StatusWordSelectApplication(statusWord);
-		case WITHOUT_STATUS_WORD:
-			return new WithoutStatusWordSelectApplication();
-		case RESPONSE:
-			return new FixedSelectApplication(response);
-		case HANDLER:
-			return handler;
-		default:
-			throw new IllegalStateException(choice.name());
-		}
 	}
 }

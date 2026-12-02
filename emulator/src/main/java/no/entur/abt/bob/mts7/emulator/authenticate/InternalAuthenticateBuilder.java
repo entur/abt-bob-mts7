@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
+import java.util.function.Supplier;
+
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
@@ -12,22 +14,17 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 public class InternalAuthenticateBuilder {
 
-	private enum Choice {
-		SIGNING, RETRIED, EXACT_LE, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
-	}
-
 	private final EmulatedMts7CardResources resources;
 
-	private Choice choice = Choice.SIGNING;
-	private int statusWord;
-	private int endlessDataLength;
-	private byte[] response;
+	// creates the handler which was chosen last
+	private Supplier<InternalAuthenticate> choice;
 	// the maximum number of bytes of data in each response, or null for the response as it is
 	private Integer partLength;
-	private InternalAuthenticate handler;
 
 	public InternalAuthenticateBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
+		// by default, what a valid card does
+		this.choice = () -> new SigningInternalAuthenticate(resources);
 	}
 
 	/**
@@ -37,7 +34,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder signing() {
-		this.choice = Choice.SIGNING;
+		this.choice = () -> new SigningInternalAuthenticate(resources);
 		return this;
 	}
 
@@ -48,7 +45,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder retried() {
-		this.choice = Choice.RETRIED;
+		this.choice = () -> new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources), resources.getSignatureLength());
 		return this;
 	}
 
@@ -59,7 +56,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder exactLe() {
-		this.choice = Choice.EXACT_LE;
+		this.choice = () -> new ExactLeInternalAuthenticate(resources);
 		return this;
 	}
 
@@ -70,7 +67,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder cloned() {
-		this.choice = Choice.CLONED;
+		this.choice = () -> new ClonedInternalAuthenticate(resources);
 		return this;
 	}
 
@@ -81,7 +78,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder replayed() {
-		this.choice = Choice.REPLAYED;
+		this.choice = () -> new ReplayedInternalAuthenticate(resources);
 		return this;
 	}
 
@@ -92,7 +89,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder empty() {
-		this.choice = Choice.EMPTY;
+		this.choice = () -> new EmptyInternalAuthenticate();
 		return this;
 	}
 
@@ -103,7 +100,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder wrongLength() {
-		this.choice = Choice.WRONG_LENGTH;
+		this.choice = () -> new WrongLengthInternalAuthenticate();
 		return this;
 	}
 
@@ -114,7 +111,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder wrongLe() {
-		this.choice = Choice.WRONG_LE;
+		this.choice = () -> new WrongLeInternalAuthenticate();
 		return this;
 	}
 
@@ -125,7 +122,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder alwaysWrongLe() {
-		this.choice = Choice.ALWAYS_WRONG_LE;
+		this.choice = () -> new AlwaysWrongLeInternalAuthenticate();
 		return this;
 	}
 
@@ -136,7 +133,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder incomplete() {
-		this.choice = Choice.INCOMPLETE;
+		this.choice = () -> new IncompleteInternalAuthenticate();
 		return this;
 	}
 
@@ -147,7 +144,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder incompleteAskingForLe() {
-		this.choice = Choice.INCOMPLETE_ASKING_FOR_LE;
+		this.choice = () -> new IncompleteAskingForLeInternalAuthenticate();
 		return this;
 	}
 
@@ -169,8 +166,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder endless(int dataLength) {
-		this.choice = Choice.ENDLESS;
-		this.endlessDataLength = dataLength;
+		this.choice = () -> new EndlessInternalAuthenticate(dataLength);
 		return this;
 	}
 
@@ -181,7 +177,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder lost() {
-		this.choice = Choice.LOST;
+		this.choice = () -> new LostInternalAuthenticate();
 		return this;
 	}
 
@@ -193,8 +189,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder statusWord(int statusWord) {
-		this.choice = Choice.STATUS_WORD;
-		this.statusWord = statusWord;
+		this.choice = () -> new StatusWordInternalAuthenticate(statusWord);
 		return this;
 	}
 
@@ -206,8 +201,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder response(byte[] response) {
-		this.choice = Choice.RESPONSE;
-		this.response = response;
+		this.choice = () -> new FixedInternalAuthenticate(response);
 		return this;
 	}
 
@@ -218,7 +212,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder withoutStatusWord() {
-		this.choice = Choice.WITHOUT_STATUS_WORD;
+		this.choice = () -> new WithoutStatusWordInternalAuthenticate();
 		return this;
 	}
 
@@ -243,8 +237,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder handler(InternalAuthenticate handler) {
-		this.choice = Choice.HANDLER;
-		this.handler = handler;
+		this.choice = () -> handler;
 		return this;
 	}
 
@@ -253,51 +246,10 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticate build() {
-		InternalAuthenticate chosen = create();
+		InternalAuthenticate chosen = choice.get();
 		if (partLength != null) {
 			chosen = new InPartsInternalAuthenticate(chosen, partLength);
 		}
 		return chosen;
-	}
-
-	private InternalAuthenticate create() {
-		switch (choice) {
-		case SIGNING:
-			return new SigningInternalAuthenticate(resources);
-		case RETRIED:
-			return new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources), resources.getSignatureLength());
-		case EXACT_LE:
-			return new ExactLeInternalAuthenticate(resources);
-		case CLONED:
-			return new ClonedInternalAuthenticate(resources);
-		case REPLAYED:
-			return new ReplayedInternalAuthenticate(resources);
-		case EMPTY:
-			return new EmptyInternalAuthenticate();
-		case WRONG_LENGTH:
-			return new WrongLengthInternalAuthenticate();
-		case WRONG_LE:
-			return new WrongLeInternalAuthenticate();
-		case ALWAYS_WRONG_LE:
-			return new AlwaysWrongLeInternalAuthenticate();
-		case INCOMPLETE:
-			return new IncompleteInternalAuthenticate();
-		case INCOMPLETE_ASKING_FOR_LE:
-			return new IncompleteAskingForLeInternalAuthenticate();
-		case ENDLESS:
-			return new EndlessInternalAuthenticate(endlessDataLength);
-		case LOST:
-			return new LostInternalAuthenticate();
-		case STATUS_WORD:
-			return new StatusWordInternalAuthenticate(statusWord);
-		case WITHOUT_STATUS_WORD:
-			return new WithoutStatusWordInternalAuthenticate();
-		case RESPONSE:
-			return new FixedInternalAuthenticate(response);
-		case HANDLER:
-			return handler;
-		default:
-			throw new IllegalStateException(choice.name());
-		}
 	}
 }
