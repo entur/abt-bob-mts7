@@ -47,7 +47,7 @@ import no.entur.abt.bob.mts7.core.DefaultVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;

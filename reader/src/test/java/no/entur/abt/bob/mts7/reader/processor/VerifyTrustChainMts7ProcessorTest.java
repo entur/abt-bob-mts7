@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,7 +25,7 @@ import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
@@ -105,8 +106,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 
 		Mts7Card card = processor.waitForVerify(0);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -184,8 +184,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		Mts7Card card = EmulatedMts7CardReader.process(factory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);
 
 		assertTrue(factory.isTrustUnknownRootKeys());
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertFalse(card.isVerifiedTrustChain());
+		assertThat(card).isVerifiedWithoutTrustChain();
 		assertArrayEquals(resources.getThumbprint(), card.getThumbprint());
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -209,8 +208,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		Mts7Card verified = EmulatedMts7CardReader.process(factory.create(), card).waitForVerify(0);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test

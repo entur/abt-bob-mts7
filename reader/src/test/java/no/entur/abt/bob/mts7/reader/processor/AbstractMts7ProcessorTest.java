@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -18,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 
@@ -117,7 +118,7 @@ public class AbstractMts7ProcessorTest {
 		} finally {
 			processor.go.countDown();
 		}
-		assertTrue(processor.waitForVerify(5000).isVerifiedPrivateKeyPresent());
+		assertThat(processor.waitForVerify(5000)).hasVerifiedKeyPair();
 	}
 
 	@Test

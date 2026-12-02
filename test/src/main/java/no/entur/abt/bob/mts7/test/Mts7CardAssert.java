@@ -1,11 +1,11 @@
-package no.entur.abt.bob.mts7.test.reader;
+package no.entur.abt.bob.mts7.test;
 
 import java.util.Arrays;
 
 import org.assertj.core.api.AbstractAssert;
 
-import no.entur.abt.bob.mts7.core.LifecycleStatus;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -26,11 +26,7 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 	 */
 
 	public Mts7CardAssert isVerified() {
-		hasVerifiedKeyPair();
-		if (!actual.isVerifiedTrustChain()) {
-			failWithMessage("Expected the trust chain of the card to be verified, but it is not");
-		}
-		return this;
+		return hasVerifiedKeyPair().hasVerifiedTrustChain();
 	}
 
 	/**
@@ -41,18 +37,63 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 	 */
 
 	public Mts7CardAssert isVerifiedWithoutTrustChain() {
-		hasVerifiedKeyPair();
-		if (actual.isVerifiedTrustChain()) {
-			failWithMessage("Expected the trust chain of the card not to be verified, but it is");
-		}
-		return this;
+		return hasVerifiedKeyPair().hasNotVerifiedTrustChain();
 	}
 
-	private void hasVerifiedKeyPair() {
+	/**
+	 * The card proved that it has the private key for the public key in its certificate (door 3), whatever is the case with its trust chain.
+	 *
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasVerifiedKeyPair() {
 		isNotNull();
 		if (!actual.isVerifiedPrivateKeyPresent()) {
 			failWithMessage("Expected the card to have proved that it has its private key, but it has not");
 		}
+		return this;
+	}
+
+	/**
+	 * The card did not prove that it has its private key, as with a card which was not completely read, by a verifier which does not throw.
+	 *
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasNotVerifiedKeyPair() {
+		isNotNull();
+		if (actual.isVerifiedPrivateKeyPresent()) {
+			failWithMessage("Expected the card not to have proved that it has its private key, but it has");
+		}
+		return this;
+	}
+
+	/**
+	 * The certificate of the card was signed by its issuer (door 2), whatever is the case with its key pair.
+	 *
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasVerifiedTrustChain() {
+		isNotNull();
+		if (!actual.isVerifiedTrustChain()) {
+			failWithMessage("Expected the trust chain of the card to be verified, but it is not");
+		}
+		return this;
+	}
+
+	/**
+	 * Who issued the card was not checked, or not confirmed.
+	 *
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasNotVerifiedTrustChain() {
+		isNotNull();
+		if (actual.isVerifiedTrustChain()) {
+			failWithMessage("Expected the trust chain of the card not to be verified, but it is");
+		}
+		return this;
 	}
 
 	/**

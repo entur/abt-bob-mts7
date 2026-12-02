@@ -6,7 +6,7 @@ import java.util.concurrent.TimeoutException;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 
 public interface Mts7Processor extends Runnable {
 

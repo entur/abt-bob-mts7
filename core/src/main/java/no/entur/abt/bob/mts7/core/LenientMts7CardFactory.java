@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 

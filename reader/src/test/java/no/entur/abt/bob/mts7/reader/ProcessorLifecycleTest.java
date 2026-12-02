@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -30,7 +31,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -278,7 +279,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			// the processing went on after the timeout
 			Mts7Card complete = processor.waitForVerify(0);
-			assertTrue(complete.isVerifiedPrivateKeyPresent(), name);
+			assertThat(complete).as(name).hasVerifiedKeyPair();
 			assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(complete.getSerial()), name);
 
 			processor.close();
@@ -326,7 +327,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
 			processor.close();
 
-			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+			assertThat(processor.waitForVerify(0)).as(name).hasVerifiedKeyPair();
 			assertNoProcessorThreadsLeft(name);
 		}
 	}
@@ -354,7 +355,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			// so the executor does not run it again
 			assertEquals(1, queued.size(), name);
 			queued.get(0).run();
-			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+			assertThat(processor.waitForVerify(0)).as(name).hasVerifiedKeyPair();
 		}
 	}
 
@@ -380,7 +381,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			// until the executor gets to it
 			assertEquals(1, queued.size(), name);
 			queued.get(0).run();
-			assertTrue(processor.waitForVerify(50).isVerifiedPrivateKeyPresent(), name);
+			assertThat(processor.waitForVerify(50)).as(name).hasVerifiedKeyPair();
 		}
 	}
 
@@ -421,12 +422,12 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			waiter.join(5000);
 			assertFalse(waiter.isAlive(), name);
-			assertTrue(assertInstanceOf(Mts7Card.class, outcome.get(), name).isVerifiedPrivateKeyPresent(), name);
+			assertThat(assertInstanceOf(Mts7Card.class, outcome.get(), name)).as(name).hasVerifiedKeyPair();
 
 			// so the executor does not run it again
 			assertEquals(1, queued.size(), name);
 			queued.get(0).run();
-			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+			assertThat(processor.waitForVerify(0)).as(name).hasVerifiedKeyPair();
 		}
 	}
 

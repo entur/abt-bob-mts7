@@ -1,10 +1,11 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.util.Arrays;
@@ -72,14 +73,14 @@ public class Mts7CardFactoryConcurrencyTest {
 	private void assertSharedFactory(CardFactory factory, boolean trustChain) throws Exception {
 		// the correct result, from a single thread
 		Mts7Card expected = factory.create(payloads);
-		assertTrue(expected.isVerifiedPrivateKeyPresent());
+		assertThat(expected).hasVerifiedKeyPair();
 		assertEquals(trustChain, expected.isVerifiedTrustChain());
 		assertNotNull(expected.getThumbprint());
 
 		List<Throwable> failures = ConcurrentRunner.run(THREADS, ITERATIONS, (thread, iteration) -> {
 			Mts7Card card = factory.create(payloads);
 
-			assertTrue(card.isVerifiedPrivateKeyPresent(), "private key");
+			assertThat(card).as("private key").hasVerifiedKeyPair();
 			assertEquals(trustChain, card.isVerifiedTrustChain(), "trust chain");
 
 			assertArrayEquals(expected.getSerial(), card.getSerial(), "serial");

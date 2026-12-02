@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.test.reader;
 
-import static no.entur.abt.bob.mts7.test.reader.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -21,9 +21,9 @@ import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.core.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;

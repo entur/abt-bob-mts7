@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.util.Arrays;
 
 import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;

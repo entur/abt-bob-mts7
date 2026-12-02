@@ -1,8 +1,9 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.util.Arrays;
@@ -70,8 +71,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	private static void assertTrusted(ParticipantPublicKeys issuerKeys, Mts7ApduExchanges exchanges) throws Exception {
 		Mts7Card card = new VerifyMts7CardFactory(issuerKeys).create(exchanges);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 	}
 
 	/**
@@ -104,8 +104,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 
 		Mts7Card card = new VerifyMts7CardFactory(realIssuers).create(payloads);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 	}
 
 	// forgeries, which name an issuer key which the verifier has

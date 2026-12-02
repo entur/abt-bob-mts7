@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.test.reader;
 
+import no.entur.abt.bob.mts7.test.Mts7CardAssertions;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 
@@ -8,7 +9,7 @@ import java.util.function.Supplier;
 import org.assertj.core.api.AbstractAssert;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 
 /**

@@ -1,6 +1,6 @@
-package no.entur.abt.bob.mts7.test.reader;
+package no.entur.abt.bob.mts7.test;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 
 /**
  * Where the assertions on a card which a verifier returned start.

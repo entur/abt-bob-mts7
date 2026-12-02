@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core.warmup;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,7 +30,7 @@ import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
@@ -88,8 +89,7 @@ public class Mts7WarmupTest {
 
 		Mts7Card card = factory.create(payloads());
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
 
@@ -101,8 +101,8 @@ public class Mts7WarmupTest {
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withKeyPairFactory(keyPair).withLenientFactory(lenient).build().warmUp();
 		assertTrue(result.isSuccess(), result.getFailures().toString());
 
-		assertTrue(keyPair.create(payloads()).isVerifiedPrivateKeyPresent());
-		assertTrue(lenient.create(payloads()).isVerifiedPrivateKeyPresent());
+		assertThat(keyPair.create(payloads())).hasVerifiedKeyPair();
+		assertThat(lenient.create(payloads())).hasVerifiedKeyPair();
 	}
 
 	private ParticipantPublicKeys readKeys(ParticipantMetadata... additional) throws Exception {

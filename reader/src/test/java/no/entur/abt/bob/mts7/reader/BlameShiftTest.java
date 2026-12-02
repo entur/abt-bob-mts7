@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
@@ -43,8 +43,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test
@@ -56,8 +55,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test
@@ -69,8 +67,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	// the Mobile Ticket Bundle
@@ -211,8 +208,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test
@@ -224,8 +220,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test
@@ -237,8 +232,7 @@ public class BlameShiftTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test

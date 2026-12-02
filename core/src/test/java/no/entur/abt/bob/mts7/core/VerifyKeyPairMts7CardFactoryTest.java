@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -71,8 +73,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 
 		Mts7Card card = factory.create(payloads);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertFalse(card.isVerifiedTrustChain());
+		assertThat(card).isVerifiedWithoutTrustChain();
 
 		assertEquals(SERIAL, ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -88,8 +89,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 
 		Mts7Card verified = factory.create(exchanges);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertFalse(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerifiedWithoutTrustChain();
 
 		assertEquals(SERIAL, ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
@@ -107,8 +107,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 
 		Mts7Card verified = factory.create(exchanges);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertFalse(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerifiedWithoutTrustChain();
 
 		assertEquals(SERIAL, ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
@@ -290,7 +289,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 				payloads.setInternalAuthenticateOutput(read.getInternalAuthenticateOutput());
 
 				try {
-					assertTrue(factory.create(payloads).isVerifiedPrivateKeyPresent());
+					assertThat(factory.create(payloads)).hasVerifiedKeyPair();
 				} catch (InvalidCardMts7Exception | ReaderMts7Exception | VerifierMts7Exception e) {
 					// one of the three sides
 				} catch (RuntimeException e) {

@@ -1,8 +1,8 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,7 +18,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
@@ -76,8 +76,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 		Mts7Card card = processor.waitForVerify(0);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertFalse(card.isVerifiedTrustChain());
+		assertThat(card).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -90,8 +89,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertFalse(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
@@ -106,8 +104,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertFalse(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());

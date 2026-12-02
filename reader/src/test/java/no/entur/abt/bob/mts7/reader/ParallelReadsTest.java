@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -63,7 +64,7 @@ public class ParallelReadsTest extends AbstractTest {
 			try (InFlightMts7Card inFlightCard = factory.create(new DefaultMts7Card(newCard()), null)) {
 				Mts7Card card = inFlightCard.getMts7Card(0);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent(), "private key");
+				assertThat(card).as("private key").hasVerifiedKeyPair();
 				assertEquals(trustChain, card.isVerifiedTrustChain(), "trust chain");
 
 				assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));

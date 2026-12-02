@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,7 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card card = factory.create(binaryCard);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
+		assertThat(card).hasVerifiedKeyPair();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -47,8 +49,7 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertTrue(details.isVerifiedPrivateKeyPresent());
-		assertFalse(details.isVerifiedTrustChain());
+		assertThat(details).isVerifiedWithoutTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
@@ -67,8 +68,9 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertFalse(details.isVerifiedPrivateKeyPresent());
-		assertFalse(details.isVerifiedTrustChain());
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
@@ -86,8 +88,9 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertFalse(details.isVerifiedPrivateKeyPresent());
-		assertFalse(details.isVerifiedTrustChain());
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 

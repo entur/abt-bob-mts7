@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -20,7 +21,7 @@ import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.LenientMts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -150,7 +151,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	private static void assertVerifiedPrivateKey(Mts7ApduExchanges exchanges) throws Exception {
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
 
-		assertTrue(new VerifyKeyPairMts7CardFactory().create(payloads).isVerifiedPrivateKeyPresent());
+		assertThat(new VerifyKeyPairMts7CardFactory().create(payloads)).hasVerifiedKeyPair();
 	}
 
 	@Test
@@ -180,11 +181,12 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		Mts7ApduExchanges exchanges = card.read();
 
-		assertThat(card).hasReceivedCommands(5);
-		assertThat(card).hasReceivedCommand(0, Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
-		assertThat(card).hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
-		assertThat(card).hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
-		assertThat(card).hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
+		assertThat(card)
+				.hasReceivedCommands(5)
+				.hasReceivedCommand(0, Mts7ApduExchangesFactory.SELECT_BOB_COMMAND)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
 		assertEquals(0x88, card.getCommands().get(4)[1] & 0xFF);
 
 		// the MTB is read in full
@@ -202,10 +204,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
 		processor.close();
 
-		assertThat(card).hasReceivedCommands(5);
-		assertThat(card).hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
-		assertThat(card).hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
-		assertThat(card).hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
+		assertThat(card)
+				.hasReceivedCommands(5)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
 
 		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
 	}
@@ -284,7 +287,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -303,7 +306,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -320,7 +323,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -338,7 +341,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertThat(card).hasReceivedCommand(1, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -376,7 +379,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertThat(card).hasReceivedCommands(3);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -419,7 +422,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertThat(card).hasReceivedCommands(8);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -438,7 +441,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertThat(card).hasReceivedCommands(8);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -457,7 +460,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertThat(card).hasReceivedCommands(9);
 
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
@@ -476,7 +479,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertThat(card).hasReceivedCommands(9);
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
 

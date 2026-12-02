@@ -1,10 +1,9 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Random;
@@ -13,7 +12,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
@@ -65,8 +64,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 		Mts7Card parsed = inflightCard.getMts7Card(0);
 
-		assertTrue(parsed.isVerifiedPrivateKeyPresent());
-		assertFalse(parsed.isVerifiedTrustChain());
+		assertThat(parsed).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(parsed.getSerial()));
 	}
@@ -96,8 +94,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 		System.out.println("Ready for offline fallback in " + (System.currentTimeMillis() - timestamp) + "ms (minimum was " + card.getTotalDelay() + ")");
 
-		assertTrue(parsed.isVerifiedPrivateKeyPresent());
-		assertFalse(parsed.isVerifiedTrustChain());
+		assertThat(parsed).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(parsed.getSerial()));
 	}
@@ -122,7 +119,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 				assertArrayEquals(card.getResponses().get(i), exchanges.get(i).getResponse());
 			}
 
-			assertTrue(inflightCard.getMts7Card(0).isVerifiedPrivateKeyPresent());
+			assertThat(inflightCard.getMts7Card(0)).hasVerifiedKeyPair();
 		} finally {
 			inflightCard.close();
 		}
@@ -150,7 +147,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 			assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND, exchanges.get(2).getCommand());
 			assertArrayEquals(card.getResponses().get(2), exchanges.get(2).getResponse());
 
-			assertTrue(inflightCard.getMts7Card(0).isVerifiedPrivateKeyPresent());
+			assertThat(inflightCard.getMts7Card(0)).hasVerifiedKeyPair();
 		} finally {
 			inflightCard.close();
 		}
@@ -180,7 +177,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 				assertArrayEquals(card.getResponses().get(i), exchanges.get(i).getResponse());
 			}
 
-			assertTrue(inflightCard.getMts7Card(0).isVerifiedPrivateKeyPresent());
+			assertThat(inflightCard.getMts7Card(0)).hasVerifiedKeyPair();
 		} finally {
 			inflightCard.close();
 		}

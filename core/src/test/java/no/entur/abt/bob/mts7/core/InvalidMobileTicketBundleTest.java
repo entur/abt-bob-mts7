@@ -1,8 +1,9 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,8 +65,7 @@ public class InvalidMobileTicketBundleTest {
 			if (c.isTrustChainVerified()) {
 				Mts7Card card = factory.create(exchanges);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent());
-				assertTrue(card.isVerifiedTrustChain());
+				assertThat(card).isVerified();
 				assertTrue(card.hasThumprint());
 			} else {
 				assertThatRead(() -> factory.create(exchanges)).blamesTheCardOrTheReaderWith(c.trustChain);
@@ -83,8 +83,7 @@ public class InvalidMobileTicketBundleTest {
 			if (c.isKeyPairVerified()) {
 				Mts7Card card = factory.create(exchanges);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent());
-				assertFalse(card.isVerifiedTrustChain());
+				assertThat(card).isVerifiedWithoutTrustChain();
 				assertTrue(card.hasThumprint());
 			} else {
 				assertThatRead(() -> factory.create(exchanges)).blamesTheCardOrTheReaderWith(c.keyPair);
@@ -107,7 +106,7 @@ public class InvalidMobileTicketBundleTest {
 			assertEquals(
 					selectApplicationResponseOnly || issuerSignatureAlgorithmOnly || majorVersionOnly || c.isKeyPairVerified(),
 					card.isVerifiedPrivateKeyPresent());
-			assertFalse(card.isVerifiedTrustChain());
+			assertThat(card).hasNotVerifiedTrustChain();
 		}));
 	}
 

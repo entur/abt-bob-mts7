@@ -1,11 +1,11 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.Provider;
 import java.time.Duration;
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -102,8 +102,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 				Mts7Card card = inFlightCard.getMts7Card(0);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent());
-				assertTrue(card.isVerifiedTrustChain());
+				assertThat(card).isVerified();
 			}
 		});
 
@@ -122,7 +121,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 
 			List<Throwable> failures = ConcurrentRunner.run(3, 20, (thread, iteration) -> {
 				try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
-					assertTrue(inFlightCard.getMts7Card(0).isVerifiedPrivateKeyPresent());
+					assertThat(inFlightCard.getMts7Card(0)).hasVerifiedKeyPair();
 				}
 			});
 
@@ -145,7 +144,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 
 		for (int i = 0; i < 10; i++) {
 			try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
-				assertTrue(inFlightCard.getMts7Card(0).isVerifiedPrivateKeyPresent(), "card " + i);
+				assertThat(inFlightCard.getMts7Card(0)).as("card " + i).hasVerifiedKeyPair();
 			}
 		}
 	}
@@ -170,7 +169,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 		try (InFlightMts7Card inFlightCard = factory.create(EmulatedMts7Card.newBuilder(issuer).build(), null)) {
 			Mts7Card card = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> inFlightCard.getMts7Card(0));
 
-			assertTrue(card.isVerifiedPrivateKeyPresent());
+			assertThat(card).hasVerifiedKeyPair();
 		}
 	}
 

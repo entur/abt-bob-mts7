@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -129,8 +131,7 @@ public class VerifyMts7CardFactoryTest {
 
 		Mts7Card card = factory.create(binaryCard);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
@@ -284,8 +285,7 @@ public class VerifyMts7CardFactoryTest {
 		Mts7Card verified = factory.create(exchanges);
 
 		assertTrue(factory.isTrustUnknownRootKeys());
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertFalse(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerifiedWithoutTrustChain();
 		assertTrue(verified.hasThumprint());
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
@@ -310,8 +310,7 @@ public class VerifyMts7CardFactoryTest {
 		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
 		Mts7Card verified = factory.create(exchanges);
 
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
-		assertTrue(verified.isVerifiedTrustChain());
+		assertThat(verified).isVerified();
 	}
 
 	@Test
@@ -371,8 +370,7 @@ public class VerifyMts7CardFactoryTest {
 
 		Mts7Card card = new VerifyMts7CardFactory(keys).create(genuineCard(SIGNATURE_RESPONSE));
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 
 		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(keys).create(genuineCard(OTHER_SIGNATURE_RESPONSE)));

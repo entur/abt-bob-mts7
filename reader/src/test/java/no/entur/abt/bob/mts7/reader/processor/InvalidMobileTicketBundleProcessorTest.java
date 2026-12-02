@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
+import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,7 +21,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
@@ -66,8 +66,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 			if (c.isTrustChainVerified()) {
 				Mts7Card card = process(factory.create(), c);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent());
-				assertTrue(card.isVerifiedTrustChain());
+				assertThat(card).isVerified();
 				assertTrue(card.hasThumprint());
 			} else {
 				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.trustChain);
@@ -83,8 +82,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 			if (c.isKeyPairVerified()) {
 				Mts7Card card = process(factory.create(), c);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent());
-				assertFalse(card.isVerifiedTrustChain());
+				assertThat(card).isVerifiedWithoutTrustChain();
 				assertTrue(card.hasThumprint());
 			} else {
 				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.keyPair);
