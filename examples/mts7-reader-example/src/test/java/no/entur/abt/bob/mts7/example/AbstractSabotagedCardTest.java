@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.example;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -11,7 +9,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7Card;
@@ -100,44 +97,23 @@ public abstract class AbstractSabotagedCardTest {
 		}
 	}
 
-	protected static void assertVerified(Mts7Card card) {
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
-	}
-
 	/**
-	 * The card is verified, on the backend and on the device.
+	 * Assertions on a card which is read on the backend and on the device.
 	 *
 	 * @param card creates the card, as a new card is read in each way
+	 * @return the assertions
 	 */
 
-	protected static void assertVerified(Supplier<EmulatedMts7Card> card) throws Exception {
-		assertVerified(readOnBackend(card.get()));
-		assertVerified(readOnDevice(card.get()));
+	protected static ReadBothWaysAssert assertThatCard(Supplier<EmulatedMts7Card> card) {
+		return new ReadBothWaysAssert(card);
 	}
 
 	/**
-	 * The card is to blame, on the backend and on the device, with exactly this exception.
-	 *
-	 * @param expected the problem on the card side
-	 * @param card     creates the card, as a new card is read in each way
+	 * @param card a card which a verifier returned
+	 * @return the assertions
 	 */
 
-	protected static void assertInvalidCard(Class<? extends InvalidCardMts7Exception> expected, Supplier<EmulatedMts7Card> card) {
-		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card.get()))
-				.blamesTheCardWith(expected);
-		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card.get()))
-				.blamesTheCardWith(expected);
-	}
-
-	/**
-	 * The card stops responding, on the backend and on the device: the reader cannot tell it from a card which was taken away, so nobody is to blame.
-	 *
-	 * @param card creates the card, as a new card is read in each way
-	 */
-
-	protected static void assertLost(Supplier<EmulatedMts7Card> card) {
-		EmulatedMts7CardAssertions.assertThatRead(() -> readOnBackend(card.get())).isLost();
-		EmulatedMts7CardAssertions.assertThatRead(() -> readOnDevice(card.get())).isLost();
+	protected static Mts7CardAssert assertThat(Mts7Card card) {
+		return new Mts7CardAssert(card);
 	}
 }

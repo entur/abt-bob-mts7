@@ -16,7 +16,14 @@ These tests read cards which sabotage the reading, or which are forged or cloned
 | `InvalidCertificateTest` | What is wrong with its certificate |
 | `InvalidCardWhichStopsRespondingTest` | A card which is not valid, and stops responding |
 
-They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and the two ways of reading a card.
+They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and the two ways of reading a card. A test asserts with AssertJ, on a new card for each way of reading it:
+
+```java
+assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+        .withInternalAuthenticate(authenticate -> authenticate.cloned())
+        .build())
+        .blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+```
 
 The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 

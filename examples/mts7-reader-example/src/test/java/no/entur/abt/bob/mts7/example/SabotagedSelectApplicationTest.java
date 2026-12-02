@@ -15,63 +15,66 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 	@Test
 	public void testFileManagementData() throws Exception {
 		// what a valid card does, and the default: the File Management Data, with the application-related data
-		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.fileManagementData())
-				.build());
+				.build()).isVerified();
 	}
 
 	@Test
 	public void testEmpty() throws Exception {
 		// valid: nothing but that the application was selected, so the reader asks for the application-related data
-		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.empty())
-				.build());
+				.build()).isVerified();
 	}
 
 	@Test
 	public void testMalformed() throws Exception {
 		// a response which is not well-formed is made up for by the application-related data, which the reader then asks for
-		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.malformed())
-				.build());
+				.build()).isVerified();
 	}
 
 	@Test
 	public void testIncomplete() throws Exception {
 		// the rest of the response never comes, which is made up for by the application-related data, which the reader then asks for
-		assertVerified(() -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.incomplete())
-				.build());
+				.build()).isVerified();
 	}
 
 	@Test
 	public void testWithoutApplicationIdentifier() throws Exception {
 		// application-related data without an application identifier, which nothing makes up for
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
-				.build());
+				.build())
+				.blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
 
 	@Test
 	public void testWrongLe() throws Exception {
 		// the card asks for another Le, and then rejects that length
-		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.wrongLe())
-				.build());
+				.build())
+				.blamesTheCardWith(UnableToSelectApplicationException.class);
 	}
 
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.endless())
-				.build());
+				.build())
+				.blamesTheCardWith(UnableToSelectApplicationException.class);
 	}
 
 	@Test
 	public void testLost() throws Exception {
-		assertLost(() -> EmulatedMts7Card.newBuilder(issuer)
+		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.lost())
-				.build());
+				.build()).isLost();
 	}
 }
