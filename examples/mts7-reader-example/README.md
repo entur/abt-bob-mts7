@@ -39,15 +39,11 @@ Just the card:
 
 ### Negative cases
 
-These are the ones which a genuine card allows. A card which is itself not valid (forged, malformed, or one which tries to get the reader blamed) cannot be made from a genuine card. The unit tests have test vectors for those.
+These all come from the verifier, for the card as it is: the certificate of the card is checked against root keys which are missing, wrong, or cannot be used (door 2). Nothing which was read from the card is changed. A card which is itself not valid (forged, cloned, malformed, not completely read, or one which tries to get the reader blamed) cannot be made from a genuine card. The unit tests have test vectors for those.
 
 On the device, a problem with the verifier comes as an `ExecutionException` with the exception below as its cause.
 
 The results are those of the default `UnknownIssuerKeyPolicy`. The tests also check the other policies: `blameCard()` and `blameKeys()`.
-
-#### The certificate
-
-The certificate of the card is checked against the root keys (door 2). These cases need a verifier which checks the trust chain, so there are none for just the card.
 
 | Test, and what verifies it | Root key | Case | To blame | Exception |
 | --- | --- | --- | --- | --- |
@@ -62,21 +58,6 @@ The certificate of the card is checked against the root keys (door 2). These cas
 | `backendWithSuppliers`<br>Backend: `UpdatableVerifyMts7CardFactorySupplier` | Not known | No participant metadata is loaded yet | Verifier | `OutdatedIssuerKeysException` |
 
 For `backendWithAnotherRootKey` and `deviceWithAnotherRootKey`, the test first reads which issuer (`iid`) and key id (`kid`) the certificate of the card names. It then gives the verifier root keys where that key id belongs to a key pair which the test has just generated, not to the real key of the issuer. So the verifier finds a root key for the card, but the issuer signature on the certificate of the card was not made with it, and does not verify. This is what a forged card looks like to a verifier with the right keys: a certificate which names a real issuer key, but which that issuer did not sign. A genuine card cannot be made to carry a forged certificate, so the test swaps the key on the side of the verifier instead.
-
-#### The signed challenge
-
-The signature of the card on the challenge is checked against the public key in its certificate (door 3). The root key does not matter for the result, so each case is the same with a known root key and for just the card.
-
-| Test, and what verifies it | Root key | Case | To blame | Exception |
-| --- | --- | --- | --- | --- |
-| `backendWithSignatureOfAnotherChallenge`<br>Backend: `VerifyMts7CardFactory` | Known | Another challenge than the one the card signed, as for a clone | Card | `KeyPairInvalidCardMts7Exception` |
-| `backendWithSignatureOfAnotherChallenge`<br>Backend: `VerifyKeyPairMts7CardFactory` | Not used: just the card | Another challenge than the one the card signed, as for a clone | Card | `KeyPairInvalidCardMts7Exception` |
-| `processorFedByTheApplication`<br>A `VerifyTrustChainMts7ProcessorFactory` processor | Known | Another challenge than the one the card signed | Card | `KeyPairInvalidCardMts7Exception` |
-| `processorFedByTheApplication`<br>A `VerifyKeyPairMts7ProcessorFactory` processor | Not used: just the card | Another challenge than the one the card signed | Card | `KeyPairInvalidCardMts7Exception` |
-| `backendWithCardNotCompletelyRead`<br>Backend: `VerifyMts7CardFactory` | Known | No signature from the card | Reader | `MissingCardCommandsException` |
-| `backendWithCardNotCompletelyRead`<br>Backend: `VerifyKeyPairMts7CardFactory` | Not used: just the card | No signature from the card | Reader | `MissingCardCommandsException` |
-| `processorFedByTheApplication`<br>A `VerifyTrustChainMts7ProcessorFactory` processor | Known | No signature from the card | Reader | `MissingCardCommandsException` |
-| `processorFedByTheApplication`<br>A `VerifyKeyPairMts7ProcessorFactory` processor | Not used: just the card | No signature from the card | Reader | `MissingCardCommandsException` |
 
 ### Running
 

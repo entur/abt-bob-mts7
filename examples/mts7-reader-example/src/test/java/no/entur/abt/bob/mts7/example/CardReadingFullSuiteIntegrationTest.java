@@ -52,8 +52,6 @@ import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
-import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -86,10 +84,9 @@ import no.entur.abt.bob.mts7.utils.nfc.Card;
  * and without root keys: the issuer public keys of the participant metadata, from the set signed by Samtrafiken (verified with its keys) or from the set as it
  * is.
  * <p>
- * It also has the negative cases which a genuine card allows, one side at a time. For the card: another root key (door 2), and the signature against another
- * challenge, as from a clone (door 3). For the verifier: no root keys at all, or a root key which cannot be used. For the reader: a card which was not completely
- * read. And for a root key which is not among the root keys which are loaded, the card or the keys, as the policy decides. A card which is itself not valid (forged, malformed, or one which tries to
- * get the reader blamed) needs test vectors, which the unit tests have.
+ * It also has the negative cases which come from the verifier, for the card as it is: no root keys at all, root keys without the one of the card, another key
+ * in the place of the root key of the card (door 2), and a root key which cannot be used. Nothing which was read from the card is changed: a card which is
+ * itself not valid (forged, cloned, malformed, not completely read, or one which tries to get the reader blamed) needs test vectors, which the unit tests have.
  * <p>
  * Put the card on the reader and leave it there: every test reads it again. Each read has the card sign a challenge, which counts up its signature counter.
  * Without a reader with a card, the tests are skipped.
@@ -277,28 +274,6 @@ public class CardReadingFullSuiteIntegrationTest {
 	}
 
 	@Test
-	public void backendWithSignatureOfAnotherChallenge() throws Exception {
-		// the signature of the card checked against another challenge than the one it signed, as for a card without the private key, such as a clone
-		// (door 3)
-		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
-		payloads.setInternalAuthenticateInput(otherChallenge(payloads.getInternalAuthenticateInput()));
-
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(signedKeys).create(payloads));
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(payloads));
-	}
-
-	@Test
-	public void backendWithCardNotCompletelyRead() throws Exception {
-		// no signature, as when the card is taken away before INTERNAL AUTHENTICATE: a problem with the reader, as nothing which was read shows that the
-		// card is not valid
-		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
-		payloads.setInternalAuthenticateOutput(null);
-
-		assertThrows(MissingCardCommandsException.class, () -> new VerifyMts7CardFactory(signedKeys).create(payloads));
-		assertThrows(MissingCardCommandsException.class, () -> new VerifyKeyPairMts7CardFactory().create(payloads));
-	}
-
-	@Test
 	public void backendLenient() throws Exception {
 		// the details of a card, also of one which cannot be verified
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
@@ -425,17 +400,11 @@ public class CardReadingFullSuiteIntegrationTest {
 			String name = factory.getClass().getSimpleName();
 
 			assertVerified("processor, " + name, process(factory, payloads, challenge), factory instanceof VerifyTrustChainMts7ProcessorFactory);
-
-			// the signature against another challenge (door 3)
-			assertThrows(KeyPairInvalidCardMts7Exception.class, () -> process(factory, payloads, otherChallenge(challenge)), name);
-
-			// no signature, as the card was not completely read: a problem with the reader
-			assertThrows(MissingCardCommandsException.class, () -> process(factory, payloads, null), name);
 		}
 	}
 
 	/**
-	 * Give a processor the responses of the card, and the challenge which was sent with INTERNAL AUTHENTICATE, or null for none.
+	 * Give a processor the responses of the card, and the challenge which was sent with INTERNAL AUTHENTICATE.
 	 */
 
 	private static Mts7Card process(Mts7ProcessorFactory factory, Mts7ApduPayloads payloads, byte[] challenge) throws Exception {
@@ -447,9 +416,7 @@ public class CardReadingFullSuiteIntegrationTest {
 				processor.onApplicationRelatedData(payloads.getApplicationRelatedDataOutput());
 			}
 			processor.onGetData(payloads.getGetDataOutput());
-			if (challenge != null) {
-				processor.onInternalAuthenticate(challenge, payloads.getInternalAuthenticateOutput());
-			}
+			processor.onInternalAuthenticate(challenge, payloads.getInternalAuthenticateOutput());
 		} finally {
 			// no more input: it verifies what it has
 			processor.close();
@@ -562,12 +529,6 @@ public class CardReadingFullSuiteIntegrationTest {
 				.mtbPublicKeys(Collections.singletonList(key));
 
 		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
-	}
-
-	private static byte[] otherChallenge(byte[] challenge) {
-		byte[] other = challenge.clone();
-		other[0] ^= 0x01;
-		return other;
 	}
 
 	private static ParticipantMetadata participantWithAnotherKey(long pid, String kid, String alg) throws Exception {
