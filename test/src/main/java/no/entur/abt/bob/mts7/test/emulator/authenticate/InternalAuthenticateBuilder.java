@@ -13,13 +13,15 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class InternalAuthenticateBuilder {
 
 	private enum Choice {
-		SIGNING, RETRIED, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, HANDLER
+		SIGNING, RETRIED, EXACT_LE, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.SIGNING;
 	private int statusWord;
+	// the maximum number of bytes of data in each response, or null for the response as it is
+	private Integer partLength;
 	private InternalAuthenticate handler;
 
 	public InternalAuthenticateBuilder(Mts7CardResources resources) {
@@ -45,6 +47,17 @@ public class InternalAuthenticateBuilder {
 
 	public InternalAuthenticateBuilder retried() {
 		this.choice = Choice.RETRIED;
+		return this;
+	}
+
+	/**
+	 * Valid: the card only signs when it is asked for exactly as many bytes as its signature has, and says which Le to ask with otherwise.
+	 *
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder exactLe() {
+		this.choice = Choice.EXACT_LE;
 		return this;
 	}
 
@@ -172,6 +185,30 @@ public class InternalAuthenticateBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a single byte, which is too short to be a status word.
+	 *
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder withoutStatusWord() {
+		this.choice = Choice.WITHOUT_STATUS_WORD;
+		return this;
+	}
+
+	/**
+	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE). This adds to the choice, whether it is made before or
+	 * after.
+	 *
+	 * @param partLength the maximum number of bytes of data in each response
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder inParts(int partLength) {
+		this.partLength = partLength;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -189,11 +226,21 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticate build() {
+		InternalAuthenticate chosen = create();
+		if (partLength != null) {
+			chosen = new InPartsInternalAuthenticate(chosen, partLength);
+		}
+		return chosen;
+	}
+
+	private InternalAuthenticate create() {
 		switch (choice) {
 		case SIGNING:
 			return new SigningInternalAuthenticate(resources);
 		case RETRIED:
 			return new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources));
+		case EXACT_LE:
+			return new ExactLeInternalAuthenticate(resources);
 		case CLONED:
 			return new ClonedInternalAuthenticate(resources);
 		case REPLAYED:
@@ -216,6 +263,8 @@ public class InternalAuthenticateBuilder {
 			return new LostInternalAuthenticate();
 		case STATUS_WORD:
 			return new StatusWordInternalAuthenticate(statusWord);
+		case WITHOUT_STATUS_WORD:
+			return new WithoutStatusWordInternalAuthenticate();
 		case HANDLER:
 			return handler;
 		default:

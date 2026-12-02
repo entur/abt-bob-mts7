@@ -387,4 +387,73 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 			}
 		}
 	}
+
+	@Test
+	public void testEveryResponseInParts() throws Exception {
+		// a card may return any response with response chaining, not only its MTB
+		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+			for (int partLength : new int[] { 4, 16, 100 }) {
+				String name = keyPair.getPublic().getAlgorithm() + " card, parts of " + partLength;
+
+				assertVerified(name, () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+						.withSelectApplication(select -> select.inParts(partLength))
+						.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
+						.withInternalAuthenticate(authenticate -> authenticate.inParts(partLength))
+						.build());
+
+				// and the application-related data, which the reader asks for when the select application response does not have it
+				assertVerified(name + ", application-related data", () -> EmulatedMts7Card
+						.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.inParts(partLength))
+						.build());
+			}
+		}
+	}
+
+	@Test
+	public void testTooManyPartsIsCardProblem() throws Exception {
+		// the reader gives up after 256 GET RESPONSE commands: the MTB of an RSA card, a byte at a time, takes more
+		assertThrown("a byte at a time", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build())
+						.withGetMobileTicketBundle(mtb -> mtb.inParts(1))
+						.build());
+	}
+
+	@Test
+	public void testCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
+		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+			String name = keyPair.getPublic().getAlgorithm() + " card";
+
+			assertVerified(name, () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+					.withInternalAuthenticate(authenticate -> authenticate.exactLe())
+					.build());
+			// and then returns its signature in parts
+			assertVerified(name + ", in parts", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+					.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20))
+					.build());
+		}
+	}
+
+	@Test
+	public void testResponseWithoutStatusWord() throws Exception {
+		// a single byte is what the card sent, so the card is to blame
+		assertThrown("select", UnableToSelectApplicationException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withSelectApplication(select -> select.withoutStatusWord())
+						.build());
+		assertThrown("application-related data", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.withoutStatusWord())
+						.build());
+		assertThrown("MTB", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
+						.build());
+		assertThrown("signature", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
+						.build());
+	}
 }

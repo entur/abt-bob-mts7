@@ -53,7 +53,14 @@ The resources say what a verifier is to find on the card, so that a test need no
 
 Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the resources a seeded source: `TestIssuer.ec(10, "10:1", TestIssuer.random(1))` and `withRandom(TestIssuer.random(2))`.
 
-Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. Each builder also has `statusWord(..)`, for a card which answers the command with any status word and nothing else, such as `0x6A88`, and `handler(..)`, for a handler of your own.
+Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. Each builder also has:
+
+* `statusWord(..)`: the card answers the command with any status word and nothing else, such as `0x6A88`,
+* `withoutStatusWord()`: the card answers with a single byte, which is too short to be a status word,
+* `inParts(length)`: the card returns its response in parts, with response chaining, whatever else is chosen,
+* `handler(..)`: a handler of your own.
+
+`InternalAuthenticateBuilder` has `exactLe()` too, for a card which only signs when it is asked for exactly the length of its signature.
 
 Each card is read in both of the ways which the library offers: on the backend, where everything is read first and then verified (`VerifyMts7CardFactory`), and on the device, where the card is verified while it is read (`InFlightMts7CardFactory`). The outcome is the same on both, unless the table says otherwise.
 

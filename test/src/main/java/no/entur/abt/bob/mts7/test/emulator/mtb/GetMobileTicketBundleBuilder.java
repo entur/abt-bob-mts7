@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetMobileTicketBundleBuilder {
 
 	private enum Choice {
-		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, HANDLER
+		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
@@ -23,6 +23,8 @@ public class GetMobileTicketBundleBuilder {
 	private int length;
 	private int lostAt;
 	private int statusWord;
+	// the maximum number of bytes of data in each response, or null for the response as it is
+	private Integer partLength;
 	private GetMobileTicketBundle handler;
 	// the MTB which the card returns from the second read, or null for what it returns the first time
 	private byte[] later;
@@ -174,6 +176,30 @@ public class GetMobileTicketBundleBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a single byte, which is too short to be a status word.
+	 *
+	 * @return this builder
+	 */
+
+	public GetMobileTicketBundleBuilder withoutStatusWord() {
+		this.choice = Choice.WITHOUT_STATUS_WORD;
+		return this;
+	}
+
+	/**
+	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE). This adds to the choice, whether it is made before or
+	 * after.
+	 *
+	 * @param partLength the maximum number of bytes of data in each response
+	 * @return this builder
+	 */
+
+	public GetMobileTicketBundleBuilder inParts(int partLength) {
+		this.partLength = partLength;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -191,11 +217,14 @@ public class GetMobileTicketBundleBuilder {
 	 */
 
 	public GetMobileTicketBundle build() {
-		GetMobileTicketBundle first = create();
+		GetMobileTicketBundle chosen = create();
 		if (later != null) {
-			return new ChangingGetMobileTicketBundle(first, new ValidGetMobileTicketBundle(resources, later));
+			chosen = new ChangingGetMobileTicketBundle(chosen, new ValidGetMobileTicketBundle(resources, later));
 		}
-		return first;
+		if (partLength != null) {
+			chosen = new InPartsGetMobileTicketBundle(chosen, partLength);
+		}
+		return chosen;
 	}
 
 	private GetMobileTicketBundle create() {
@@ -222,6 +251,8 @@ public class GetMobileTicketBundleBuilder {
 			return new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), lostAt);
 		case STATUS_WORD:
 			return new StatusWordGetMobileTicketBundle(statusWord);
+		case WITHOUT_STATUS_WORD:
+			return new WithoutStatusWordGetMobileTicketBundle();
 		case HANDLER:
 			return handler;
 		default:

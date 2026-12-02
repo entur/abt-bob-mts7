@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class SelectApplicationBuilder {
 
 	private enum Choice {
-		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, HANDLER
+		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
@@ -21,6 +21,8 @@ public class SelectApplicationBuilder {
 	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
 	private byte[] response;
 	private int statusWord;
+	// the maximum number of bytes of data in each response, or null for the response as it is
+	private Integer partLength;
 	private SelectApplication handler;
 
 	public SelectApplicationBuilder(Mts7CardResources resources) {
@@ -141,6 +143,30 @@ public class SelectApplicationBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a single byte, which is too short to be a status word.
+	 *
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder withoutStatusWord() {
+		this.choice = Choice.WITHOUT_STATUS_WORD;
+		return this;
+	}
+
+	/**
+	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE). This adds to the choice, whether it is made before or
+	 * after.
+	 *
+	 * @param partLength the maximum number of bytes of data in each response
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder inParts(int partLength) {
+		this.partLength = partLength;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -158,6 +184,14 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplication build() {
+		SelectApplication chosen = create();
+		if (partLength != null) {
+			chosen = new InPartsSelectApplication(chosen, partLength);
+		}
+		return chosen;
+	}
+
+	private SelectApplication create() {
 		switch (choice) {
 		case FILE_MANAGEMENT_DATA:
 			return new FileManagementDataSelectApplication(resources);
@@ -177,6 +211,8 @@ public class SelectApplicationBuilder {
 			return new LostSelectApplication();
 		case STATUS_WORD:
 			return new StatusWordSelectApplication(statusWord);
+		case WITHOUT_STATUS_WORD:
+			return new WithoutStatusWordSelectApplication();
 		case HANDLER:
 			return handler;
 		default:

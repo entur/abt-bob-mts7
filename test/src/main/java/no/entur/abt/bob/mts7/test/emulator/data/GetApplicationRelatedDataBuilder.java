@@ -13,13 +13,15 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetApplicationRelatedDataBuilder {
 
 	private enum Choice {
-		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, HANDLER
+		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.VALID;
 	private int statusWord;
+	// the maximum number of bytes of data in each response, or null for the response as it is
+	private Integer partLength;
 	private GetApplicationRelatedData handler;
 
 	public GetApplicationRelatedDataBuilder(Mts7CardResources resources) {
@@ -95,6 +97,30 @@ public class GetApplicationRelatedDataBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a single byte, which is too short to be a status word.
+	 *
+	 * @return this builder
+	 */
+
+	public GetApplicationRelatedDataBuilder withoutStatusWord() {
+		this.choice = Choice.WITHOUT_STATUS_WORD;
+		return this;
+	}
+
+	/**
+	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE). This adds to the choice, whether it is made before or
+	 * after.
+	 *
+	 * @param partLength the maximum number of bytes of data in each response
+	 * @return this builder
+	 */
+
+	public GetApplicationRelatedDataBuilder inParts(int partLength) {
+		this.partLength = partLength;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -112,6 +138,14 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedData build() {
+		GetApplicationRelatedData chosen = create();
+		if (partLength != null) {
+			chosen = new InPartsGetApplicationRelatedData(chosen, partLength);
+		}
+		return chosen;
+	}
+
+	private GetApplicationRelatedData create() {
 		switch (choice) {
 		case VALID:
 			return new ValidGetApplicationRelatedData(resources);
@@ -125,6 +159,8 @@ public class GetApplicationRelatedDataBuilder {
 			return new LostGetApplicationRelatedData();
 		case STATUS_WORD:
 			return new StatusWordGetApplicationRelatedData(statusWord);
+		case WITHOUT_STATUS_WORD:
+			return new WithoutStatusWordGetApplicationRelatedData();
 		case HANDLER:
 			return handler;
 		default:

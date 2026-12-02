@@ -30,6 +30,15 @@ public final class StatusWords {
 
 	/**
 	 * @param response a response APDU
+	 * @return whether the command was successful (9000)
+	 */
+
+	public static boolean isSuccess(byte[] response) {
+		return response.length >= 2 && response[response.length - 2] == (byte) 0x90 && response[response.length - 1] == 0x00;
+	}
+
+	/**
+	 * @param response a response APDU
 	 * @return whether the card rejected the length of the command (6700), without executing it
 	 */
 
