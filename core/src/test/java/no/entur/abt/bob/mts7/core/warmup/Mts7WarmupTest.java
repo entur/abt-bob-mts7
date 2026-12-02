@@ -74,7 +74,9 @@ public class Mts7WarmupTest {
 
 	@Test
 	public void testWarmUpDoesNotAffectTheResult() throws Exception {
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata()).build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(readParticipantMetadata())
+				.build();
 
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys);
 
@@ -104,7 +106,9 @@ public class Mts7WarmupTest {
 	}
 
 	private ParticipantPublicKeys readKeys(ParticipantMetadata... additional) throws Exception {
-		return ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata(additional)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(readParticipantMetadata(additional))
+				.build();
 	}
 
 	private Mts7Warmup.Builder allFactories() throws Exception {
@@ -112,7 +116,8 @@ public class Mts7WarmupTest {
 		return Mts7Warmup.newBuilder()
 				.withLenientFactory(new LenientMts7CardFactory())
 				.withKeyPairFactory(new VerifyKeyPairMts7CardFactory())
-				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()));
+				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder()
+						.build()));
 	}
 
 	@Test
@@ -174,7 +179,8 @@ public class Mts7WarmupTest {
 	public void testVerifyFactoryIsWarmedUpWithTheKeyOfTheSampleIssuer() throws Exception {
 		// reaches the issuer signature without having any keys: the factory would throw if the trust chain was not verified
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()
-				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()))
+				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder()
+						.build()))
 				.build()
 				.warmUp();
 
@@ -467,7 +473,8 @@ public class Mts7WarmupTest {
 	public void testTheFactoriesWhichAreGivenAreTheOnesWhichAreWarmedUp() throws Exception {
 		CountingEnricher enricher = new CountingEnricher();
 
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), new IccPublicKeyFactory(), enricher,
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder()
+				.build(), new IccPublicKeyFactory(), enricher,
 				new CBORMapper(), new ThumbprintFactory(null));
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withVerifyFactory(factory).withIterations(4).build().warmUp();

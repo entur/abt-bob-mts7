@@ -37,7 +37,9 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
+		keys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
 	}
 
 	// the certificate is checked before the signature
@@ -183,10 +185,16 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithAnotherCertificateTheSecondTimeOnTheBackend() throws Exception {
 		// the certificate of a card which an impostor has signed
-		byte[] forged = EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).build().getResources().getMobileTicketBundle();
+		byte[] forged = EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
+				.build()
+				.getResources()
+				.getMobileTicketBundle();
 
 		// its own certificate the first time it is read, and the forged one after that: each read is judged by what was read then
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.changing(forged)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
+				.build();
 
 		Mts7Card first = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 		assertTrue(first.isVerifiedTrustChain());
@@ -196,9 +204,15 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWithAnotherCertificateTheSecondTimeOnTheDevice() throws Exception {
-		byte[] forged = EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).build().getResources().getMobileTicketBundle();
+		byte[] forged = EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
+				.build()
+				.getResources()
+				.getMobileTicketBundle();
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.changing(forged)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
+				.build();
 
 		Mts7Card first = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
 		assertTrue(first.isVerifiedTrustChain());
@@ -210,13 +224,21 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	public void testCardWhichRejectsTheFirstLengthDoesNotChangeItsCertificateForThat() throws Exception {
 		// the card rejects the length of the first command, and the reader asks again with another length: that is not another read, so the card
 		// still returns its own certificate
-		byte[] forged = EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).build().getResources().getMobileTicketBundle();
+		byte[] forged = EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
+				.build()
+				.getResources()
+				.getMobileTicketBundle();
 
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged)).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
+				.build();
 		assertTrue(EmulatedMts7CardReader.verifyOnBackend(onBackend, keys).isVerifiedTrustChain());
 		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged)).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
+				.build();
 		assertTrue(EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor).isVerifiedTrustChain());
 		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}

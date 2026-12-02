@@ -18,7 +18,8 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	// a certificate which an impostor has signed
 	private static EmulatedMts7Card forged() {
-		return EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor())
+		return EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 	}
@@ -37,7 +38,10 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	// a certificate which names an issuer which the verifier has not heard of
 	private static EmulatedMts7Card unknownIssuer() {
-		return EmulatedMts7Card.newBuilder(issuer).withIssuerId("12").withInternalAuthenticate(authenticate -> authenticate.lost()).build();
+		return EmulatedMts7Card.newBuilder(issuer)
+				.withIssuerId("12")
+				.withInternalAuthenticate(authenticate -> authenticate.lost())
+				.build();
 	}
 
 	@Test
@@ -54,7 +58,8 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	// application-related data without an application identifier
 	private static EmulatedMts7Card withoutApplicationIdentifier() {
-		return EmulatedMts7Card.newBuilder(issuer).withSelectApplication(select -> select.withoutApplicationIdentifier())
+		return EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 	}
@@ -73,6 +78,8 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
-		assertLost(() -> EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.lost()).build());
+		assertLost(() -> EmulatedMts7Card.newBuilder(issuer)
+				.withInternalAuthenticate(authenticate -> authenticate.lost())
+				.build());
 	}
 }

@@ -63,7 +63,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public static void createIssuers() throws Exception {
 		ecIssuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		rsaIssuer = EmulatedMts7CardIssuer.rsa(11, "11:1");
-		keys = ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer)).build();
+		keys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer))
+				.build();
 
 		rsaCardKeyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
 	}
@@ -72,12 +74,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testEcCardFromEcIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -85,12 +89,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testRsaCardFromEcIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -98,12 +106,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testEcCardFromRsaIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -111,12 +121,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testRsaCardFromRsaIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -127,12 +141,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithoutExtendedLength() throws Exception {
 		// the card rejects an extended Le, and the reader asks again with a short one
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExtendedLength(false)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExtendedLength(false)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -141,12 +159,18 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// parts of 50 bytes, with response chaining
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(50)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(50)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -175,12 +199,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithoutFileManagementData() throws Exception {
 		// nothing but success to select application, so the reader asks for the application-related data
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.empty()).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.empty())
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.empty()).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.empty())
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -272,12 +300,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
 		// the card says which Le to ask with, and the reader asks again
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.exactLe()).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.exactLe()).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -324,12 +356,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testArrayLengthInTwoBytes() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -337,12 +373,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testArrayLengthInThreeBytes() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -350,12 +390,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testArrayOfIndefiniteLength() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -363,12 +407,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testArrayOfIndefiniteLengthFromRsaIssuer() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertTrue(backend.isVerifiedPrivateKeyPresent());
 		assertTrue(backend.isVerifiedTrustChain());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertTrue(device.isVerifiedPrivateKeyPresent());
 		assertTrue(device.isVerifiedTrustChain());
@@ -379,10 +427,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testNoMobileTicketBundle() throws Exception {
 		// 6A88 (referenced data not found) to GET NEXT DATA: a card without an MTB, although it must have one
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88)).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88)).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -403,10 +455,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testFileNotFoundToSelectApplication() throws Exception {
 		// 6A82
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.statusWord(0x6A82)).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.statusWord(0x6A82))
+				.build();
 		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.statusWord(0x6A82)).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.statusWord(0x6A82))
+				.build();
 		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -429,10 +485,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testSelectApplicationResponseWithoutStatusWord() throws Exception {
 		// a single byte is what the card sent, so the card is to blame
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.withoutStatusWord()).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.withoutStatusWord())
+				.build();
 		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.withoutStatusWord()).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSelectApplication(select -> select.withoutStatusWord())
+				.build();
 		assertInvalidCard(UnableToSelectApplicationException.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -453,10 +513,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testMobileTicketBundleWithoutStatusWord() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord()).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord()).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -492,10 +556,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testEndlessDataIsCardProblem() throws Exception {
 		// the card keeps returning 200 bytes of data, and that there is more: the reader gives up, also when what it gets looks like a response
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.endless(200)).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.endless(200))
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.endless(200)).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.endless(200))
+				.build();
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -519,19 +587,27 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCertificateWithoutIssuerId() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerId(null).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withIssuerId(null)
+				.build();
 		assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerId(null).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withIssuerId(null)
+				.build();
 		assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
 	@Test
 	public void testCertificateWithoutKeyId() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withKeyId(null).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyId(null)
+				.build();
 		assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withKeyId(null).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyId(null)
+				.build();
 		assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -553,7 +629,10 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testWhatAVerifierReadsFromTheCard() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withParticipantId(36).withSerial(0x0114C5C31EBBL).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withParticipantId(36)
+				.withSerial(0x0114C5C31EBBL)
+				.build();
 		Mts7Card backend = EmulatedMts7CardReader.verifyOnBackend(onBackend, keys);
 		assertEquals(36, backend.getParticipantIdentifier());
 		assertArrayEquals(new byte[] { 0x00, 0x01, 0x14, (byte) 0xC5, (byte) 0xC3, 0x1E, (byte) 0xBB }, backend.getSerial());
@@ -561,7 +640,10 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertEquals(onBackend.getResources().getParticipantId(), backend.getParticipantIdentifier());
 		assertArrayEquals(onBackend.getResources().getSerial(), backend.getSerial());
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withParticipantId(36).withSerial(0x0114C5C31EBBL).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withParticipantId(36)
+				.withSerial(0x0114C5C31EBBL)
+				.build();
 		Mts7Card device = EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor);
 		assertEquals(36, device.getParticipantIdentifier());
 		assertArrayEquals(onDevice.getResources().getSerial(), device.getSerial());
@@ -570,7 +652,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testThumbprintOfAnEcCard() throws Exception {
 		// the emulator works the thumbprint out on its own, and the library must find the same
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build();
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 
 		assertEquals(16, verified.getThumbprint().length);
@@ -579,7 +662,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testThumbprintOfAnRsaCard() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.build();
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 
 		assertEquals(16, verified.getThumbprint().length);
@@ -589,7 +674,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testLifecycleStatus() throws Exception {
 		// 5 is the operational state, of a card which is personalised
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withLifecycleStatus(0x05).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withLifecycleStatus(0x05)
+				.build();
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 
 		assertEquals(LifecycleStatus.OPERATIONAL, verified.getLifeCycleStatus());
@@ -597,7 +684,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testWithoutLifecycleStatus() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withLifecycleStatus(null).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withLifecycleStatus(null)
+				.build();
 		Mts7Card verified = EmulatedMts7CardReader.verifyOnBackend(card, keys);
 
 		assertTrue(verified.isVerifiedTrustChain());
@@ -609,7 +698,10 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testResponsesAreWithinTheLengthsWhichTheCardSays() throws Exception {
 		// An RSA card from an RSA issuer has the longest MTB. The card says how long a response may be in its application-related data, and a command
 		// says how much it asks for.
-		EmulatedMts7Card extendedLength = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(1024).build();
+		EmulatedMts7Card extendedLength = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withMaximumResponseLength(1024)
+				.build();
 		assertTrue(EmulatedMts7CardReader.verifyOnBackend(extendedLength, keys).isVerifiedTrustChain());
 		assertResponsesWithinLengths(extendedLength);
 		assertEquals(1026, extendedLength.getResources().getMaximumResponseApduLength());
@@ -624,7 +716,10 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		// a short Le asks for at most 256 bytes
 		assertEquals(258, shortLength.getResources().getMaximumResponseApduLength());
 
-		EmulatedMts7Card smallParts = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(50).build();
+		EmulatedMts7Card smallParts = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withMaximumResponseLength(50)
+				.build();
 		assertTrue(EmulatedMts7CardReader.verifyOnBackend(smallParts, keys).isVerifiedTrustChain());
 		assertResponsesWithinLengths(smallParts);
 	}
@@ -653,7 +748,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWhichAsksForTheLengthOfItsSignature() throws Exception {
 		// the card asks for another Le before it signs: 64 bytes for an EC key
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.retried()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withInternalAuthenticate(authenticate -> authenticate.retried())
+				.build();
 
 		assertTrue(EmulatedMts7CardReader.verifyOnBackend(card, keys).isVerifiedPrivateKeyPresent());
 		assertResponsesWithinLengths(card);
@@ -673,7 +770,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testReaderStopsAskingACardWhichNeverFinishes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.endless()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.endless())
+				.build();
 
 		assertInvalidCard(UnexpectedCardResponseException.class, () -> EmulatedMts7CardReader.verifyOnBackend(card, keys));
 		assertReaderStopped(card, 1);
@@ -685,12 +784,16 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testCardWhichIsTheSameEveryTime() throws Exception {
 		// with the same seeds: the same issuer, the same card, and the same signature of the same challenge
 		EmulatedMts7CardIssuer firstIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(firstIssuer).withRandom(EmulatedMts7CardIssuer.random(2)).build();
+		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(firstIssuer)
+				.withRandom(EmulatedMts7CardIssuer.random(2))
+				.build();
 		List<Mts7ApduExchange> firstExchanges = first.read(MockRandomFactory.newInstance(new byte[32])).getExchanges();
 		byte[] firstSignature = firstExchanges.get(firstExchanges.size() - 1).getResponse();
 
 		EmulatedMts7CardIssuer secondIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(secondIssuer).withRandom(EmulatedMts7CardIssuer.random(2)).build();
+		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(secondIssuer)
+				.withRandom(EmulatedMts7CardIssuer.random(2))
+				.build();
 		List<Mts7ApduExchange> secondExchanges = second.read(MockRandomFactory.newInstance(new byte[32])).getExchanges();
 		byte[] secondSignature = secondExchanges.get(secondExchanges.size() - 1).getResponse();
 
@@ -699,11 +802,15 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 		// another seed for the card, another card
 		EmulatedMts7CardIssuer thirdIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card third = EmulatedMts7Card.newBuilder(thirdIssuer).withRandom(EmulatedMts7CardIssuer.random(3)).build();
+		EmulatedMts7Card third = EmulatedMts7Card.newBuilder(thirdIssuer)
+				.withRandom(EmulatedMts7CardIssuer.random(3))
+				.build();
 		assertFalse(Arrays.equals(first.getResources().getMobileTicketBundle(), third.getResources().getMobileTicketBundle()));
 
 		// and it is a valid card, for a verifier which has the key of the issuer
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(firstIssuer.toParticipantMetadata()).build();
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(firstIssuer.toParticipantMetadata())
+				.build();
 		Mts7Card verified = new VerifyMts7CardFactory(issuerKeys).create(third.read());
 		assertTrue(verified.isVerifiedTrustChain());
 	}
@@ -712,7 +819,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testProcessorWhichVerifiesTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build();
 
 		Mts7Card verified = EmulatedMts7CardReader.process(new VerifyTrustChainMts7ProcessorFactory(keys, executor).create(), card).waitForVerify(0);
 
@@ -722,7 +830,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testProcessorWhichVerifiesTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build();
 
 		Mts7Card verified = EmulatedMts7CardReader.process(new VerifyKeyPairMts7ProcessorFactory(executor).create(), card).waitForVerify(0);
 
@@ -732,7 +841,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testProcessorWithForgedCard() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.build();
 
 		assertInvalidCard(TrustChainInvalidCardMts7Exception.class,
 				() -> EmulatedMts7CardReader.process(new VerifyTrustChainMts7ProcessorFactory(keys, executor).create(), card).waitForVerify(0));
@@ -743,12 +854,19 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testCertificateOfAnotherCard() throws Exception {
 		// the card returns the certificate of another card of the same issuer, which it does not have the private key for
-		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getMobileTicketBundle();
+		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer)
+				.build()
+				.getResources()
+				.getMobileTicketBundle();
 
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.valid(other))
+				.build();
 		assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withGetMobileTicketBundle(mtb -> mtb.valid(other))
+				.build();
 		assertInvalidCard(KeyPairInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
@@ -761,17 +879,23 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		shortKey.setN(EmulatedMts7CardIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
 		shortKey.setE(EmulatedMts7CardIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
 
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withTokenPublicKey(shortKey).build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withTokenPublicKey(shortKey)
+				.build();
 		assertInvalidCard(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys));
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withTokenPublicKey(shortKey).build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withTokenPublicKey(shortKey)
+				.build();
 		assertInvalidCard(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor));
 	}
 
 	@Test
 	public void testMajorVersionOf23Bytes() throws Exception {
 		// the longest text which has its length in its first byte
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("12345678901234567890123").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withMajorVersion("12345678901234567890123")
+				.build();
 
 		InvalidCardMts7Exception e = assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(card, keys));
 		// the verifier read the version which was written
@@ -781,7 +905,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testMajorVersionOf24Bytes() throws Exception {
 		// the length is in a byte of its own
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("123456789012345678901234").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withMajorVersion("123456789012345678901234")
+				.build();
 
 		InvalidCardMts7Exception e = assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(card, keys));
 		assertTrue(e.getMessage().contains("Major version 123456789012345678901234 "), e.getMessage());
@@ -789,7 +915,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testMajorVersionWithCharactersOfSeveralBytes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("version with æøå, which is more bytes than characters").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withMajorVersion("version with æøå, which is more bytes than characters")
+				.build();
 
 		InvalidCardMts7Exception e = assertInvalidCard(InvalidCardMts7Exception.class, () -> EmulatedMts7CardReader.verifyOnBackend(card, keys));
 		assertTrue(e.getMessage().contains("Major version version with æøå, which is more bytes than characters "), e.getMessage());
@@ -801,7 +929,9 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testReadWithoutSignatureIsBlamedOnTheReader() throws Exception {
 		// A backend which is sent a read without all of the commands blames the reader for that, whatever the card is: here a forged card, which was
 		// read up to its certificate, but not asked to sign.
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.build();
 
 		DefaultMts7Exchange exchanges = new DefaultMts7Exchange(card);
 		exchanges.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);

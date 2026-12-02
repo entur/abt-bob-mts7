@@ -34,12 +34,17 @@ import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 public class IccPublicKeyTest {
 
 	private static KeyPair ecKeyPair;
+
 	private static KeyPair otherEcKeyPair;
+
 	private static KeyPair rsaKeyPair;
 
 	// the challenge, which is (the hash) signed as it is
 	private static final byte[] CHALLENGE = new byte[32];
+
 	private static final byte[] OTHER_CHALLENGE = new byte[32];
+
+	private static final int THREADS = 8;
 
 	static {
 		for (int i = 0; i < CHALLENGE.length; i++) {
@@ -47,8 +52,6 @@ public class IccPublicKeyTest {
 			OTHER_CHALLENGE[i] = (byte) (i + 1);
 		}
 	}
-
-	private static final int THREADS = 8;
 
 	@BeforeAll
 	public static void generateKeys() throws Exception {

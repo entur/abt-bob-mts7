@@ -17,6 +17,11 @@ import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7CardEnricherTest {
 
+	// the 16 bytes of the application identifier: A0000007810101 + version, pid and serial
+	private static final String APPLICATION_IDENTIFIER = "A0000007810101000A0000175F96B61D";
+
+	private static final String AID = "A0000007810101000A0000175F96B61D";
+
 	@Test
 	public void test() throws Exception {
 
@@ -86,9 +91,6 @@ public class Mts7CardEnricherTest {
 
 		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
 	}
-
-	// the 16 bytes of the application identifier: A0000007810101 + version, pid and serial
-	private static final String APPLICATION_IDENTIFIER = "A0000007810101000A0000175F96B61D";
 
 	@Test
 	public void testCompleteApplicationIdentifier() {
@@ -160,8 +162,6 @@ public class Mts7CardEnricherTest {
 
 		assertNull(card.getLifeCycleStatus());
 	}
-
-	private static final String AID = "A0000007810101000A0000175F96B61D";
 
 	@Test
 	public void testMissingApplicationIdentifierIsInvalidCard() throws Exception {

@@ -33,7 +33,9 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWhichNeverStopsSayingThereIsMoreData() throws Exception {
 		// three bytes of data, and that there is more, every time
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.endless(3)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.endless(3))
+				.build();
 
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
 
@@ -44,7 +46,9 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWhichNeverStopsSayingThereIsMoreDataWithProcessor() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.endless(3)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.endless(3))
+				.build();
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
@@ -57,7 +61,9 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 	@Test
 	public void testLongResponseIsAccepted() throws Exception {
 		// The card returns its MTB three bytes at a time: a lot more parts than a real card needs, but a legitimate card all the same.
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(3)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(3))
+				.build();
 		int parts = (card.getResources().getMobileTicketBundle().length + 2) / 3;
 
 		Mts7ApduExchanges exchanges = card.read();
@@ -68,7 +74,9 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 
 	@Test
 	public void testLongResponseIsAcceptedWithProcessor() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(3)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(3))
+				.build();
 		int parts = (card.getResources().getMobileTicketBundle().length + 2) / 3;
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 
@@ -80,10 +88,13 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 	@Test
 	public void testSplitResponseIsAccepted() throws Exception {
 		// the MTB in three parts
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
+				.build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 2) / 3;
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(partLength)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
+				.build();
 
 		// select, get next data, two get responses, internal authenticate
 		assertEquals(5, card.read().getExchanges().size());
@@ -91,10 +102,13 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 
 	@Test
 	public void testSplitResponseIsAcceptedWithProcessor() throws Exception {
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
+				.build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 2) / 3;
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(partLength)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
+				.build();
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 
 		assertEquals(5, new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null).getExchanges().size());

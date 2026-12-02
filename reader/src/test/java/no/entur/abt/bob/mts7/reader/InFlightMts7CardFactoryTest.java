@@ -37,13 +37,18 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	private static EmulatedMts7CardIssuer issuer;
 
+	private VerifyKeyPairMts7ProcessorFactory processorFactory;
+
+	private InFlightMts7CardFactory factory;
+
+	// the challenge is all zeroes, see setup()
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = ByteArrayHexStringConverter
+			.hexStringToByteArray("0088000020" + "0000000000000000000000000000000000000000000000000000000000000000" + "00");
+
 	@BeforeAll
 	public static void createIssuer() {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 	}
-
-	private VerifyKeyPairMts7ProcessorFactory processorFactory;
-	private InFlightMts7CardFactory factory;
 
 	@BeforeEach
 	public void setup() throws Exception {
@@ -56,7 +61,9 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	@Test
 	public void testMultithreadedEC() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 
@@ -99,13 +106,10 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(parsed.getSerial()));
 	}
 
-	// the challenge is all zeroes, see setup()
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = ByteArrayHexStringConverter
-			.hexStringToByteArray("0088000020" + "0000000000000000000000000000000000000000000000000000000000000000" + "00");
-
 	@Test
 	public void testExchangesAreRecorded() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 		try {
@@ -131,7 +135,8 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	@Test
 	public void testExchangesAreRecordedWhenSelectApplicationResponseIsSupplied() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.build();
 
 		// the application has been selected before the card is handed over, for example to tell an MTS7 card from other cards
 		byte[] selectApplicationResponse = card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
@@ -160,10 +165,13 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	@Test
 	public void testExchangesAreRecordedForSplitResponse() throws Exception {
 		// the card returns its MTB in two parts, i.e. 61xx followed by GET RESPONSE
-		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer)
+				.build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 1) / 2;
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(partLength)).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
+				.build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 		try {
@@ -184,4 +192,5 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 			inflightCard.close();
 		}
 	}
+
 }

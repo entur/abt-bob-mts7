@@ -39,7 +39,9 @@ public class Mts7CardFactoryConcurrencyTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(new ObjectMapper().readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
+		participantPublicKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(participantMetadata)
+				.build();
 
 		byte[] challenge = ByteArrayHexStringConverter.hexStringToByteArray("0000000000000000000000000000000000000000000000000000000000000000");
 		byte[] selectApplicationResponse = ByteArrayHexStringConverter

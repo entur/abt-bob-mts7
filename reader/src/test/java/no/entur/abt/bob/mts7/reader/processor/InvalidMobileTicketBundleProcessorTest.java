@@ -50,7 +50,9 @@ public class InvalidMobileTicketBundleProcessorTest {
 	public static void load() throws Exception {
 		bundles = InvalidMobileTicketBundles.load();
 
-		issuers = ParticipantPublicKeys.newBuilder().withParticipant(bundles.issuer.toParticipantMetadata()).build();
+		issuers = ParticipantPublicKeys.newBuilder()
+				.withParticipant(bundles.issuer.toParticipantMetadata())
+				.build();
 
 		executor = Executors.newCachedThreadPool();
 	}

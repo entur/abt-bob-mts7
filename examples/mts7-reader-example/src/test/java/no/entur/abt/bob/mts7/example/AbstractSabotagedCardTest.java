@@ -43,7 +43,9 @@ public abstract class AbstractSabotagedCardTest {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 
 		// the key of the issuer, as from the participant metadata
-		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
+		keys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
 
 		executor = Executors.newCachedThreadPool(runnable -> {
 			Thread thread = new Thread(runnable, "mts7-processor");

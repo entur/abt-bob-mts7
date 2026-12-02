@@ -132,14 +132,18 @@ public class CardReadingFullSuiteIntegrationTest {
 	public static void setUp() throws Exception {
 		// first, so that a participant metadata set which cannot be used fails also without a card
 		signedParticipants = readSignedParticipantMetadata();
-		signedKeys = ParticipantPublicKeys.newBuilder().withParticipants(signedParticipants).build();
+		signedKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(signedParticipants)
+				.build();
 
 		try (InputStream in = CardReadingFullSuiteIntegrationTest.class.getResourceAsStream("/participantMetadata.json")) {
 			unsignedKeys = ParticipantPublicKeys.newBuilder()
 					.withParticipants(Arrays.asList(new ObjectMapper().readValue(in, ParticipantMetadata[].class)))
 					.build();
 		}
-		noKeys = ParticipantPublicKeys.newBuilder().withParticipants(Collections.emptyList()).build();
+		noKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.emptyList())
+				.build();
 
 		try {
 			READER.createCardReader(TIMEOUT);
@@ -506,7 +510,9 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static ParticipantPublicKeys otherKeys(IssuerSignatureProtectedHeader header) throws Exception {
 		ParticipantMetadata participant = participantWithAnotherKey(Long.parseLong(header.getIid()), header.getKid(), header.getAlg());
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	// keys which are loaded, but without the issuer key of the card: its participant has another key, with another key id
@@ -514,7 +520,9 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static ParticipantPublicKeys keysOfOthers(IssuerSignatureProtectedHeader header) throws Exception {
 		ParticipantMetadata participant = participantWithAnotherKey(Long.parseLong(header.getIid()), header.getKid() + "-other", header.getAlg());
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	// the key id of the issuer key of the card, with a key of a type which MTS1 does not have
@@ -528,7 +536,9 @@ public class CardReadingFullSuiteIntegrationTest {
 				.organisationName("Unusable key")
 				.mtbPublicKeys(Collections.singletonList(key));
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	private static ParticipantMetadata participantWithAnotherKey(long pid, String kid, String alg) throws Exception {
