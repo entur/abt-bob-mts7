@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -29,6 +30,7 @@ import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exc
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
@@ -263,10 +265,14 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertThrown("without iid", InvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerId(null)));
 		assertThrown("without kid", InvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withKeyId(null)));
 
-		// MTS7 has RSA keys of 2048 bits
-		KeyPair shortKeyPair = TestIssuer.generateRsaKeyPair(1024, new SecureRandom());
+		// MTS7 has RSA keys of 2048 bits. The certificate names a modulus of 1024 bits; no such key is made, as the key of the card is rejected before
+		// anything is verified with it.
+		TokenPublicKey shortKey = new TokenPublicKey();
+		shortKey.setKty("RSA");
+		shortKey.setN(TestIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
+		shortKey.setE(TestIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
 		assertThrown("RSA key of 1024 bits", NonCompliantIccKeyInvalidCardMts7Exception.class,
-				() -> card(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(shortKeyPair)));
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withTokenPublicKey(shortKey)));
 	}
 
 	@Test

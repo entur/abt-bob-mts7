@@ -73,7 +73,7 @@ public class TestIssuer {
 	 */
 
 	public static TestIssuer rsa(long issuerId, String keyId, SecureRandom random) {
-		return new TestIssuer(issuerId, keyId, generateRsaKeyPair(RSA_BITS, random), random);
+		return new TestIssuer(issuerId, keyId, generateRsaKeyPair(random), random);
 	}
 
 	/**
@@ -110,19 +110,19 @@ public class TestIssuer {
 	}
 
 	public static KeyPair generateRsaKeyPair() {
-		return generateRsaKeyPair(RSA_BITS, new SecureRandom());
+		return generateRsaKeyPair(new SecureRandom());
 	}
 
 	/**
-	 * @param bits   the length of the modulus; MTS7 has 2048
 	 * @param random where the key pair comes from
-	 * @return a new RSA key pair
+	 * @return a new RSA key pair of 2048 bits, as MTS7 has. For a card whose key is of another length, give the resources a token public key with such a
+	 *         modulus: it needs no key pair, as the key is rejected before anything is verified with it.
 	 */
 
-	public static KeyPair generateRsaKeyPair(int bits, SecureRandom random) {
+	public static KeyPair generateRsaKeyPair(SecureRandom random) {
 		try {
 			KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-			generator.initialize(bits, random);
+			generator.initialize(RSA_BITS, random);
 			return generator.generateKeyPair();
 		} catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);
@@ -175,7 +175,7 @@ public class TestIssuer {
 	 */
 
 	public TestIssuer impostor() {
-		return new TestIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(RSA_BITS, random), random);
+		return new TestIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(random), random);
 	}
 
 	/**
