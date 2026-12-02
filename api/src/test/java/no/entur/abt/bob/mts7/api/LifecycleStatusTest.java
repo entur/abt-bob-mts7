@@ -1,6 +1,5 @@
-package no.entur.abt.bob.mts7.core;
+package no.entur.abt.bob.mts7.api;
 
-import no.entur.abt.bob.mts7.api.LifecycleStatus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
