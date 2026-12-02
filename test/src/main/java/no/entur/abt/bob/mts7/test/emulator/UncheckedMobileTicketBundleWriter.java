@@ -1,6 +1,8 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
 
@@ -55,6 +57,61 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 			}
 			generator.writeEndObject();
 		});
+	}
+
+	/**
+	 * Encode the MTB Container: a map with the major version (v), if there is one, and the Issuer Signed Ticket Bundle (p), which is an array of the
+	 * elements, each as a byte string.
+	 *
+	 * @param majorVersion                the major version, or null for a container without one
+	 * @param elements                    the CBOR encoded elements: the signed elements, and the issuer signature
+	 * @param longerElementLengthEncoding whether the second element (the Ticket Bundle) gets a longer length encoding than it needs: a length in a byte
+	 *                                    of its own, although it fits in the first byte. That is valid CBOR for the same content.
+	 * @return the CBOR encoded MTB
+	 */
+
+	byte[] writeContainer(String majorVersion, byte[][] elements, boolean longerElementLengthEncoding) {
+		if (elements.length > 23) {
+			throw new IllegalArgumentException("Expected at most 23 elements");
+		}
+		ByteArrayOutputStream p = new ByteArrayOutputStream();
+		// an array, with its length in the first byte
+		p.write(0x80 | elements.length);
+		for (int i = 0; i < elements.length; i++) {
+			writeByteString(p, elements[i], longerElementLengthEncoding && i == 1);
+		}
+		byte[] array = p.toByteArray();
+
+		return encode(generator -> {
+			generator.writeStartObject(elements, majorVersion != null ? 2 : 1);
+			if (majorVersion != null) {
+				// a byte string with the CBOR encoded text
+				byte[] text = majorVersion.getBytes(StandardCharsets.UTF_8);
+				ByteArrayOutputStream v = new ByteArrayOutputStream();
+				v.write(0x60 | text.length);
+				v.write(text, 0, text.length);
+
+				generator.writeFieldName("v");
+				generator.writeBinary(v.toByteArray());
+			}
+			generator.writeFieldName("p");
+			generator.writeBinary(array);
+			generator.writeEndObject();
+		});
+	}
+
+	private static void writeByteString(ByteArrayOutputStream out, byte[] value, boolean longerLengthEncoding) {
+		if (value.length < 24 && !longerLengthEncoding) {
+			out.write(0x40 | value.length);
+		} else if (value.length < 256) {
+			out.write(0x58);
+			out.write(value.length);
+		} else {
+			out.write(0x59);
+			out.write(value.length >>> 8);
+			out.write(value.length);
+		}
+		out.write(value, 0, value.length);
 	}
 
 	@Override

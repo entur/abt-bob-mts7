@@ -169,11 +169,13 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 				() -> card(Mts7CardResources.newBuilder(rsaIssuer).withSigner(rsaIssuer.impostor())));
 
 		// the certificate was changed after it was signed: the last byte of it is of the issuer signature
-		assertThrown("changed signature", TrustChainInvalidCardMts7Exception.class, () -> {
-			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).build();
-			byte[] changed = resources.getMobileTicketBundle();
-			changed[changed.length - 1] ^= 0x01;
-			return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(bundle -> bundle.valid(changed)).build();
+		assertThrown("changed signature", TrustChainInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withChangedIssuerSignature()));
+
+		// or the card returns another certificate than its own: here one of another card, which it does not have the private key for
+		assertThrown("certificate of another card", KeyPairInvalidCardMts7Exception.class, () -> {
+			byte[] other = Mts7CardResources.newBuilder(ecIssuer).build().getMobileTicketBundle();
+			return EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build()).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
 		});
 
 		// an issuer key which the verifier has not heard of, while it has keys

@@ -54,7 +54,7 @@ No card keeps the reader busy for ever: the reader stops asking a card which nev
 | --- | --- | --- | --- |
 | `fileManagementData()` | `FileManagementDataSelectApplication` (the default) | Returns the File Management Data, with its application-related data | Verified |
 | `empty()` | `EmptySelectApplication` | Returns nothing but success, which MTS7 allows; the reader asks for the application-related data | Verified |
-| `malformed(response)` | `MalformedSelectApplication` | Returns a response which is not well-formed; the reader asks for the application-related data, which makes up for it | Verified |
+| `malformed()` | `MalformedSelectApplication` | Returns a response which is not well-formed; the reader asks for the application-related data, which makes up for it | Verified |
 | `incomplete()` | `IncompleteSelectApplication` | Says that there is more, but never returns it; the reader asks for the application-related data, which makes up for it | Verified |
 | `withoutApplicationIdentifier()` | `WithoutApplicationIdentifierSelectApplication` | Returns application-related data without an application identifier | `InvalidCardMts7Exception` |
 | `wrongLe()` | `WrongLeSelectApplication` | Asks for another Le, then rejects that length | `UnableToSelectApplicationException` |
@@ -111,14 +111,14 @@ The card signs the challenge of the reader.
 
 ### The certificate
 
-What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by having the card return other bytes than `resources.getMobileTicketBundle()`: `withGetMobileTicketBundle(mtb -> mtb.valid(changed))`.
+What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. For any other change to a certificate after it was signed, have the card return other bytes than `resources.getMobileTicketBundle()`: `withGetMobileTicketBundle(mtb -> mtb.valid(changed))`.
 
 | How | The certificate | Outcome |
 | --- | --- | --- |
 | `withSigner(issuer.impostor())` | Signed by someone else than the issuer which it names | `TrustChainInvalidCardMts7Exception` |
-| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
-| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
-| `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
+| `withChangedIssuerSignature()` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
+| `withLongerElementLengthEncoding()` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
+| `withMajorVersion("2")`, `withMajorVersion(null)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
 | `withKeyId(..)` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withIssuerId(..)` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withoutAlgorithm()`, `withoutTokenPublicKey()`, `withIssuerId(null)`, `withKeyId(null)` | Signed by the issuer, without something which MTS1 requires | `InvalidCardMts7Exception` (`NonCompliantIccKeyInvalidCardMts7Exception` without the token public key) |

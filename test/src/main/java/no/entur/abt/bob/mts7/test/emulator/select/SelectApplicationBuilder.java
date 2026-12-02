@@ -49,9 +49,19 @@ public class SelectApplicationBuilder {
 	}
 
 	/**
+	 * Sabotage: the card returns a response which is not well-formed.
+	 *
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder malformed() {
+		return malformed(null);
+	}
+
+	/**
 	 * Sabotage: the card returns a response of its own, for example one which is not well-formed.
 	 *
-	 * @param response the response APDU
+	 * @param response the response APDU, or null for one which is not well-formed
 	 * @return this builder
 	 */
 
@@ -140,7 +150,7 @@ public class SelectApplicationBuilder {
 		case EMPTY:
 			return new EmptySelectApplication();
 		case MALFORMED:
-			return new MalformedSelectApplication(response);
+			return response != null ? new MalformedSelectApplication(response) : new MalformedSelectApplication();
 		case WITHOUT_APPLICATION_IDENTIFIER:
 			return new WithoutApplicationIdentifierSelectApplication();
 		case INCOMPLETE:

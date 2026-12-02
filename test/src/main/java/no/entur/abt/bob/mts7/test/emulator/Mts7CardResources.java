@@ -27,7 +27,9 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}), or none
  * ({@linkplain Builder#withoutAlgorithm()}, {@linkplain Builder#withoutTokenPublicKey()}).</li>
  * </ul>
- * A certificate which was changed after it was signed is not made here: give the handler which returns the MTB other bytes than
+ * And for what the issuer signature does not protect: another major version, or none ({@linkplain Builder#withMajorVersion(String)}), an element with a
+ * longer length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
+ * ({@linkplain Builder#withChangedIssuerSignature()}). For any other change after signing, have the card return other bytes than
  * {@linkplain #getMobileTicketBundle()}.
  */
 
@@ -55,6 +57,9 @@ public class Mts7CardResources {
 		private TokenPublicKey tokenPublicKey;
 		private boolean withoutTokenPublicKey;
 		private SecureRandom random = new SecureRandom();
+		private String majorVersion = MobileTicketBundle.MAJOR_VERSION;
+		private boolean longerElementLengthEncoding;
+		private boolean changedIssuerSignature;
 		private byte[] applicationIdentifier;
 		private Integer lifecycleStatus = 0x00;
 		private String keyType;
@@ -158,6 +163,42 @@ public class Mts7CardResources {
 
 		public Builder withoutTokenPublicKey() {
 			this.withoutTokenPublicKey = true;
+			return this;
+		}
+
+		/**
+		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it,
+		 * and stays valid.
+		 *
+		 * @param majorVersion the major version, by default 1, or null for an MTB without one
+		 * @return this builder
+		 */
+
+		public Builder withMajorVersion(String majorVersion) {
+			this.majorVersion = majorVersion;
+			return this;
+		}
+
+		/**
+		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements
+		 * as they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withLongerElementLengthEncoding() {
+			this.longerElementLengthEncoding = true;
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate was changed after it was signed. Here it is the issuer signature itself which is changed, by one bit.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withChangedIssuerSignature() {
+			this.changedIssuerSignature = true;
 			return this;
 		}
 
@@ -269,7 +310,7 @@ public class Mts7CardResources {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : TestIssuer.generateEcKeyPair(random);
 
 			// the header is written as it is, also if it is not as specified
-			MobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
+			UncheckedMobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
 
 			IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
 			if (!withoutAlgorithm) {
@@ -295,7 +336,12 @@ public class Mts7CardResources {
 			byte[][] signedElements = { encodedHeader, MobileTicketBundleWriter.emptyTicketBundle() };
 			byte[] signature = signer.sign(writer.writeSignedData(signedElements));
 
-			byte[] mtb = writer.write(new MobileTicketBundle(signedElements, signature, header));
+			if (changedIssuerSignature) {
+				signature[signature.length - 1] ^= 0x01;
+			}
+
+			byte[] mtb = writer.writeContainer(majorVersion, new byte[][] { signedElements[0], signedElements[1], signature },
+					longerElementLengthEncoding);
 
 			return new Mts7CardResources(this, keyPair, mtb);
 		}

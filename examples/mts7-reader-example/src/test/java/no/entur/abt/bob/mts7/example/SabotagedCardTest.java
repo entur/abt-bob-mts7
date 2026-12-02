@@ -10,7 +10,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,7 +28,6 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Every sabotage of the emulated card, one at a time, on a card which is otherwise valid: what happens when it is read on the backend, where everything is
@@ -132,17 +130,6 @@ public class SabotagedCardTest {
 		return EmulatedMts7Card.newBuilder(resources());
 	}
 
-	/**
-	 * @return a card which returns another MTB than the one which was signed
-	 */
-
-	private static EmulatedMts7Card cardWithMobileTicketBundle(UnaryOperator<byte[]> change) {
-		Mts7CardResources resources = resources();
-		byte[] mtb = change.apply(resources.getMobileTicketBundle());
-
-		return EmulatedMts7Card.newBuilder(resources).withGetMobileTicketBundle(bundle -> bundle.valid(mtb)).build();
-	}
-
 	@Test
 	public void testValidCard() throws Exception {
 		assertCases(both("valid", () -> card(resources()), VERIFIED));
@@ -155,9 +142,7 @@ public class SabotagedCardTest {
 				both("EmptySelectApplication", () -> card().withSelectApplication(select -> select.empty()).build(), VERIFIED),
 				// made up for by the application-related data which the card returns when asked
 				both("MalformedSelectApplication",
-						() -> card().withSelectApplication(select -> select.malformed(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
-								.build(),
-						VERIFIED),
+						() -> card().withSelectApplication(select -> select.malformed()).build(), VERIFIED),
 				both("IncompleteSelectApplication", () -> card().withSelectApplication(select -> select.incomplete()).build(), VERIFIED),
 				both("WithoutApplicationIdentifierSelectApplication",
 						() -> card().withSelectApplication(select -> select.withoutApplicationIdentifier()).build(), INVALID),
@@ -259,18 +244,16 @@ public class SabotagedCardTest {
 		assertCases(
 				// forged: not signed by the issuer which it names
 				both("signed by an impostor", () -> card(Mts7CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build()), TRUST_CHAIN),
-				both("changed after it was signed", () -> cardWithMobileTicketBundle(mtb -> {
-					// the last byte is of the issuer signature
-					mtb[mtb.length - 1] ^= 0x01;
-					return mtb;
-				}), TRUST_CHAIN),
+				both("changed after it was signed", () -> card(Mts7CardResources.newBuilder(issuer).withChangedIssuerSignature().build()),
+						TRUST_CHAIN),
 				// valid CBOR, but an element is encoded with a longer length than needed, so what the issuer signed cannot be reproduced
-				both("element with a longer length encoding", () -> cardWithMobileTicketBundle(SabotagedCardTest::longerLengthEncoding),
+				both("element with a longer length encoding",
+						() -> card(Mts7CardResources.newBuilder(issuer).withLongerElementLengthEncoding().build()),
 						"UnsupportedElementEncodingMts7Exception"),
 				// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect
 				// it: it can be changed, or left out, in the certificate of a valid card
-				both("another major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A26176426132")), INVALID),
-				both("without a major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A1")), INVALID),
+				both("another major version", () -> card(Mts7CardResources.newBuilder(issuer).withMajorVersion("2").build()), INVALID),
+				both("without a major version", () -> card(Mts7CardResources.newBuilder(issuer).withMajorVersion(null).build()), INVALID),
 				// from an issuer, or with a key, which the verifier has not heard of, while it has keys
 				both("unknown key id", () -> card(Mts7CardResources.newBuilder(issuer).withKeyId("10:2").build()), UNKNOWN_ISSUER_KEY),
 				both("unknown issuer", () -> card(Mts7CardResources.newBuilder(issuer).withIssuerId("12").build()), UNKNOWN_ISSUER_KEY),
@@ -307,34 +290,6 @@ public class SabotagedCardTest {
 								.withInternalAuthenticate(authenticate -> authenticate.lost())
 								.build(),
 						LOST, INVALID + suppressed));
-	}
-
-	// The Ticket Bundle element, a byte string of one byte (41 A0), with its length in a byte of its own (58 01 A0): the same content, and valid CBOR.
-	// The byte string which holds the elements (p) is then one byte longer.
-	private static byte[] longerLengthEncoding(byte[] mtb) {
-		String hex = ByteArrayHexStringConverter.toHexString(mtb).toUpperCase();
-		int element = hex.indexOf("41A05840");
-		// after the major version, and the name of p (61 70): the length of p, in one byte (58) or two (59)
-		int p = "A261764261316170".length();
-		if (element == -1 || !hex.startsWith("A261764261316170")) {
-			throw new IllegalArgumentException(hex);
-		}
-		hex = hex.substring(0, element) + "5801A0" + hex.substring(element + 4);
-
-		int digits = hex.startsWith("59", p) ? 4 : 2;
-		int length = Integer.parseInt(hex.substring(p + 2, p + 2 + digits), 16) + 1;
-		hex = hex.substring(0, p + 2) + String.format("%0" + digits + "X", length) + hex.substring(p + 2 + digits);
-
-		return ByteArrayHexStringConverter.hexStringToByteArray(hex);
-	}
-
-	// the start of the MTB Container: a map with the major version (v) first
-	private static byte[] replaceStart(byte[] mtb, String start, String replacement) {
-		String hex = ByteArrayHexStringConverter.toHexString(mtb).toUpperCase();
-		if (!hex.startsWith(start)) {
-			throw new IllegalArgumentException(hex);
-		}
-		return ByteArrayHexStringConverter.hexStringToByteArray(replacement + hex.substring(start.length()));
 	}
 
 	private static void assertCases(Case... cases) {
