@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.example;
 
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
@@ -15,47 +16,54 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testValid() throws Exception {
 		// what a valid card does, and the default
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.valid())
-				.build()).isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testWrongLength() throws Exception {
 		// the card rejects every length
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.wrongLength())
-						.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+						.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testIncomplete() throws Exception {
 		// the card says that there is more, but never returns it
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.incomplete())
-						.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+						.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.endless())
-						.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+						.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testLost() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.lost())
-				.build()).isLost();
+				.build();
+
+		assertThat(card).isLostBothWays(verifier);
 	}
 }

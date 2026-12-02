@@ -1,7 +1,8 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -54,20 +55,22 @@ public class EmulatedMts7CardSabotageTest {
 
 	@Test
 	public void testForgedCardWhichReturnsNoSignatureIsToBlameForItsCertificate() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build())
-				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(TrustChainInvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
 	public void testCardWithKeyWhichIsNotAsSpecifiedAndNoSignatureIsToBlameForItsCertificate() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build())
-				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
 	}
 
 	// a card which answers the reader with something else than its signature is to blame for that answer
@@ -75,20 +78,22 @@ public class EmulatedMts7CardSabotageTest {
 	@Test
 	public void testForgedCardWhichRejectsEveryLengthOfItsSignatureIsToBlameForThat() throws Exception {
 		// the reader does not get as far as the verifier: the card is to blame, but not as forged
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testForgedCardWhoseSignatureNeverComesIsToBlameForThat() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	// a card which stops responding
@@ -97,13 +102,14 @@ public class EmulatedMts7CardSabotageTest {
 	public void testForgedCardWhichStopsRespondingBeforeItsCertificateIsReadIsNotToBlame() throws Exception {
 		// a card without extended length, which returns its MTB in parts of 50 bytes, and stops responding at the second GET RESPONSE: nothing
 		// which was read shows that it is forged
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withExtendedLength(false)
 				.withMaximumResponseLength(50)
 				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
-				.build())
-				.isLost();
+				.build();
+
+		assertThat(card).isLostBothWays(verifier);
 	}
 
 	@Test
@@ -143,11 +149,12 @@ public class EmulatedMts7CardSabotageTest {
 	@Test
 	public void testClonedCardWithoutApplicationIdentifierIsToBlameForItsSignature() throws Exception {
 		// the signature is checked before the application-related data
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build())
-				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
 	}
 
 	// a card which changes between reads

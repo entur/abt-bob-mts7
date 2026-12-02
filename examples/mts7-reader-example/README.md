@@ -16,16 +16,21 @@ These tests read cards which sabotage the reading, or which are forged or cloned
 | `InvalidCertificateTest` | What is wrong with its certificate |
 | `InvalidCardWhichStopsRespondingTest` | A card which is not valid, and stops responding |
 
-They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and an `EmulatedMts7CardVerifier`, which reads a card in both ways: with `VerifyMts7CardFactory` on the backend and `InFlightMts7CardFactory` on the device. It gives the two to the assertions of the `test` module, which cannot read a card itself. A test asserts with AssertJ, on a new card for each way of reading it:
+They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and an `EmulatedMts7CardVerifier`, which reads a card in both ways: with `VerifyMts7CardFactory` on the backend and `InFlightMts7CardFactory` on the device. A test builds a card and asserts with AssertJ how it is judged both ways:
 
 ```java
-verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
         .withInternalAuthenticate(authenticate -> authenticate.cloned())
-        .build())
-        .blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+        .build();
+
+assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
 ```
 
-The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). The `test` module also has assertions on what a verifier returns: `Mts7CardAssertions.assertThat(verified)`. It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+The card is read on the backend, and a copy of it, as it was built, on the device: a card keeps track of what it has been asked, also from one read to the next.
+
+The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+
+The assertions are in the package `no.entur.abt.bob.mts7.test.assertions`: `EmulatedMts7CardAssertions` on an emulated card and on how reading it went, and `Mts7CardAssertions` on what a verifier returns. Reading a card needs `core` and `reader`, which the `test` module cannot depend on, so the test gives the assertions a `BothWaysMts7CardVerifier`, as `EmulatedMts7CardVerifier` is.
 
 A card is built in one chain: first what it has (its key pair, its certificate, its application-related data, and how long its responses are), then what it does for each command which a reader sends, chosen from the known implementations. What is not chosen is what a valid card has and does:
 

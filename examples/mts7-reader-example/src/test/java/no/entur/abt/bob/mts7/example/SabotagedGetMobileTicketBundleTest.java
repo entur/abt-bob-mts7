@@ -1,7 +1,8 @@
 package no.entur.abt.bob.mts7.example;
 
-import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
 
 import org.junit.jupiter.api.Test;
 
@@ -19,88 +20,103 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 	@Test
 	public void testValid() throws Exception {
 		// what a valid card does, and the default
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.valid())
-				.build()).isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testResponseChaining() throws Exception {
 		// a card without extended length, which returns its MTB in parts of 50 bytes
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withExtendedLength(false)
 				.withMaximumResponseLength(50)
-				.build()).isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testRetried() throws Exception {
 		// valid: the card rejects the first length, and returns its MTB when the reader asks again
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.retried())
-				.build()).isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testNullBundle() throws Exception {
 		// CBOR null as the MTB
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.nullBundle())
-				.build())
-				.blamesTheCardWith(InvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
 	public void testWrongLength() throws Exception {
 		// the card rejects every length
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testWrongLe() throws Exception {
 		// the card asks for another Le, and then rejects that length
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLe())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testIncomplete() throws Exception {
 		// the first 100 bytes, and that there is more, but the rest never comes
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.incomplete(100))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.endless())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testLost() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
-				.build()).isLost();
+				.build();
+
+		assertThat(card).isLostBothWays(verifier);
 	}
 
 	@Test
 	public void testLostInTheMiddle() throws Exception {
 		// a card without extended length, which returns its MTB in parts of 50 bytes, and stops responding at the second GET RESPONSE
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withExtendedLength(false)
 				.withMaximumResponseLength(50)
 				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
-				.build()).isLost();
+				.build();
+
+		assertThat(card).isLostBothWays(verifier);
 	}
 
 	@Test

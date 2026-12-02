@@ -1,8 +1,8 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

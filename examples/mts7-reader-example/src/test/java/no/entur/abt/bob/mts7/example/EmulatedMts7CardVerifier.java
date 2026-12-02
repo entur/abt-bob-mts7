@@ -4,7 +4,6 @@ import java.security.SecureRandom;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
@@ -12,8 +11,8 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.reader.InFlightMts7Card;
 import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
+import no.entur.abt.bob.mts7.test.assertions.BothWaysMts7CardVerifier;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.ReadBothWaysAssert;
 
 /**
  * For the tests: reads and verifies emulated cards in both of the ways which the library offers, with the trust chain: on the backend, where everything is read first and
@@ -22,17 +21,18 @@ import no.entur.abt.bob.mts7.test.emulator.ReadBothWaysAssert;
  * <pre>
  * EmulatedMts7CardVerifier verifier = new EmulatedMts7CardVerifier(keys);
  *
- * verifier.assertThatCard(() -&gt; EmulatedMts7Card.newBuilder(issuer)
+ * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
  * 		.withInternalAuthenticate(authenticate -&gt; authenticate.cloned())
- * 		.build())
- * 		.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+ * 		.build();
+ *
+ * assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
  * </pre>
  *
  * The processors of the device run on threads of the verifier, which are stopped by {@linkplain #close()}. The tests of the reader module have the same
  * class, with more.
  */
 
-public class EmulatedMts7CardVerifier implements AutoCloseable {
+public class EmulatedMts7CardVerifier implements BothWaysMts7CardVerifier, AutoCloseable {
 
 	private final ParticipantPublicKeys keys;
 	private final ExecutorService executor;
@@ -52,17 +52,6 @@ public class EmulatedMts7CardVerifier implements AutoCloseable {
 	}
 
 	/**
-	 * Assertions on a card which is read and verified on the backend and on the device. A card is read once, so the card is created for each.
-	 *
-	 * @param card creates the card
-	 * @return the assertions
-	 */
-
-	public ReadBothWaysAssert assertThatCard(Supplier<EmulatedMts7Card> card) {
-		return new ReadBothWaysAssert(card, this::verifyOnBackend, this::verifyOnDevice);
-	}
-
-	/**
 	 * Read everything of a card, as a reader does, then verify it, as a backend does.
 	 *
 	 * @param card the card
@@ -70,6 +59,7 @@ public class EmulatedMts7CardVerifier implements AutoCloseable {
 	 * @throws Exception if the card could not be read, or is not verified
 	 */
 
+	@Override
 	public Mts7Card verifyOnBackend(EmulatedMts7Card card) throws Exception {
 		return new VerifyMts7CardFactory(keys).create(card.read());
 	}
@@ -83,6 +73,7 @@ public class EmulatedMts7CardVerifier implements AutoCloseable {
 	 *                   {@linkplain ExecutionException}, and is thrown without it.
 	 */
 
+	@Override
 	public Mts7Card verifyOnDevice(EmulatedMts7Card card) throws Exception {
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor), new SecureRandom());
 		try {

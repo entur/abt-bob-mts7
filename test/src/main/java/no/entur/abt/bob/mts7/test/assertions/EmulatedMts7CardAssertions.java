@@ -1,9 +1,9 @@
-package no.entur.abt.bob.mts7.test.emulator;
-
-import java.util.function.Supplier;
+package no.entur.abt.bob.mts7.test.assertions;
 
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 
 /**
  * Where the assertions for tests which read an {@linkplain EmulatedMts7Card} start: on the card itself, after it was read, and on how reading it went.
@@ -12,6 +12,8 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
  * assertThatRead(() -&gt; factory.create(card.read())).blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
  *
  * assertThat(card).hasStoppedTheReader();
+ *
+ * assertThat(card).isVerifiedBothWays(verifier);
  * </pre>
  *
  * That a card is verified is not among them: what a verifier returns is not known here.
@@ -37,19 +39,6 @@ public final class EmulatedMts7CardAssertions {
 
 	public static Mts7CardReadAssert assertThatRead(ThrowingCallable read) {
 		return new Mts7CardReadAssert(Assertions.catchThrowable(read));
-	}
-
-	/**
-	 * Read and verify a card in both of the ways which the library offers, for assertions on how it went.
-	 *
-	 * @param card      creates the card, as a card is read once
-	 * @param onBackend reads everything of a card, then verifies it
-	 * @param onDevice  verifies a card while it is read
-	 * @return the assertions
-	 */
-
-	public static ReadBothWaysAssert assertThatCard(Supplier<EmulatedMts7Card> card, Mts7CardVerification onBackend, Mts7CardVerification onDevice) {
-		return new ReadBothWaysAssert(card, onBackend, onDevice);
 	}
 
 	private EmulatedMts7CardAssertions() {

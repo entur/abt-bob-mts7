@@ -1,14 +1,19 @@
-package no.entur.abt.bob.mts7.test.emulator;
+package no.entur.abt.bob.mts7.test.assertions;
 
 import java.util.Arrays;
 
 import org.assertj.core.api.AbstractAssert;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.test.SimulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
- * Assertions on an {@linkplain EmulatedMts7Card} after it was read: what it got from the reader, and what it returned.
+ * Assertions on an {@linkplain EmulatedMts7Card}: what it got from the reader and what it returned, after it was read, and how it is judged when it is read
+ * and verified in both of the ways which the library offers.
  */
 
 public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAssert, EmulatedMts7Card> {
@@ -139,6 +144,101 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 			failWithMessage("Expected the longest response of the card to be %s bytes, but it was %s", length, longest);
 		}
 		return this;
+	}
+
+	/**
+	 * The card is verified, with its trust chain, on the backend and on the device. The card is read on the backend, and a {@linkplain EmulatedMts7Card#copy()
+	 * copy} of it on the device, so that both reads find the card as it was built. Each time, the reader must stop asking, whatever the card answers.
+	 *
+	 * @param verifier reads and verifies the card in each way
+	 * @return this
+	 */
+
+	public EmulatedMts7CardAssert isVerifiedBothWays(BothWaysMts7CardVerifier verifier) {
+		isNotNull();
+		EmulatedMts7Card onDevice = actual.copy();
+
+		int commands = actual.getCommands().size();
+		Mts7Card backend = verify("backend", () -> verifier.verifyOnBackend(actual));
+		hasStoppedTheReader("backend", actual, commands);
+		Mts7CardAssertions.assertThat(backend)
+				.as("on the backend")
+				.isVerified();
+
+		Mts7Card device = verify("device", () -> verifier.verifyOnDevice(onDevice));
+		hasStoppedTheReader("device", onDevice, 0);
+		Mts7CardAssertions.assertThat(device)
+				.as("on the device")
+				.isVerified();
+		return this;
+	}
+
+	/**
+	 * The card is to blame, on the backend and on the device, with exactly this exception. The card is read on the backend, and a
+	 * {@linkplain EmulatedMts7Card#copy() copy} of it on the device. Each time, the reader must stop asking, whatever the card answers.
+	 *
+	 * @param expected the problem on the card side
+	 * @param verifier reads and verifies the card in each way
+	 * @return this
+	 */
+
+	public EmulatedMts7CardAssert isBlamedBothWaysWith(Class<? extends InvalidCardMts7Exception> expected, BothWaysMts7CardVerifier verifier) {
+		isNotNull();
+		EmulatedMts7Card onDevice = actual.copy();
+
+		int commands = actual.getCommands().size();
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnBackend(actual))
+				.as("on the backend")
+				.blamesTheCardWith(expected);
+		hasStoppedTheReader("backend", actual, commands);
+
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+				.as("on the device")
+				.blamesTheCardWith(expected);
+		hasStoppedTheReader("device", onDevice, 0);
+		return this;
+	}
+
+	/**
+	 * The card stops responding, on the backend and on the device: the reader cannot tell it from a card which was taken away, so nobody is to blame. The card
+	 * is read on the backend, and a {@linkplain EmulatedMts7Card#copy() copy} of it on the device.
+	 *
+	 * @param verifier reads and verifies the card in each way
+	 * @return this
+	 */
+
+	public EmulatedMts7CardAssert isLostBothWays(BothWaysMts7CardVerifier verifier) {
+		isNotNull();
+		EmulatedMts7Card onDevice = actual.copy();
+
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnBackend(actual))
+				.as("on the backend")
+				.isLost();
+
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+				.as("on the device")
+				.isLost();
+		return this;
+	}
+
+	private interface Verification {
+
+		Mts7Card verify() throws Exception;
+	}
+
+	private static Mts7Card verify(String way, Verification verification) {
+		try {
+			return verification.verify();
+		} catch (Exception e) {
+			throw new AssertionError("Expected the card to be verified on the " + way + ", but got " + e, e);
+		}
+	}
+
+	private void hasStoppedTheReader(String way, EmulatedMts7Card card, int commandsBefore) {
+		int commands = card.getCommands().size() - commandsBefore;
+		if (commands > MAXIMUM_COMMANDS) {
+			failWithMessage("Expected the reader to stop asking within %s commands on the %s, but the card got %s", MAXIMUM_COMMANDS, way, commands);
+		}
 	}
 
 	private static String hex(byte[] bytes) {

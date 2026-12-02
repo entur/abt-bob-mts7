@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.test.emulator;
+package no.entur.abt.bob.mts7.test.assertions;
 
 import java.io.IOException;
 
@@ -6,6 +6,7 @@ import org.assertj.core.api.AbstractThrowableAssert;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 
 /**
  * Assertions on how reading and verifying a card went, when the card was not verified: who is to blame. What was thrown is the subject, so the assertions

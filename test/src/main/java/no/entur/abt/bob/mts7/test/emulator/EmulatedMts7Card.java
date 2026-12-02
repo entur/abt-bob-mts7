@@ -420,6 +420,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		private GetMobileTicketBundle getMobileTicketBundle;
 		private InternalAuthenticate internalAuthenticate;
 
+		// what was chosen, so that a copy of the card can choose the same, with handlers of its own
+		private final List<Consumer<HandlersBuilder>> choices = new ArrayList<>();
+
 		HandlersBuilder(Mts7CardResources resources) {
 			this.resources = resources;
 		}
@@ -433,6 +436,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			SelectApplicationBuilder builder = new SelectApplicationBuilder(resources);
 			selectApplication.accept(builder);
 			this.selectApplication = builder.build();
+			choices.add(handlers -> handlers.withSelectApplication(selectApplication));
 			return this;
 		}
 
@@ -445,6 +449,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			GetApplicationRelatedDataBuilder builder = new GetApplicationRelatedDataBuilder(resources);
 			getApplicationRelatedData.accept(builder);
 			this.getApplicationRelatedData = builder.build();
+			choices.add(handlers -> handlers.withGetApplicationRelatedData(getApplicationRelatedData));
 			return this;
 		}
 
@@ -457,6 +462,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			GetMobileTicketBundleBuilder builder = new GetMobileTicketBundleBuilder(resources);
 			getMobileTicketBundle.accept(builder);
 			this.getMobileTicketBundle = builder.build();
+			choices.add(handlers -> handlers.withGetMobileTicketBundle(getMobileTicketBundle));
 			return this;
 		}
 
@@ -469,6 +475,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			InternalAuthenticateBuilder builder = new InternalAuthenticateBuilder(resources);
 			internalAuthenticate.accept(builder);
 			this.internalAuthenticate = builder.build();
+			choices.add(handlers -> handlers.withInternalAuthenticate(internalAuthenticate));
 			return this;
 		}
 
@@ -478,10 +485,13 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		public EmulatedMts7Card build() {
 			// what was not chosen is what a valid card does
-			return new EmulatedMts7Card(resources, selectApplication != null ? selectApplication : new SelectApplicationBuilder(resources).build(),
+			EmulatedMts7Card card = new EmulatedMts7Card(resources,
+					selectApplication != null ? selectApplication : new SelectApplicationBuilder(resources).build(),
 					getApplicationRelatedData != null ? getApplicationRelatedData : new GetApplicationRelatedDataBuilder(resources).build(),
 					getMobileTicketBundle != null ? getMobileTicketBundle : new GetMobileTicketBundleBuilder(resources).build(),
 					internalAuthenticate != null ? internalAuthenticate : new InternalAuthenticateBuilder(resources).build());
+			card.choices = new ArrayList<>(choices);
+			return card;
 		}
 	}
 
@@ -497,6 +507,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	private final List<byte[]> commands = new ArrayList<>();
 	private final List<byte[]> responses = new ArrayList<>();
+
+	// what was chosen for each command when the card was built; null for a card which was not built with a builder
+	private List<Consumer<HandlersBuilder>> choices;
 
 	protected EmulatedMts7Card(Mts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
 			GetMobileTicketBundle getMobileTicketBundle, InternalAuthenticate internalAuthenticate) {
@@ -541,6 +554,28 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
 		return handler.command(command);
+	}
+
+	/**
+	 * A new card which is as this card was when it was built: the same resources (keys, certificate, application-related data), and handlers of its own
+	 * which have not been asked anything. A handler keeps track of what it has been asked, also from one read to the next, so a card which is to be
+	 * read again as it was the first time is copied.
+	 * <p>
+	 * What the copy shares with this card is what the options gave: the resources, which do not change when the card is read, and an object of the test,
+	 * such as a handler given to {@code handler(..)}.
+	 *
+	 * @return the copy
+	 */
+
+	public EmulatedMts7Card copy() {
+		if (choices == null) {
+			throw new IllegalStateException("Only a card which was built with a builder can be copied");
+		}
+		HandlersBuilder builder = new HandlersBuilder(resources);
+		for (Consumer<HandlersBuilder> choice : choices) {
+			choice.accept(builder);
+		}
+		return builder.build();
 	}
 
 	/**

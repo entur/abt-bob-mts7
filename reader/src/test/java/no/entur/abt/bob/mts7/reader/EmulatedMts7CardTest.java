@@ -1,8 +1,8 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -83,30 +83,34 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testEcCardFromEcIssuer() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer).build())
-				.isVerified();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testRsaCardFromEcIssuer() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testEcCardFromRsaIssuer() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(rsaIssuer).build())
-				.isVerified();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testRsaCardFromRsaIssuer() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(rsaIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withKeyPair(rsaCardKeyPair)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	// how a valid card is read
@@ -114,106 +118,117 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWithoutExtendedLength() throws Exception {
 		// the card rejects an extended Le, and the reader asks again with a short one
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withExtendedLength(false)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// parts of 50 bytes, with response chaining
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withExtendedLength(false)
 				.withMaximumResponseLength(50)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testRsaCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// the MTB of an RSA card from an RSA issuer is the longest
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(rsaIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.withMaximumResponseLength(100)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testCardWithoutFileManagementData() throws Exception {
 		// nothing but success to select application, so the reader asks for the application-related data
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.empty())
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testSelectApplicationResponseWithoutApplicationRelatedData() throws Exception {
 		// a File Control Information template, which is valid, but does not have the application-related data: the reader asks for it
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testEveryResponseInParts() throws Exception {
 		// a card may return any response with response chaining, not only its MTB
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.inParts(16))
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(16))
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testEveryResponseOfAnRsaCardInParts() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.withSelectApplication(select -> select.inParts(16))
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(16))
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testApplicationRelatedDataInParts() throws Exception {
 		// the application-related data, which the reader asks for when the select application response does not have it
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.inParts(4))
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
 		// the card says which Le to ask with, and the reader asks again
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testRsaCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLengthAndThenInParts() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20))
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	// the length encoding of the array of the Issuer Signed Ticket Bundle: the issuer signs the array in the same representation (MTS1 section 2.3). The
@@ -221,34 +236,38 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testArrayLengthInTwoBytes() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testArrayLengthInThreeBytes() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testArrayOfIndefiniteLength() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	@Test
 	public void testArrayOfIndefiniteLengthFromRsaIssuer() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(rsaIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
-				.build())
-				.isVerified();
+				.build();
+
+		assertThat(card).isVerifiedBothWays(verifier);
 	}
 
 	// what a card answers instead of what the reader asked for
@@ -256,91 +275,101 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testNoMobileTicketBundle() throws Exception {
 		// 6A88 (referenced data not found) to GET NEXT DATA: a card without an MTB, although it must have one
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testConditionsOfUseNotSatisfiedToInternalAuthenticate() throws Exception {
 		// 6985
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testFileNotFoundToSelectApplication() throws Exception {
 		// 6A82
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.statusWord(0x6A82))
-				.build())
-				.blamesTheCardWith(UnableToSelectApplicationException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
 	}
 
 	@Test
 	public void testNoApplicationRelatedData() throws Exception {
 		// 6A88 to GET DATA of the application-related data
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.statusWord(0x6A88))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testSelectApplicationResponseWithoutStatusWord() throws Exception {
 		// a single byte is what the card sent, so the card is to blame
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.withoutStatusWord())
-				.build())
-				.blamesTheCardWith(UnableToSelectApplicationException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
 	}
 
 	@Test
 	public void testApplicationRelatedDataWithoutStatusWord() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.withoutStatusWord())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testMobileTicketBundleWithoutStatusWord() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testSignatureWithoutStatusWord() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testTooManyPartsIsCardProblem() throws Exception {
 		// the reader gives up after 256 GET RESPONSE commands: the MTB of an RSA card, a byte at a time, takes more
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(1))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	@Test
 	public void testEndlessDataIsCardProblem() throws Exception {
 		// the card keeps returning 200 bytes of data, and that there is more: the reader gives up, also when what it gets looks like a response
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withGetMobileTicketBundle(mtb -> mtb.endless(200))
-				.build())
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
 	}
 
 	// certificates which the other tests do not have
@@ -348,36 +377,40 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testClonedRsaCard() throws Exception {
 		// the certificate of a card with an RSA key, without its private key
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build())
-				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
 	public void testCertificateWithoutIssuerId() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withIssuerId(null)
-				.build())
-				.blamesTheCardWith(InvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
 	public void testCertificateWithoutKeyId() throws Exception {
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyId(null)
-				.build())
-				.blamesTheCardWith(InvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
 	public void testShortApplicationIdentifier() throws Exception {
 		// an application identifier which is too short for the participant identifier and the serial
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withApplicationIdentifier(new byte[] { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x01 })
-				.build())
-				.blamesTheCardWith(InvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
 	}
 
 	// what a verifier reads from the card
@@ -602,10 +635,11 @@ public class EmulatedMts7CardTest {
 		// the card returns the certificate of another card of the same issuer, which it does not have the private key for
 		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getMobileTicketBundle();
 
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withGetMobileTicketBundle(mtb -> mtb.valid(other))
-				.build())
-				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test
@@ -617,10 +651,11 @@ public class EmulatedMts7CardTest {
 		shortKey.setN(EmulatedMts7CardIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
 		shortKey.setE(EmulatedMts7CardIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
 
-		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(ecIssuer)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withTokenPublicKey(shortKey)
-				.build())
-				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class);
+				.build();
+
+		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
 	}
 
 	@Test

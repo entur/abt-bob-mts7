@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.test;
+package no.entur.abt.bob.mts7.test.assertions;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 
