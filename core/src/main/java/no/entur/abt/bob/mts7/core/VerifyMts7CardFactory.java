@@ -232,7 +232,7 @@ public class VerifyMts7CardFactory {
 	 * @throws UnableToConstructThumbprintKeyException    if the thumbprint of the public key of the card could not be created, although the key could (a
 	 *                                                    problem with the verifier)
 	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced, so the
-	 *                                                    data which the issuer signed is not known (a problem with the verifier)
+	 *                                                    data which the issuer signed is not known (a problem on the card side)
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
 	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
@@ -255,11 +255,15 @@ public class VerifyMts7CardFactory {
 		try {
 			mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
 		} catch (UnsupportedElementEncodingException e) {
-			// valid CBOR, which this verifier cannot reproduce the signed data of: not the card's problem
+			// valid CBOR, but the signed data cannot be reproduced. Anyone can encode a certificate like that, so the card is to blame, as for
+			// any other certificate which cannot be verified
 			throw new UnsupportedElementEncodingMts7Exception(e);
 		} catch (IOException e) {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}
+
+		// the major version is outside what the issuer signed, so anyone can change it
+		VerifyKeyPairMts7CardFactory.checkMajorVersion(mobileTicketBundle);
 
 		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
 		if (header == null) {

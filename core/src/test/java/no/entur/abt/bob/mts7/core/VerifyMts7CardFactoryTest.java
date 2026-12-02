@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -358,13 +359,28 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
-	public void testElementEncodingWhichCannotBeReproducedIsNotInvalidCard() throws Exception {
-		// the data which the issuer signed is not known, so the card cannot be verified, but CBOR allows the encoding: a problem with the verifier
+	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
+		// the major version is outside what the issuer signed
+		for (String container : new String[] { "A26176426132", "A1" }) {
+			String getNextDataResponse = GET_NEXT_DATA_RESPONSE.replace("A26176426131", container);
+			assertNotEquals(GET_NEXT_DATA_RESPONSE, getNextDataResponse);
+
+			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()).create(card(getNextDataResponse, SIGNATURE_RESPONSE)),
+					container);
+			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
+		}
+	}
+
+	@Test
+	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
+		// the data which the issuer signed is not known, so the card cannot be verified. CBOR allows the encoding, but anyone can encode a certificate
+		// like that, so the card is to blame, and not the verifier
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
 
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> factory.create(card(UNSUPPORTED_ELEMENT_ENCODING_GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE)));
 		assertInstanceOf(UnsupportedElementEncodingException.class, e.getCause());
+		assertInstanceOf(InvalidCardMts7Exception.class, e);
 	}
 
 	@Test

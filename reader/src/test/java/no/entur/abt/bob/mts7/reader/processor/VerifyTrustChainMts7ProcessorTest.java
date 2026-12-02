@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -319,12 +320,25 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	}
 
 	@Test
-	public void testElementEncodingWhichCannotBeReproducedIsNotInvalidCard() throws Exception {
-		// a problem with the verifier, so the cause of an ExecutionException
-		ExecutionException e = assertThrows(ExecutionException.class,
+	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
+		// the major version is outside what the issuer signed
+		for (String container : new String[] { "A26176426132", "A1" }) {
+			String getNextDataResponse = GET_NEXT_DATA_RESPONSE.replace("A26176426131", container);
+			assertNotEquals(GET_NEXT_DATA_RESPONSE, getNextDataResponse);
+
+			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+					() -> process(processorFactory.create(), getNextDataResponse, SIGNATURE_RESPONSE).waitForVerify(0), container);
+			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
+		}
+	}
+
+	@Test
+	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
+		// anyone can encode a certificate like that, so the card is to blame, and not the verifier
+		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> process(processorFactory.create(), UNSUPPORTED_ELEMENT_ENCODING_GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE).waitForVerify(0));
 
-		assertInstanceOf(UnsupportedElementEncodingMts7Exception.class, e.getCause());
+		assertInstanceOf(InvalidCardMts7Exception.class, e);
 	}
 
 	private static Mts7Processor process(Mts7Processor processor, String getNextDataResponse, String signatureResponse) {

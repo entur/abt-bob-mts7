@@ -52,7 +52,7 @@ public class Mts7ExceptionSidesTest {
 	public void testCardSide() {
 		assertSide(InvalidCardMts7Exception.class, NonCompliantIccKeyInvalidCardMts7Exception.class, KeyPairInvalidCardMts7Exception.class,
 				TrustChainInvalidCardMts7Exception.class, UnknownIssuerKeyInvalidCardMts7Exception.class, UnexpectedCardResponseException.class,
-				UnableToSelectApplicationException.class);
+				UnableToSelectApplicationException.class, UnsupportedElementEncodingMts7Exception.class);
 	}
 
 	@Test
@@ -64,8 +64,7 @@ public class Mts7ExceptionSidesTest {
 	@Test
 	public void testOurSide() {
 		assertSide(VerifierMts7Exception.class, UnableToConstructIssuerKeyException.class, NoSuchAlgorithmMts7Exception.class,
-				UnableToConstructThumbprintKeyException.class, UnableToConstructIccKeyException.class, OutdatedIssuerKeysException.class,
-				UnsupportedElementEncodingMts7Exception.class);
+				UnableToConstructThumbprintKeyException.class, UnableToConstructIccKeyException.class, OutdatedIssuerKeysException.class);
 	}
 
 }

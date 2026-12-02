@@ -39,6 +39,9 @@ public class InvalidMobileTicketBundleTest {
 	// the cases where only alg, the algorithm of the issuer signature, is missing or not as in MTS1
 	private static final Set<String> ISSUER_SIGNATURE_ALGORITHM_ONLY = new HashSet<>(Arrays.asList("no alg", "empty alg", "unknown alg"));
 
+	// the cases where only the major version of the bundle is missing
+	private static final Set<String> MAJOR_VERSION_ONLY = new HashSet<>(Arrays.asList("no v"));
+
 	private static InvalidMobileTicketBundles bundles;
 	private static ParticipantPublicKeys issuers;
 
@@ -73,13 +76,15 @@ public class InvalidMobileTicketBundleTest {
 		LenientMts7CardFactory factory = new LenientMts7CardFactory();
 
 		// never throws, and verifies the key pair as far as it can, also if the select application response is not valid (those cases have a valid bundle),
-		// or the algorithm of the issuer signature is not (it says nothing about the key of the card)
+		// or the algorithm of the issuer signature or the major version of the bundle is not (they say nothing about the key of the card)
 		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			Mts7Card card = factory.create(payloads(c));
 
 			boolean selectApplicationResponseOnly = c.selectApplicationResponse != null;
 			boolean issuerSignatureAlgorithmOnly = ISSUER_SIGNATURE_ALGORITHM_ONLY.contains(c.name);
-			assertEquals(selectApplicationResponseOnly || issuerSignatureAlgorithmOnly || InvalidMobileTicketBundles.VERIFIED.equals(c.keyPair),
+			boolean majorVersionOnly = MAJOR_VERSION_ONLY.contains(c.name);
+			assertEquals(
+					selectApplicationResponseOnly || issuerSignatureAlgorithmOnly || majorVersionOnly || InvalidMobileTicketBundles.VERIFIED.equals(c.keyPair),
 					card.isVerifiedPrivateKeyPresent());
 			assertFalse(card.isVerifiedTrustChain());
 		}));
