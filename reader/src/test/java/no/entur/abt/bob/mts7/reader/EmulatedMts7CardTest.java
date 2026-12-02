@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,7 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.DefaultMts7Exchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
@@ -154,6 +156,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	private static class RecordingCard extends DefaultMts7Card {
 
 		private int longestResponse;
+		// a response with more data than the command asked for (Ne), if any
+		private String longerThanAskedFor;
 
 		RecordingCard(EmulatedMts7Card card) {
 			super(card);
@@ -163,6 +167,12 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		public byte[] transceive(byte[] data) throws java.io.IOException {
 			byte[] response = super.transceive(data);
 			longestResponse = Math.max(longestResponse, response.length);
+
+			// Le is the last byte of a short command, where 0 is 256
+			int ne = SimulatedCard.isExtendedLength(data) ? SimulatedCard.getNe(data) : (data[data.length - 1] == 0 ? 256 : data[data.length - 1] & 0xFF);
+			if (response.length - 2 > ne && longerThanAskedFor == null) {
+				longerThanAskedFor = (response.length - 2) + " bytes to a command which asked for " + ne;
+			}
 			return response;
 		}
 	}
@@ -482,6 +492,52 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 			Object result = EmulatedMts7CardReader.readOnBackend(card, keys, new SecureRandom());
 			assertEquals(UnexpectedCardResponseException.class, result.getClass(), "data of " + dataLength + " bytes");
 			assertTrue(card.getCommands().size() < 300, card.getCommands().size() + " commands");
+		}
+	}
+
+	@Test
+	public void testInPartsOfAResponseWhichIsAlreadyInParts() throws Exception {
+		// the MTB handler returns parts of 50 bytes itself, and each of them is returned in parts of 10
+		EmulatedMts7Card card = EmulatedMts7Card
+				.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50).build())
+				.withSelectApplication(select -> select.inParts(10))
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(10))
+				.withInternalAuthenticate(authenticate -> authenticate.inParts(10))
+				.build();
+		RecordingCard recording = new RecordingCard(card);
+
+		Mts7Card verified = assertInstanceOf(Mts7Card.class, EmulatedMts7CardReader.readOnBackend(recording, keys, new SecureRandom()));
+		assertTrue(verified.isVerifiedTrustChain());
+		// ten bytes of data and the status word
+		assertEquals(12, recording.longestResponse);
+	}
+
+	@Test
+	public void testMajorVersionOfAnyLength() throws Exception {
+		// 24 bytes and more have their length in a byte of its own
+		for (String majorVersion : new String[] { "2", "12345678901234567890123", "123456789012345678901234", "version with æøå, which is more bytes than characters" }) {
+			Object result = EmulatedMts7CardReader.readOnBackend(card(Mts7CardResources.newBuilder(ecIssuer).withMajorVersion(majorVersion)), keys,
+					new SecureRandom());
+
+			InvalidCardMts7Exception e = assertInstanceOf(InvalidCardMts7Exception.class, result, majorVersion);
+			// the verifier read the version which was written
+			assertTrue(e.getMessage().contains("Major version " + majorVersion + " "), e.getMessage());
+		}
+	}
+
+	@Test
+	public void testRetriedDoesNotReturnMoreThanItAskedFor() throws Exception {
+		// the card asks for the Le of its signature: 64 bytes for an EC key, and 256 for an RSA key
+		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+			String name = keyPair.getPublic().getAlgorithm() + " card";
+
+			RecordingCard recording = new RecordingCard(EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+					.withInternalAuthenticate(authenticate -> authenticate.retried())
+					.build());
+
+			Mts7Card verified = assertInstanceOf(Mts7Card.class, EmulatedMts7CardReader.readOnBackend(recording, keys, new SecureRandom()), name);
+			assertTrue(verified.isVerifiedPrivateKeyPresent(), name);
+			assertNull(recording.longerThanAskedFor, name);
 		}
 	}
 }

@@ -5,7 +5,8 @@ import java.util.Arrays;
 
 /**
  * Returns the response of another handler in parts, using response chaining (61xx and GET RESPONSE), as a card may do with any response (MTS7 section
- * 2.1). A response which is not successful is returned as it is.
+ * 2.1). If the handler returns its response in parts itself, each of its parts is returned in parts. A response which is neither successful nor says that
+ * there is more is returned as it is.
  */
 
 public abstract class InPartsCommandHandler implements CardCommandHandler {
@@ -13,9 +14,11 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 	private final CardCommandHandler handler;
 	private final int partLength;
 
-	// the rest of a response, without the status word
+	// the rest of a response of the handler, without the status word
 	private byte[] pending;
 	private int offset;
+	// the status word of that response: success, or that the handler has more
+	private byte[] status;
 
 	/**
 	 * @param handler    what the card does
@@ -47,11 +50,12 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 
 	private byte[] inParts(byte[] response) {
 		int length = response.length - StatusWords.SUCCESS.length;
-		if (length <= partLength || !StatusWords.isSuccess(response)) {
+		if (length <= partLength || !(StatusWords.isSuccess(response) || StatusWords.isMore(response))) {
 			return response;
 		}
 		pending = Arrays.copyOf(response, length);
 		offset = 0;
+		status = Arrays.copyOfRange(response, length, response.length);
 		return next();
 	}
 
@@ -62,8 +66,9 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 
 		int remaining = pending.length - offset;
 		if (remaining == 0) {
+			// the status word of the handler: if it has more, the next GET RESPONSE is for the handler
 			pending = null;
-			return StatusWords.success(part);
+			return StatusWords.append(part, status);
 		}
 		return StatusWords.append(part, StatusWords.more(remaining));
 	}

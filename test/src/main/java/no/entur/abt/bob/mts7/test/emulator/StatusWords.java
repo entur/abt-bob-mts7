@@ -39,6 +39,15 @@ public final class StatusWords {
 
 	/**
 	 * @param response a response APDU
+	 * @return whether there is more of the response (61xx)
+	 */
+
+	public static boolean isMore(byte[] response) {
+		return response.length >= 2 && response[response.length - 2] == 0x61;
+	}
+
+	/**
+	 * @param response a response APDU
 	 * @return whether the card rejected the length of the command (6700), without executing it
 	 */
 

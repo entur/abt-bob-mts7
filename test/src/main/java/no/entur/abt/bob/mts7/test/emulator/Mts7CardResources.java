@@ -538,6 +538,14 @@ public class Mts7CardResources {
 	}
 
 	/**
+	 * @return the length of a signature of the card: 64 bytes for an EC key (r and s), and 256 for an RSA key of 2048 bits
+	 */
+
+	public int getSignatureLength() {
+		return isEc() ? 64 : 256;
+	}
+
+	/**
 	 * @return where the signatures of the card come from
 	 */
 

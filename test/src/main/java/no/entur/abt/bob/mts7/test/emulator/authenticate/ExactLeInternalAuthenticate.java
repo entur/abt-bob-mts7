@@ -16,8 +16,8 @@ public class ExactLeInternalAuthenticate extends SigningInternalAuthenticate {
 
 	@Override
 	public byte[] command(byte[] command) {
-		// 64 bytes for an EC key, and 256 for an RSA key, which a short Le asks for as 0
-		int length = resources.isEc() ? 64 : 256;
+		// 256 bytes are asked for with a Le of 0
+		int length = resources.getSignatureLength();
 		int le = command[command.length - 1] & 0xFF;
 		if ((le == 0 ? 256 : le) != length) {
 			return StatusWords.wrongLe(length);

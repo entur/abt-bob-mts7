@@ -42,7 +42,7 @@ public class InternalAuthenticateBuilder {
 	}
 
 	/**
-	 * Valid: the card asks for another Le to the first command, and then signs.
+	 * Valid: the card asks for the Le of its signature to the first command, and then signs.
 	 *
 	 * @return this builder
 	 */
@@ -265,7 +265,7 @@ public class InternalAuthenticateBuilder {
 		case SIGNING:
 			return new SigningInternalAuthenticate(resources);
 		case RETRIED:
-			return new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources));
+			return new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources), resources.getSignatureLength());
 		case EXACT_LE:
 			return new ExactLeInternalAuthenticate(resources);
 		case CLONED:

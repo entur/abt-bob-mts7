@@ -2,7 +2,6 @@ package no.entur.abt.bob.mts7.test.emulator;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
 
@@ -85,14 +84,11 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 		return encode(generator -> {
 			generator.writeStartObject(elements, majorVersion != null ? 2 : 1);
 			if (majorVersion != null) {
-				// a byte string with the CBOR encoded text
-				byte[] text = majorVersion.getBytes(StandardCharsets.UTF_8);
-				ByteArrayOutputStream v = new ByteArrayOutputStream();
-				v.write(0x60 | text.length);
-				v.write(text, 0, text.length);
+				// a byte string with the CBOR encoded text, of any length
+				byte[] text = encode(version -> version.writeString(majorVersion));
 
 				generator.writeFieldName("v");
-				generator.writeBinary(v.toByteArray());
+				generator.writeBinary(text);
 			}
 			generator.writeFieldName("p");
 			generator.writeBinary(array);
