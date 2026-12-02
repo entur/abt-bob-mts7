@@ -28,9 +28,9 @@ assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, ver
 
 The card is read on the backend, and a copy of it, as it was built, on the device: a card keeps track of what it has been asked, also from one read to the next.
 
-The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+The card is an `EmulatedMts7Card` (in the `emulator` module, package `no.entur.abt.bob.mts7.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
-The assertions are in the package `no.entur.abt.bob.mts7.test.assertions`: `EmulatedMts7CardAssertions` on an emulated card and on how reading it went, and `Mts7CardAssertions` on what a verifier returns. Reading a card needs `core` and `reader`, which the `test` module cannot depend on, so the test gives the assertions a `BothWaysMts7CardVerifier`, as `EmulatedMts7CardVerifier` is.
+The assertions are in the package `no.entur.abt.bob.mts7.emulator.assertions`: `EmulatedMts7CardAssertions` on an emulated card and on how reading it went, and `Mts7CardAssertions` on what a verifier returns. Reading a card needs `core` and `reader`, which the `emulator` module cannot depend on, so the test gives the assertions a `BothWaysMts7CardVerifier`, as `EmulatedMts7CardVerifier` is.
 
 A card is built in one chain: first what it has (its key pair, its certificate, its application-related data, and how long its responses are), then what it does for each command which a reader sends, chosen from the known implementations. What is not chosen is what a valid card has and does:
 

@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -33,8 +33,8 @@ import java.security.SecureRandom;
 import org.junit.jupiter.api.BeforeAll;
 
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
  * Test running the processors on an executor provided by the application, i.e. threads which are reused for the next card.

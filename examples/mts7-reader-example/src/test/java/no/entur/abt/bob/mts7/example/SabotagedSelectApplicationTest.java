@@ -1,11 +1,11 @@
 package no.entur.abt.bob.mts7.example;
 
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * What a card does when the application is selected (SELECT): each of the known implementations, on a card which is otherwise valid.

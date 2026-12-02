@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.example;
 
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
@@ -8,7 +8,7 @@ import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exc
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * What is wrong with the certificate (MTB) of a card which answers every command as a valid card does. The certificate is among the resources of the card.

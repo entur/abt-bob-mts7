@@ -1,14 +1,14 @@
 package no.entur.abt.bob.mts7.example;
 
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
 
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * A card which is not valid, and which stops responding when it is asked to sign. This is where the backend and the device differ: the device has verified

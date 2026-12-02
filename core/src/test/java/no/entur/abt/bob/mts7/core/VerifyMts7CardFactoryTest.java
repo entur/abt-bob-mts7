@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
-import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,8 +50,8 @@ import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadataFactory;
 import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**

@@ -1,14 +1,14 @@
 package no.entur.abt.bob.mts7.example;
 
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.assertions.Mts7CardAssertions.assertThat;
-import static no.entur.abt.bob.mts7.test.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
 
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * What a card does when it is asked to sign the challenge of the reader (INTERNAL AUTHENTICATE): each of the known implementations, on a card which is

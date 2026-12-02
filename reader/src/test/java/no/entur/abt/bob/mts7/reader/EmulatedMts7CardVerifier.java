@@ -10,8 +10,8 @@ import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
-import no.entur.abt.bob.mts7.test.assertions.BothWaysMts7CardVerifier;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.assertions.BothWaysMts7CardVerifier;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * For the tests: reads and verifies emulated cards in both of the ways which the library offers, with the trust chain: on the backend, where everything is read first and

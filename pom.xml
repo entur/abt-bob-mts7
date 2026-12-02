@@ -77,6 +77,11 @@
             </dependency>
             <dependency>
                 <groupId>no.entur.abt.bob.mts7</groupId>
+                <artifactId>emulator</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>no.entur.abt.bob.mts7</groupId>
                 <artifactId>utils</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -401,6 +406,7 @@
         <module>utils</module>
         <module>mtb</module>
         <module>test</module>
+        <module>emulator</module>
         <module>core</module>
         <module>simple/simple-api</module>
         <module>simple/simple-reader</module>

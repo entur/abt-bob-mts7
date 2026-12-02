@@ -31,7 +31,7 @@ Select between three approaches:
  * Add the artifact which you need (group id `no.entur.abt.bob.mts7`, use the latest release):
    * `simple-reader` for online only. It only depends on `api` and `simple-api`, so there is no parsing or crypto in the client.
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
-   * For tests, `test` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways. See the [example](examples/mts7-reader-example/README.md).
+   * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways. See the [example](examples/mts7-reader-example/README.md).
  * Implement your own class of type `Mts7Exchange` for talking to the card (`getTagId()` and `transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
 
@@ -294,7 +294,7 @@ A card is verified with a chain of two certificates, the public key of the issue
 The factories are thread safe and are meant to be created **once** and shared by all threads and card readers. The first card is much slower than the next ones, unless the application warms up first. See [Performance](docs/PERFORMANCE.md) for how to warm up, with measurements from a phone.
 
 ## Testing
-A `test` artifact for analyzing and/or testing cards are included with the project.
+An `emulator` artifact has an emulated card for tests, see [above](#before-you-start). A `test` artifact for analyzing and/or testing real cards is included with the project.
 
 <details>
   <summary>Example output 1 (TLV)</summary>

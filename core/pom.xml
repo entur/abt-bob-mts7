@@ -59,5 +59,10 @@
             <artifactId>test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>emulator</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
