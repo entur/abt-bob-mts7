@@ -1,17 +1,20 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.SigningInternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.data.ValidGetApplicationRelatedData;
 import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
 import no.entur.abt.bob.mts7.test.emulator.select.FileManagementDataSelectApplication;
+import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain TestIssuer}, and it signs the challenge which it gets with its private
- * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. The other {@linkplain SimulatedCard}s
- * replay the responses of a recording, and so only work for the challenge of that recording.
+ * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@linkplain SimulatedCard} replays the
+ * responses of a recording, and so only works for the challenge of that recording.
  * <p>
  * A card is built in two steps. First its {@linkplain Mts7CardResources resources}: its key pair, its certificate, and so on. Then the card, with a
  * {@linkplain CardCommandHandler handler} for each of the commands which a reader sends: {@linkplain SelectApplication},
@@ -30,7 +33,7 @@ import no.entur.abt.bob.mts7.test.emulator.select.FileManagementDataSelectApplic
  * A handler may keep track of what it has been asked, so a handler is for one card.
  */
 
-public class EmulatedMts7Card extends SimulatedCard {
+public class EmulatedMts7Card implements Card {
 
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
@@ -110,11 +113,10 @@ public class EmulatedMts7Card extends SimulatedCard {
 	// the handler of the last command which was not GET RESPONSE
 	private CardCommandHandler handler;
 
+	private final List<byte[]> commands = new ArrayList<>();
+
 	protected EmulatedMts7Card(Mts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
 			GetMobileTicketBundle getMobileTicketBundle, InternalAuthenticate internalAuthenticate) {
-		// the simulated card is not asked: the handlers answer every command
-		super(null, resources.isExtendedLength(), resources.getMaximumResponseLength(), resources.getMobileTicketBundle(), null);
-
 		this.resources = resources;
 		this.selectApplication = selectApplication;
 		this.getApplicationRelatedData = getApplicationRelatedData;
@@ -124,9 +126,9 @@ public class EmulatedMts7Card extends SimulatedCard {
 
 	@Override
 	public byte[] transceive(byte[] command) throws IOException {
-		getCommands().add(command);
+		commands.add(command);
 
-		if (isExtendedLength(command) && !resources.isExtendedLength()) {
+		if (SimulatedCard.isExtendedLength(command) && !resources.isExtendedLength()) {
 			return StatusWords.WRONG_LENGTH;
 		}
 
@@ -150,6 +152,14 @@ public class EmulatedMts7Card extends SimulatedCard {
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
 		return handler.command(command);
+	}
+
+	/**
+	 * @return the commands received so far
+	 */
+
+	public List<byte[]> getCommands() {
+		return commands;
 	}
 
 	/**
