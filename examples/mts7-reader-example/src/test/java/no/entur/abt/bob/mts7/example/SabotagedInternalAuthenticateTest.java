@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.example;
 
+import static no.entur.abt.bob.mts7.test.reader.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testSigning() throws Exception {
 		// what a valid card does, and the default: it signs the challenge with its private key
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.signing())
 				.build()).isVerified();
 	}
@@ -26,7 +27,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testRetried() throws Exception {
 		// valid: the card asks for another Le, and signs when the reader asks again
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build()).isVerified();
 	}
@@ -34,7 +35,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testCloned() throws Exception {
 		// the certificate of a card, without its private key: the card signs with another one
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build())
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
@@ -48,8 +49,8 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.replayed())
 				.build();
 
-		assertThat(readOnBackend(card)).isVerified();
-		assertThatRead(() -> readOnBackend(card))
+		assertThat(verifier.verifyOnBackend(card)).isVerified();
+		assertThatRead(() -> verifier.verifyOnBackend(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -59,15 +60,15 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.replayed())
 				.build();
 
-		assertThat(readOnDevice(card)).isVerified();
-		assertThatRead(() -> readOnDevice(card))
+		assertThat(verifier.verifyOnDevice(card)).isVerified();
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
 	@Test
 	public void testEmpty() throws Exception {
 		// success, but no signature
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build())
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
@@ -76,7 +77,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testWrongLength() throws Exception {
 		// the card rejects every length
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
 				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -85,7 +86,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testWrongLe() throws Exception {
 		// the card asks for another Le, and then rejects that length
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLe())
 				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -94,7 +95,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testAlwaysWrongLe() throws Exception {
 		// the card asks for another Le every time
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 						.withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe())
 						.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -103,7 +104,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testIncomplete() throws Exception {
 		// the card says that there is more, but its signature never comes
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
 				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -112,7 +113,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testIncompleteAskingForLe() throws Exception {
 		// the card says that there is more, asks for another Le to GET RESPONSE, and then rejects that length
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 						.withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe())
 						.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -121,7 +122,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.endless())
 				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
@@ -129,7 +130,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 
 	@Test
 	public void testLost() throws Exception {
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build()).isLost();
 	}

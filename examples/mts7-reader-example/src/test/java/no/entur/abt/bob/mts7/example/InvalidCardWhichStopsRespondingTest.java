@@ -27,12 +27,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testForgedOnTheBackend() throws Exception {
-		assertThatRead(() -> readOnBackend(forged())).isLost();
+		assertThatRead(() -> verifier.verifyOnBackend(forged())).isLost();
 	}
 
 	@Test
 	public void testForgedOnTheDevice() throws Exception {
-		assertThatRead(() -> readOnDevice(forged()))
+		assertThatRead(() -> verifier.verifyOnDevice(forged()))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -47,12 +47,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testUnknownIssuerOnTheBackend() throws Exception {
-		assertThatRead(() -> readOnBackend(unknownIssuer())).isLost();
+		assertThatRead(() -> verifier.verifyOnBackend(unknownIssuer())).isLost();
 	}
 
 	@Test
 	public void testUnknownIssuerOnTheDevice() throws Exception {
-		assertThatRead(() -> readOnDevice(unknownIssuer()))
+		assertThatRead(() -> verifier.verifyOnDevice(unknownIssuer()))
 				.blamesTheCardWith(UnknownIssuerKeyInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -67,19 +67,19 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheBackend() throws Exception {
-		assertThatRead(() -> readOnBackend(withoutApplicationIdentifier())).isLost();
+		assertThatRead(() -> verifier.verifyOnBackend(withoutApplicationIdentifier())).isLost();
 	}
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheDevice() throws Exception {
-		assertThatRead(() -> readOnDevice(withoutApplicationIdentifier()))
+		assertThatRead(() -> verifier.verifyOnDevice(withoutApplicationIdentifier()))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
 
 	@Test
 	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build()).isLost();
 	}

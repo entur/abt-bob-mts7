@@ -92,6 +92,11 @@
             </dependency>
             <dependency>
                 <groupId>no.entur.abt.bob.mts7</groupId>
+                <artifactId>reader-test</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>no.entur.abt.bob.mts7</groupId>
                 <artifactId>core</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -405,6 +410,7 @@
         <module>simple/simple-api</module>
         <module>simple/simple-reader</module>
         <module>reader</module>
+        <module>reader-test</module>
         <module>examples/mts7-reader-example</module>
     </modules>
 

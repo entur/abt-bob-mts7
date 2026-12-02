@@ -15,7 +15,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testValid() throws Exception {
 		// what a valid card does, and the default
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.valid())
 				.build()).isVerified();
@@ -24,7 +24,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testWrongLength() throws Exception {
 		// the card rejects every length
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.wrongLength())
 						.build())
@@ -34,7 +34,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testIncomplete() throws Exception {
 		// the card says that there is more, but never returns it
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.incomplete())
 						.build())
@@ -44,7 +44,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.endless())
 						.build())
@@ -53,7 +53,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 
 	@Test
 	public void testLost() throws Exception {
-		assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.lost())
 				.build()).isLost();

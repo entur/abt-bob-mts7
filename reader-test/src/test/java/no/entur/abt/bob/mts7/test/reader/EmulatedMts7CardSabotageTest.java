@@ -1,8 +1,9 @@
-package no.entur.abt.bob.mts7.reader;
+package no.entur.abt.bob.mts7.test.reader;
 
+import static no.entur.abt.bob.mts7.test.reader.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardAssertions.assertThatRead;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -26,10 +27,13 @@ import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
  * example module has each sabotage on a card which is otherwise valid.
  */
 
-public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
+public class EmulatedMts7CardSabotageTest {
 
 	private static EmulatedMts7CardIssuer issuer;
 	private static ParticipantPublicKeys keys;
+
+	// reads each card on the backend and on the device
+	private static EmulatedMts7CardVerifier verifier;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
@@ -37,41 +41,32 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		keys = ParticipantPublicKeys.newBuilder()
 				.withParticipant(issuer.toParticipantMetadata())
 				.build();
+
+		verifier = new EmulatedMts7CardVerifier(keys);
+	}
+
+	@AfterAll
+	public static void closeVerifier() {
+		verifier.close();
 	}
 
 	// the certificate is checked before the signature
 
 	@Test
 	public void testForgedCardWhichReturnsNoSignatureIsToBlameForItsCertificate() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
-				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+				.build())
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
 	@Test
 	public void testCardWithKeyWhichIsNotAsSpecifiedAndNoSignatureIsToBlameForItsCertificate() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
-				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class);
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withCurve("P-384")
-				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+				.build())
 				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class);
 	}
 
@@ -80,35 +75,19 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	@Test
 	public void testForgedCardWhichRejectsEveryLengthOfItsSignatureIsToBlameForThat() throws Exception {
 		// the reader does not get as far as the verifier: the card is to blame, but not as forged
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testForgedCardWhoseSignatureNeverComesIsToBlameForThat() throws Exception {
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+				.build())
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -118,21 +97,13 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	public void testForgedCardWhichStopsRespondingBeforeItsCertificateIsReadIsNotToBlame() throws Exception {
 		// a card without extended length, which returns its MTB in parts of 50 bytes, and stops responding at the second GET RESPONSE: nothing
 		// which was read shows that it is forged
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSigner(issuer.impostor())
 				.withExtendedLength(false)
 				.withMaximumResponseLength(50)
 				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys)).isLost();
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.withExtendedLength(false)
-				.withMaximumResponseLength(50)
-				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor)).isLost();
+				.build())
+				.isLost();
 	}
 
 	@Test
@@ -142,14 +113,14 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys)).isLost();
+		assertThatRead(() -> verifier.verifyOnBackend(onBackend)).isLost();
 
 		// the device has verified the certificate when the card stops responding, so the card is to blame for it
 		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
 				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -162,7 +133,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -172,18 +143,10 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 	@Test
 	public void testClonedCardWithoutApplicationIdentifierIsToBlameForItsSignature() throws Exception {
 		// the signature is checked before the application-related data
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
+		verifier.assertThatCard(() -> EmulatedMts7Card.newBuilder(issuer)
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
-				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
-
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
-				.withSelectApplication(select -> select.withoutApplicationIdentifier())
-				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build();
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+				.build())
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -203,10 +166,10 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
 				.build();
 
-		Mts7Card first = EmulatedMts7CardReader.verifyOnBackend(card, keys);
-		assertTrue(first.isVerifiedTrustChain());
+		Mts7Card first = verifier.verifyOnBackend(card);
+		assertThat(first).isVerified();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(card, keys))
+		assertThatRead(() -> verifier.verifyOnBackend(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -222,10 +185,10 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
 				.build();
 
-		Mts7Card first = EmulatedMts7CardReader.verifyOnDevice(card, keys, executor);
-		assertTrue(first.isVerifiedTrustChain());
+		Mts7Card first = verifier.verifyOnDevice(card);
+		assertThat(first).isVerified();
 
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(card, keys, executor))
+		assertThatRead(() -> verifier.verifyOnDevice(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -242,15 +205,15 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
 				.build();
-		assertTrue(EmulatedMts7CardReader.verifyOnBackend(onBackend, keys).isVerifiedTrustChain());
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnBackend(onBackend, keys))
+		assertThat(verifier.verifyOnBackend(onBackend)).isVerified();
+		assertThatRead(() -> verifier.verifyOnBackend(onBackend))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 
 		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
 				.build();
-		assertTrue(EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor).isVerifiedTrustChain());
-		assertThatRead(() -> EmulatedMts7CardReader.verifyOnDevice(onDevice, keys, executor))
+		assertThat(verifier.verifyOnDevice(onDevice)).isVerified();
+		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 }

@@ -58,6 +58,12 @@
             <artifactId>reader</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- for reading emulated cards on the backend and on the device -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>reader-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

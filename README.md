@@ -31,6 +31,7 @@ Select between three approaches:
  * Add the artifact which you need (group id `no.entur.abt.bob.mts7`, use the latest release):
    * `simple-reader` for online only. It only depends on `api` and `simple-api`, so there is no parsing or crypto in the client.
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
+   * For tests, `test` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and `reader-test` reads and verifies it on the backend and on the device, with AssertJ assertions. See the [example](examples/mts7-reader-example/README.md).
  * Implement your own class of type `Mts7Exchange` for talking to the card (`getTagId()` and `transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
 
