@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.test.emulator.authenticate;
 
-import java.util.function.Supplier;
-
 import no.entur.abt.bob.mts7.test.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 
@@ -9,18 +7,23 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
  * Chooses what an emulated card does when it is asked to sign a challenge, among the implementations of {@linkplain InternalAuthenticate}: what a valid card does, or a sabotage. The last choice
  * counts. By default it signs it with its private key.
  * <p>
- * The handler is created when the card is built, from the resources of the card, so that each card gets a handler of its own.
+ * The handler is created by {@linkplain #build()}, when the card is built, from the resources of the card: each card gets a handler of its own, and
+ * whatever goes wrong in creating it is thrown there.
  */
 
 public class InternalAuthenticateBuilder {
 
+	private enum Choice {
+		SIGNING, RETRIED, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, HANDLER
+	}
+
 	private final Mts7CardResources resources;
 
-	private Supplier<InternalAuthenticate> handler;
+	private Choice choice = Choice.SIGNING;
+	private InternalAuthenticate handler;
 
 	public InternalAuthenticateBuilder(Mts7CardResources resources) {
 		this.resources = resources;
-		this.handler = () -> new SigningInternalAuthenticate(resources);
 	}
 
 	/**
@@ -30,7 +33,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder signing() {
-		this.handler = () -> new SigningInternalAuthenticate(resources);
+		this.choice = Choice.SIGNING;
 		return this;
 	}
 
@@ -41,7 +44,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder retried() {
-		this.handler = () -> new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources));
+		this.choice = Choice.RETRIED;
 		return this;
 	}
 
@@ -52,7 +55,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder cloned() {
-		this.handler = () -> new ClonedInternalAuthenticate(resources);
+		this.choice = Choice.CLONED;
 		return this;
 	}
 
@@ -63,7 +66,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder replayed() {
-		this.handler = () -> new ReplayedInternalAuthenticate(resources);
+		this.choice = Choice.REPLAYED;
 		return this;
 	}
 
@@ -74,7 +77,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder empty() {
-		this.handler = () -> new EmptyInternalAuthenticate();
+		this.choice = Choice.EMPTY;
 		return this;
 	}
 
@@ -85,7 +88,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder wrongLength() {
-		this.handler = () -> new WrongLengthInternalAuthenticate();
+		this.choice = Choice.WRONG_LENGTH;
 		return this;
 	}
 
@@ -96,7 +99,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder wrongLe() {
-		this.handler = () -> new WrongLeInternalAuthenticate();
+		this.choice = Choice.WRONG_LE;
 		return this;
 	}
 
@@ -107,7 +110,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder alwaysWrongLe() {
-		this.handler = () -> new AlwaysWrongLeInternalAuthenticate();
+		this.choice = Choice.ALWAYS_WRONG_LE;
 		return this;
 	}
 
@@ -118,7 +121,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder incomplete() {
-		this.handler = () -> new IncompleteInternalAuthenticate();
+		this.choice = Choice.INCOMPLETE;
 		return this;
 	}
 
@@ -129,7 +132,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder incompleteAskingForLe() {
-		this.handler = () -> new IncompleteAskingForLeInternalAuthenticate();
+		this.choice = Choice.INCOMPLETE_ASKING_FOR_LE;
 		return this;
 	}
 
@@ -140,7 +143,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder endless() {
-		this.handler = () -> new EndlessInternalAuthenticate();
+		this.choice = Choice.ENDLESS;
 		return this;
 	}
 
@@ -151,7 +154,7 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder lost() {
-		this.handler = () -> new LostInternalAuthenticate();
+		this.choice = Choice.LOST;
 		return this;
 	}
 
@@ -163,11 +166,45 @@ public class InternalAuthenticateBuilder {
 	 */
 
 	public InternalAuthenticateBuilder handler(InternalAuthenticate handler) {
-		this.handler = () -> handler;
+		this.choice = Choice.HANDLER;
+		this.handler = handler;
 		return this;
 	}
 
+	/**
+	 * @return a new handler, as it was chosen
+	 */
+
 	public InternalAuthenticate build() {
-		return handler.get();
+		switch (choice) {
+		case SIGNING:
+			return new SigningInternalAuthenticate(resources);
+		case RETRIED:
+			return new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources));
+		case CLONED:
+			return new ClonedInternalAuthenticate(resources);
+		case REPLAYED:
+			return new ReplayedInternalAuthenticate(resources);
+		case EMPTY:
+			return new EmptyInternalAuthenticate();
+		case WRONG_LENGTH:
+			return new WrongLengthInternalAuthenticate();
+		case WRONG_LE:
+			return new WrongLeInternalAuthenticate();
+		case ALWAYS_WRONG_LE:
+			return new AlwaysWrongLeInternalAuthenticate();
+		case INCOMPLETE:
+			return new IncompleteInternalAuthenticate();
+		case INCOMPLETE_ASKING_FOR_LE:
+			return new IncompleteAskingForLeInternalAuthenticate();
+		case ENDLESS:
+			return new EndlessInternalAuthenticate();
+		case LOST:
+			return new LostInternalAuthenticate();
+		case HANDLER:
+			return handler;
+		default:
+			throw new IllegalStateException(choice.name());
+		}
 	}
 }

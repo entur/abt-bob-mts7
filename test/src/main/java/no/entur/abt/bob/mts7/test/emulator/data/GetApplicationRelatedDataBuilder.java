@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.test.emulator.data;
 
-import java.util.function.Supplier;
-
 import no.entur.abt.bob.mts7.test.emulator.GetApplicationRelatedData;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 
@@ -9,18 +7,23 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
  * Chooses what an emulated card does when it is asked for its application-related data (6E), among the implementations of {@linkplain GetApplicationRelatedData}: what a valid card does, or a sabotage. The last choice
  * counts. By default it returns it.
  * <p>
- * The handler is created when the card is built, from the resources of the card, so that each card gets a handler of its own.
+ * The handler is created by {@linkplain #build()}, when the card is built, from the resources of the card: each card gets a handler of its own, and
+ * whatever goes wrong in creating it is thrown there.
  */
 
 public class GetApplicationRelatedDataBuilder {
 
+	private enum Choice {
+		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, HANDLER
+	}
+
 	private final Mts7CardResources resources;
 
-	private Supplier<GetApplicationRelatedData> handler;
+	private Choice choice = Choice.VALID;
+	private GetApplicationRelatedData handler;
 
 	public GetApplicationRelatedDataBuilder(Mts7CardResources resources) {
 		this.resources = resources;
-		this.handler = () -> new ValidGetApplicationRelatedData(resources);
 	}
 
 	/**
@@ -30,7 +33,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder valid() {
-		this.handler = () -> new ValidGetApplicationRelatedData(resources);
+		this.choice = Choice.VALID;
 		return this;
 	}
 
@@ -41,7 +44,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder wrongLength() {
-		this.handler = () -> new WrongLengthGetApplicationRelatedData();
+		this.choice = Choice.WRONG_LENGTH;
 		return this;
 	}
 
@@ -52,7 +55,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder incomplete() {
-		this.handler = () -> new IncompleteGetApplicationRelatedData();
+		this.choice = Choice.INCOMPLETE;
 		return this;
 	}
 
@@ -63,7 +66,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder endless() {
-		this.handler = () -> new EndlessGetApplicationRelatedData();
+		this.choice = Choice.ENDLESS;
 		return this;
 	}
 
@@ -74,7 +77,7 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder lost() {
-		this.handler = () -> new LostGetApplicationRelatedData();
+		this.choice = Choice.LOST;
 		return this;
 	}
 
@@ -86,11 +89,31 @@ public class GetApplicationRelatedDataBuilder {
 	 */
 
 	public GetApplicationRelatedDataBuilder handler(GetApplicationRelatedData handler) {
-		this.handler = () -> handler;
+		this.choice = Choice.HANDLER;
+		this.handler = handler;
 		return this;
 	}
 
+	/**
+	 * @return a new handler, as it was chosen
+	 */
+
 	public GetApplicationRelatedData build() {
-		return handler.get();
+		switch (choice) {
+		case VALID:
+			return new ValidGetApplicationRelatedData(resources);
+		case WRONG_LENGTH:
+			return new WrongLengthGetApplicationRelatedData();
+		case INCOMPLETE:
+			return new IncompleteGetApplicationRelatedData();
+		case ENDLESS:
+			return new EndlessGetApplicationRelatedData();
+		case LOST:
+			return new LostGetApplicationRelatedData();
+		case HANDLER:
+			return handler;
+		default:
+			throw new IllegalStateException(choice.name());
+		}
 	}
 }

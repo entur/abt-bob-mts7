@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.test.emulator.select;
 
-import java.util.function.Supplier;
-
 import no.entur.abt.bob.mts7.test.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 
@@ -9,18 +7,24 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
  * Chooses what an emulated card does when the application is selected, among the implementations of {@linkplain SelectApplication}: what a valid card does, or a sabotage. The last choice
  * counts. By default it returns the File Management Data.
  * <p>
- * The handler is created when the card is built, from the resources of the card, so that each card gets a handler of its own.
+ * The handler is created by {@linkplain #build()}, when the card is built, from the resources of the card: each card gets a handler of its own, and
+ * whatever goes wrong in creating it is thrown there.
  */
 
 public class SelectApplicationBuilder {
 
+	private enum Choice {
+		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, HANDLER
+	}
+
 	private final Mts7CardResources resources;
 
-	private Supplier<SelectApplication> handler;
+	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
+	private byte[] response;
+	private SelectApplication handler;
 
 	public SelectApplicationBuilder(Mts7CardResources resources) {
 		this.resources = resources;
-		this.handler = () -> new FileManagementDataSelectApplication(resources);
 	}
 
 	/**
@@ -30,7 +34,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder fileManagementData() {
-		this.handler = () -> new FileManagementDataSelectApplication(resources);
+		this.choice = Choice.FILE_MANAGEMENT_DATA;
 		return this;
 	}
 
@@ -41,7 +45,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder empty() {
-		this.handler = () -> new EmptySelectApplication();
+		this.choice = Choice.EMPTY;
 		return this;
 	}
 
@@ -53,7 +57,8 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder malformed(byte[] response) {
-		this.handler = () -> new MalformedSelectApplication(response);
+		this.choice = Choice.MALFORMED;
+		this.response = response;
 		return this;
 	}
 
@@ -64,7 +69,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder withoutApplicationIdentifier() {
-		this.handler = () -> new WithoutApplicationIdentifierSelectApplication();
+		this.choice = Choice.WITHOUT_APPLICATION_IDENTIFIER;
 		return this;
 	}
 
@@ -75,7 +80,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder incomplete() {
-		this.handler = () -> new IncompleteSelectApplication();
+		this.choice = Choice.INCOMPLETE;
 		return this;
 	}
 
@@ -86,7 +91,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder wrongLe() {
-		this.handler = () -> new WrongLeSelectApplication();
+		this.choice = Choice.WRONG_LE;
 		return this;
 	}
 
@@ -97,7 +102,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder endless() {
-		this.handler = () -> new EndlessSelectApplication();
+		this.choice = Choice.ENDLESS;
 		return this;
 	}
 
@@ -108,7 +113,7 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder lost() {
-		this.handler = () -> new LostSelectApplication();
+		this.choice = Choice.LOST;
 		return this;
 	}
 
@@ -120,11 +125,37 @@ public class SelectApplicationBuilder {
 	 */
 
 	public SelectApplicationBuilder handler(SelectApplication handler) {
-		this.handler = () -> handler;
+		this.choice = Choice.HANDLER;
+		this.handler = handler;
 		return this;
 	}
 
+	/**
+	 * @return a new handler, as it was chosen
+	 */
+
 	public SelectApplication build() {
-		return handler.get();
+		switch (choice) {
+		case FILE_MANAGEMENT_DATA:
+			return new FileManagementDataSelectApplication(resources);
+		case EMPTY:
+			return new EmptySelectApplication();
+		case MALFORMED:
+			return new MalformedSelectApplication(response);
+		case WITHOUT_APPLICATION_IDENTIFIER:
+			return new WithoutApplicationIdentifierSelectApplication();
+		case INCOMPLETE:
+			return new IncompleteSelectApplication();
+		case WRONG_LE:
+			return new WrongLeSelectApplication();
+		case ENDLESS:
+			return new EndlessSelectApplication();
+		case LOST:
+			return new LostSelectApplication();
+		case HANDLER:
+			return handler;
+		default:
+			throw new IllegalStateException(choice.name());
+		}
 	}
 }
