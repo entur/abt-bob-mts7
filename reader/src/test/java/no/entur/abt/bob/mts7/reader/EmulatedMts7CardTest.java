@@ -118,7 +118,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertVerified("response chaining", () -> card(Mts7CardResources.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50)));
 		assertVerified("response chaining of an RSA card",
 				() -> card(Mts7CardResources.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(100)));
-		assertVerified("without file management data", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build()).withSelectApplication(select -> select.empty()).build());
+		assertVerified("without file management data", () -> EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.empty()).build());
 	}
 
 	@Test
@@ -192,7 +192,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		// or the card returns another certificate than its own: here one of another card, which it does not have the private key for
 		assertThrown("certificate of another card", KeyPairInvalidCardMts7Exception.class, () -> {
 			byte[] other = Mts7CardResources.newBuilder(ecIssuer).build().getMobileTicketBundle();
-			return EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build()).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
+			return EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
 		});
 
 		// an issuer key which the verifier has not heard of, while it has keys
@@ -215,7 +215,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testReplayedSignature() throws Exception {
 		// the signature of an earlier challenge: the first read is verified, the next is not
 		for (boolean device : new boolean[] { false, true }) {
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer)).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 
 			assertInstanceOf(Mts7Card.class, read(card, device), "first read");
 			assertEquals(KeyPairInvalidCardMts7Exception.class, read(card, device).getClass(), "second read");
@@ -257,7 +257,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 		// select, the application-related data and the MTB
 		DefaultMts7Exchange three = new DefaultMts7Exchange(new DefaultMts7Card(
-				EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build())
+				EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor())
 						.withSelectApplication(select -> select.empty())
 						.build()));
 		three.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
@@ -342,19 +342,19 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testStatusWord() throws Exception {
 		// any status word to any command; 6A88 to GET NEXT DATA is a card without an MTB, although it must have one
 		assertThrown("no MTB", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
 						.build());
 		assertThrown("conditions of use not satisfied", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985))
 						.build());
 		assertThrown("file not found", UnableToSelectApplicationException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withSelectApplication(select -> select.statusWord(0x6A82))
 						.build());
 		assertThrown("no application-related data", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.statusWord(0x6A88))
 						.build());
@@ -411,7 +411,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 			for (int partLength : new int[] { 4, 16, 100 }) {
 				String name = keyPair.getPublic().getAlgorithm() + " card, parts of " + partLength;
 
-				assertVerified(name, () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+				assertVerified(name, () -> EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair)
 						.withSelectApplication(select -> select.inParts(partLength))
 						.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
 						.withInternalAuthenticate(authenticate -> authenticate.inParts(partLength))
@@ -431,7 +431,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testTooManyPartsIsCardProblem() throws Exception {
 		// the reader gives up after 256 GET RESPONSE commands: the MTB of an RSA card, a byte at a time, takes more
 		assertThrown("a byte at a time", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair)
 						.withGetMobileTicketBundle(mtb -> mtb.inParts(1))
 						.build());
 	}
@@ -441,11 +441,11 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			String name = keyPair.getPublic().getAlgorithm() + " card";
 
-			assertVerified(name, () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+			assertVerified(name, () -> EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair)
 					.withInternalAuthenticate(authenticate -> authenticate.exactLe())
 					.build());
 			// and then returns its signature in parts
-			assertVerified(name + ", in parts", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+			assertVerified(name + ", in parts", () -> EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair)
 					.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20))
 					.build());
 		}
@@ -455,20 +455,20 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testResponseWithoutStatusWord() throws Exception {
 		// a single byte is what the card sent, so the card is to blame
 		assertThrown("select", UnableToSelectApplicationException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withSelectApplication(select -> select.withoutStatusWord())
 						.build());
 		assertThrown("application-related data", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withSelectApplication(select -> select.empty())
 						.withGetApplicationRelatedData(data -> data.withoutStatusWord())
 						.build());
 		assertThrown("MTB", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
 						.build());
 		assertThrown("signature", UnexpectedCardResponseException.class,
-				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+				() -> EmulatedMts7Card.newBuilder(ecIssuer)
 						.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
 						.build());
 	}
@@ -476,7 +476,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testResponseOfItsOwn() throws Exception {
 		// a select application response which is valid, but without the application-related data: the reader asks for it
-		assertVerified("FCI without the application-related data", () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+		assertVerified("FCI without the application-related data", () -> EmulatedMts7Card.newBuilder(ecIssuer)
 				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
 				.build());
 	}
@@ -485,7 +485,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testEndlessWithData() throws Exception {
 		// the card keeps returning data, and that there is more: the reader gives up, also when what it gets looks like a response
 		for (int dataLength : new int[] { 0, 1, 200 }) {
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 					.withGetMobileTicketBundle(mtb -> mtb.endless(dataLength))
 					.build();
 
@@ -531,7 +531,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			String name = keyPair.getPublic().getAlgorithm() + " card";
 
-			RecordingCard recording = new RecordingCard(EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
+			RecordingCard recording = new RecordingCard(EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair)
 					.withInternalAuthenticate(authenticate -> authenticate.retried())
 					.build());
 

@@ -10,7 +10,6 @@ import java.security.SecureRandom;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
-import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
@@ -54,10 +53,10 @@ public class Mts7CardResources {
 	}
 
 	/**
-	 * Builds the resources. It is a supplier of them, so that it can be given to {@linkplain EmulatedMts7Card#newBuilder(Supplier)} as it is.
+	 * Builds the resources. {@linkplain EmulatedMts7Card#newBuilder(EmulatedMts7CardIssuer)} has the same options, for building a card in one chain.
 	 */
 
-	public static class Builder implements Supplier<Mts7CardResources> {
+	public static class Builder {
 
 		private final EmulatedMts7CardIssuer issuer;
 		private EmulatedMts7CardIssuer signer;
@@ -368,15 +367,6 @@ public class Mts7CardResources {
 		public Builder withMaximumResponseLength(int maximumResponseLength) {
 			this.maximumResponseLength = maximumResponseLength;
 			return this;
-		}
-
-		/**
-		 * @return the resources, as {@linkplain #build()}
-		 */
-
-		@Override
-		public Mts7CardResources get() {
-			return build();
 		}
 
 		public Mts7CardResources build() {

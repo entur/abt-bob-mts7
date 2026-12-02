@@ -1,13 +1,16 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
 import java.io.IOException;
+import java.security.KeyPair;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
+import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
@@ -23,25 +26,23 @@ import no.entur.abt.bob.mts7.utils.nfc.Card;
  * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@linkplain SimulatedCard} replays the
  * responses of a recording, and so only works for the challenge of that recording.
  * <p>
- * A card is built in two steps. First its {@linkplain Mts7CardResources resources}: its key pair, its certificate, and so on. Then the card, with a
- * {@linkplain CardCommandHandler handler} for each of the commands which a reader sends: {@linkplain SelectApplication},
- * {@linkplain GetApplicationRelatedData}, {@linkplain GetMobileTicketBundle} and {@linkplain InternalAuthenticate}. Each of them has a builder with the
- * known implementations, which is given to a consumer:
+ * A card is built in one chain: first what it has (its key pair, its certificate, and so on, which are its {@linkplain Mts7CardResources resources}), then
+ * what it does for each of the commands which a reader sends. Each command has a {@linkplain CardCommandHandler handler}, with a builder of the known
+ * implementations, which is given to a consumer:
  *
  * <pre>
- * Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
- *
- * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
+ * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+ * 		.withSerial(1234)
  * 		.withSelectApplication(select -&gt; select.empty())
  * 		.withInternalAuthenticate(authenticate -&gt; authenticate.cloned())
  * 		.build();
  * </pre>
  *
- * A handler which is not chosen does what a valid card does. A card which sabotages the reading has another implementation of a handler, and so has a card
- * which is cloned, as that shows in how it signs. What is wrong with the certificate is among the resources.
+ * What is not chosen is what a valid card has and does. A card which sabotages the reading has another implementation of a handler, and so has a card which
+ * is cloned, as that shows in how it signs. What is wrong with the certificate is among the resources.
  * <p>
- * A handler is created when it is chosen, from the resources of the card, so whatever goes wrong in creating it is thrown there. A handler may keep track
- * of what it has been asked, so it is for one card: build one card with a builder.
+ * A handler is created when it is chosen, from the resources of the card, so the resources come first, and whatever goes wrong in creating a handler is
+ * thrown there. A handler may keep track of what it has been asked, so it is for one card: build one card with a builder.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -49,26 +50,368 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
 
-	public static Builder newBuilder(Mts7CardResources resources) {
-		return new Builder(resources);
-	}
-
 	/**
-	 * A builder for a card with the resources which are supplied, which may be the builder of them, so that a card is made in one chain:
+	 * A builder for a card whose certificate is issued by the issuer. By default it is a valid card.
 	 *
-	 * <pre>
-	 * EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withMajorVersion("2")).build();
-	 * </pre>
-	 *
-	 * @param resources supplies the resources, which are taken here
+	 * @param issuer the issuer
 	 * @return the builder
 	 */
 
-	public static Builder newBuilder(Supplier<Mts7CardResources> resources) {
-		return new Builder(resources.get());
+	public static Builder newBuilder(EmulatedMts7CardIssuer issuer) {
+		return new Builder(issuer);
 	}
 
+	/**
+	 * A builder for a card with resources which are given, for example the same certificate as another card.
+	 *
+	 * @param resources the resources
+	 * @return the builder, for choosing what the card does for each command
+	 */
+
+	public static HandlersBuilder newBuilder(Mts7CardResources resources) {
+		return new HandlersBuilder(resources);
+	}
+
+	/**
+	 * The first part of building a card: its resources (its key pair, its certificate, and so on), which is what the options here are for; see
+	 * {@linkplain Mts7CardResources.Builder} for what each of them does. Choosing what the card does for a command ends this part, as a handler is created
+	 * from the resources where it is chosen: the resources come first.
+	 */
+
 	public static class Builder {
+
+		private final Mts7CardResources.Builder resources;
+
+		Builder(EmulatedMts7CardIssuer issuer) {
+			this.resources = Mts7CardResources.newBuilder(issuer);
+		}
+
+		/**
+		 * @param keyPair the key pair of the card (EC on P-256 or RSA of 2048 bits, for a card which is valid); by default a new EC key pair
+		 * @return this builder
+		 */
+
+		public Builder withKeyPair(KeyPair keyPair) {
+			resources.withKeyPair(keyPair);
+			return this;
+		}
+
+		/**
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)} for a card
+		 *               which is the same every time
+		 * @return this builder
+		 */
+
+		public Builder withRandom(SecureRandom random) {
+			resources.withRandom(random);
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate is signed by someone else than the issuer which it names, for example {@linkplain EmulatedMts7CardIssuer#impostor()}.
+		 *
+		 * @param signer who signs the certificate
+		 * @return this builder
+		 */
+
+		public Builder withSigner(EmulatedMts7CardIssuer signer) {
+			resources.withSigner(signer);
+			return this;
+		}
+
+		/**
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need
+		 *                 not be a number, as MTS1 specifies. The issuer signature is valid.
+		 * @return this builder
+		 */
+
+		public Builder withIssuerId(String issuerId) {
+			resources.withIssuerId(issuerId);
+			return this;
+		}
+
+		/**
+		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer
+		 *              signature is valid
+		 * @return this builder
+		 */
+
+		public Builder withKeyId(String keyId) {
+			resources.withKeyId(keyId);
+			return this;
+		}
+
+		/**
+		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
+		 *                  be one which MTS1 has. The issuer signature is valid.
+		 * @return this builder
+		 */
+
+		public Builder withAlgorithm(String algorithm) {
+			resources.withAlgorithm(algorithm);
+			return this;
+		}
+
+		/**
+		 * A certificate which does not name the algorithm of the issuer signature (alg), which MTS1 requires. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutAlgorithm() {
+			resources.withoutAlgorithm();
+			return this;
+		}
+
+		/**
+		 * A certificate without a token public key (tpk), so without the public key of the card. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutTokenPublicKey() {
+			resources.withoutTokenPublicKey();
+			return this;
+		}
+
+		/**
+		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it,
+		 * and stays valid.
+		 *
+		 * @param majorVersion the major version, by default 1, or null for an MTB without one
+		 * @return this builder
+		 */
+
+		public Builder withMajorVersion(String majorVersion) {
+			resources.withMajorVersion(majorVersion);
+			return this;
+		}
+
+		/**
+		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements
+		 * as they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withLongerElementLengthEncoding() {
+			resources.withLongerElementLengthEncoding();
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate was changed after it was signed. Here it is the issuer signature itself which is changed, by one bit.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withChangedIssuerSignature() {
+			resources.withChangedIssuerSignature();
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate has an issuer signature which is given, for example garbage, or the issuer signature of another certificate (see
+		 * {@linkplain Mts7CardResources#getIssuerSignature()}).
+		 *
+		 * @param issuerSignature the issuer signature
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignature(byte[] issuerSignature) {
+			resources.withIssuerSignature(issuerSignature);
+			return this;
+		}
+
+		/**
+		 * The issuer signs the elements joined together, and not the CBOR array of them, which is what MTS1 says it signs.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverConcatenatedElements() {
+			resources.withIssuerSignatureOverConcatenatedElements();
+			return this;
+		}
+
+		/**
+		 * The issuer signs the header only, and not the Ticket Bundle.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverHeaderOnly() {
+			resources.withIssuerSignatureOverHeaderOnly();
+			return this;
+		}
+
+		/**
+		 * How the length of the array of the Issuer Signed Ticket Bundle is encoded. The issuer signs the array without its signature in the same
+		 * representation (MTS1 section 2.3), so the issuer signature is valid.
+		 *
+		 * @param arrayLengthEncoding the length encoding: by default in the first byte, which is the shortest
+		 * @return this builder
+		 */
+
+		public Builder withArrayLengthEncoding(CborArrayLengthEncoding arrayLengthEncoding) {
+			resources.withArrayLengthEncoding(arrayLengthEncoding);
+			return this;
+		}
+
+		/**
+		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
+		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
+		 * @return this builder
+		 */
+
+		public Builder withApplicationIdentifier(byte[] applicationIdentifier) {
+			resources.withApplicationIdentifier(applicationIdentifier);
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatus the lifecycle status byte (8A) in the application-related data, by default 0 (no information given), or null for none
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatus(Integer lifecycleStatus) {
+			resources.withLifecycleStatus(lifecycleStatus);
+			return this;
+		}
+
+		/**
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain Mts7CardResources#toTokenPublicKey(KeyPair)}). It need
+		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
+		 *
+		 * @param tokenPublicKey the token public key
+		 * @return this builder
+		 */
+
+		public Builder withTokenPublicKey(TokenPublicKey tokenPublicKey) {
+			resources.withTokenPublicKey(tokenPublicKey);
+			return this;
+		}
+
+		/**
+		 * @param keyType the key type (kty) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withKeyType(String keyType) {
+			resources.withKeyType(keyType);
+			return this;
+		}
+
+		/**
+		 * @param curve the curve (crv) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withCurve(String curve) {
+			resources.withCurve(curve);
+			return this;
+		}
+
+		/**
+		 * @param participantId the participant identifier in the application identifier (two bytes)
+		 * @return this builder
+		 */
+
+		public Builder withParticipantId(int participantId) {
+			resources.withParticipantId(participantId);
+			return this;
+		}
+
+		/**
+		 * @param serial the serial in the application identifier (seven bytes)
+		 * @return this builder
+		 */
+
+		public Builder withSerial(long serial) {
+			resources.withSerial(serial);
+			return this;
+		}
+
+		/**
+		 * @param signatureCounter the digital signature counter before the first signature (three bytes); it counts up for each signature
+		 * @return this builder
+		 */
+
+		public Builder withSignatureCounter(int signatureCounter) {
+			resources.withSignatureCounter(signatureCounter);
+			return this;
+		}
+
+		/**
+		 * @param extendedLength whether extended length APDUs are supported (the default); if not, they are rejected with 6700
+		 * @return this builder
+		 */
+
+		public Builder withExtendedLength(boolean extendedLength) {
+			resources.withExtendedLength(extendedLength);
+			return this;
+		}
+
+		/**
+		 * @param maximumResponseLength the maximum number of bytes of the MTB in each response; the rest is returned with response chaining
+		 * @return this builder
+		 */
+
+		public Builder withMaximumResponseLength(int maximumResponseLength) {
+			resources.withMaximumResponseLength(maximumResponseLength);
+			return this;
+		}
+
+		/**
+		 * @param selectApplication chooses what the card does when the application is selected; by default it returns the File Management Data
+		 * @return the builder for the rest of what the card does
+		 */
+
+		public HandlersBuilder withSelectApplication(Consumer<SelectApplicationBuilder> selectApplication) {
+			return new HandlersBuilder(resources.build()).withSelectApplication(selectApplication);
+		}
+
+		/**
+		 * @param getApplicationRelatedData chooses what the card does when it is asked for its application-related data (6E); by default it returns it
+		 * @return the builder for the rest of what the card does
+		 */
+
+		public HandlersBuilder withGetApplicationRelatedData(Consumer<GetApplicationRelatedDataBuilder> getApplicationRelatedData) {
+			return new HandlersBuilder(resources.build()).withGetApplicationRelatedData(getApplicationRelatedData);
+		}
+
+		/**
+		 * @param getMobileTicketBundle chooses what the card does when it is asked for its MTB; by default it returns it
+		 * @return the builder for the rest of what the card does
+		 */
+
+		public HandlersBuilder withGetMobileTicketBundle(Consumer<GetMobileTicketBundleBuilder> getMobileTicketBundle) {
+			return new HandlersBuilder(resources.build()).withGetMobileTicketBundle(getMobileTicketBundle);
+		}
+
+		/**
+		 * @param internalAuthenticate chooses what the card does when it is asked to sign a challenge; by default it signs it with its private key
+		 * @return the builder for the rest of what the card does
+		 */
+
+		public HandlersBuilder withInternalAuthenticate(Consumer<InternalAuthenticateBuilder> internalAuthenticate) {
+			return new HandlersBuilder(resources.build()).withInternalAuthenticate(internalAuthenticate);
+		}
+
+		/**
+		 * @return a card which answers every command as a valid card does
+		 */
+
+		public EmulatedMts7Card build() {
+			return new HandlersBuilder(resources.build()).build();
+		}
+	}
+
+	/**
+	 * The second part of building a card: what it does for each command which a reader sends. What is not chosen is what a valid card does.
+	 */
+
+	public static class HandlersBuilder {
 
 		private final Mts7CardResources resources;
 
@@ -77,7 +420,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		private GetMobileTicketBundle getMobileTicketBundle;
 		private InternalAuthenticate internalAuthenticate;
 
-		Builder(Mts7CardResources resources) {
+		HandlersBuilder(Mts7CardResources resources) {
 			this.resources = resources;
 		}
 
@@ -86,7 +429,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * @return this builder
 		 */
 
-		public Builder withSelectApplication(Consumer<SelectApplicationBuilder> selectApplication) {
+		public HandlersBuilder withSelectApplication(Consumer<SelectApplicationBuilder> selectApplication) {
 			SelectApplicationBuilder builder = new SelectApplicationBuilder(resources);
 			selectApplication.accept(builder);
 			this.selectApplication = builder.build();
@@ -98,7 +441,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * @return this builder
 		 */
 
-		public Builder withGetApplicationRelatedData(Consumer<GetApplicationRelatedDataBuilder> getApplicationRelatedData) {
+		public HandlersBuilder withGetApplicationRelatedData(Consumer<GetApplicationRelatedDataBuilder> getApplicationRelatedData) {
 			GetApplicationRelatedDataBuilder builder = new GetApplicationRelatedDataBuilder(resources);
 			getApplicationRelatedData.accept(builder);
 			this.getApplicationRelatedData = builder.build();
@@ -110,7 +453,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * @return this builder
 		 */
 
-		public Builder withGetMobileTicketBundle(Consumer<GetMobileTicketBundleBuilder> getMobileTicketBundle) {
+		public HandlersBuilder withGetMobileTicketBundle(Consumer<GetMobileTicketBundleBuilder> getMobileTicketBundle) {
 			GetMobileTicketBundleBuilder builder = new GetMobileTicketBundleBuilder(resources);
 			getMobileTicketBundle.accept(builder);
 			this.getMobileTicketBundle = builder.build();
@@ -122,7 +465,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * @return this builder
 		 */
 
-		public Builder withInternalAuthenticate(Consumer<InternalAuthenticateBuilder> internalAuthenticate) {
+		public HandlersBuilder withInternalAuthenticate(Consumer<InternalAuthenticateBuilder> internalAuthenticate) {
 			InternalAuthenticateBuilder builder = new InternalAuthenticateBuilder(resources);
 			internalAuthenticate.accept(builder);
 			this.internalAuthenticate = builder.build();

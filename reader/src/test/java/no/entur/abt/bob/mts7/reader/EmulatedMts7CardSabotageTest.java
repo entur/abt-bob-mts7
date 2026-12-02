@@ -48,7 +48,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		/** the certificate of a valid card, without its private key: only its signature shows it */
 		CLONED(null, "KeyPairInvalidCardMts7Exception") {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(authenticate -> authenticate.cloned());
 			}
 		},
@@ -88,7 +88,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		void resources(Mts7CardResources.Builder resources) {
 		}
 
-		void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+		void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 		}
 	}
 
@@ -102,7 +102,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		/** before the certificate was read */
 		LOST_AT_APPLICATION_RELATED_DATA {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.lost());
 			}
 		},
@@ -114,38 +114,38 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 			}
 
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2));
 			}
 		},
 		/** after the certificate was read */
 		LOST_AT_SIGNATURE {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(authenticate -> authenticate.lost());
 			}
 		},
 		INVALID_APPLICATION_RELATED_DATA_AND_LOST_AT_SIGNATURE {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withSelectApplication(select -> select.withoutApplicationIdentifier()).withInternalAuthenticate(authenticate -> authenticate.lost());
 			}
 		},
 		WRONG_LENGTH_TO_SIGNATURE {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(authenticate -> authenticate.wrongLength());
 			}
 		},
 		SIGNATURE_NEVER_COMES {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(authenticate -> authenticate.incomplete());
 			}
 		},
 		EMPTY_SIGNATURE {
 			@Override
-			void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+			void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 				card.withInternalAuthenticate(authenticate -> authenticate.empty());
 			}
 		};
@@ -153,7 +153,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		void resources(Mts7CardResources.Builder resources) {
 		}
 
-		void handlers(EmulatedMts7Card.Builder card, Mts7CardResources resources) {
+		void handlers(EmulatedMts7Card.HandlersBuilder card, Mts7CardResources resources) {
 		}
 	}
 
@@ -167,7 +167,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		sabotage.resources(resourcesBuilder);
 		Mts7CardResources resources = resourcesBuilder.build();
 
-		EmulatedMts7Card.Builder card = EmulatedMts7Card.newBuilder(resources);
+		EmulatedMts7Card.HandlersBuilder card = EmulatedMts7Card.newBuilder(resources);
 		kind.handlers(card, resources);
 		sabotage.handlers(card, resources);
 		return card.build();
@@ -240,7 +240,7 @@ public class EmulatedMts7CardSabotageTest extends AbstractExecutorTest {
 		// also when the card first rejects the length of the command: asking again with another length is not another read
 		for (boolean retried : new boolean[] { false, true }) {
 			for (boolean device : new boolean[] { false, true }) {
-				EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).build()).withGetMobileTicketBundle(mtb -> {
+				EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> {
 					if (retried) {
 						mtb.retried();
 					}

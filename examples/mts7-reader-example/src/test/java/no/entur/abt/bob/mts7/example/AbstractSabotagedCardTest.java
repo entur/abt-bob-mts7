@@ -26,7 +26,6 @@ import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
@@ -64,33 +63,6 @@ public abstract class AbstractSabotagedCardTest {
 		if (executor != null) {
 			executor.shutdownNow();
 		}
-	}
-
-	// A card is built in two steps: first its resources (its key pair, its certificate, and so on), then the card, where a consumer chooses what the
-	// card does for each command.
-
-	/**
-	 * @return the resources of a card, with a certificate which is issued by the issuer, for adding what is wrong with it
-	 */
-
-	protected static Mts7CardResources.Builder resources() {
-		return Mts7CardResources.newBuilder(issuer);
-	}
-
-	/**
-	 * @return a card with the resources of a valid card, for choosing how it sabotages the reading
-	 */
-
-	protected static EmulatedMts7Card.Builder card() {
-		return EmulatedMts7Card.newBuilder(resources().build());
-	}
-
-	/**
-	 * @return a card with these resources, which answers every command as a valid card does
-	 */
-
-	protected static EmulatedMts7Card card(Mts7CardResources.Builder resources) {
-		return EmulatedMts7Card.newBuilder(resources.build()).build();
 	}
 
 	/**

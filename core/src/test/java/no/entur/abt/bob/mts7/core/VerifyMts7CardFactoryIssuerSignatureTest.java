@@ -19,6 +19,7 @@ import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
@@ -62,8 +63,8 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		return Arrays.copyOf(response, response.length - 2);
 	}
 
-	private static void assertTrusted(ParticipantPublicKeys issuerKeys, Mts7ApduPayloads payloads) throws Exception {
-		Mts7Card card = new VerifyMts7CardFactory(issuerKeys).create(payloads);
+	private static void assertTrusted(ParticipantPublicKeys issuerKeys, Mts7ApduExchanges exchanges) throws Exception {
+		Mts7Card card = new VerifyMts7CardFactory(issuerKeys).create(exchanges);
 
 		assertTrue(card.isVerifiedPrivateKeyPresent());
 		assertTrue(card.isVerifiedTrustChain());
@@ -73,8 +74,8 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	 * Without trustUnknownRootKeys, a card is only returned if its trust chain is verified.
 	 */
 
-	private static void assertTrustChainNotValid(String message, ParticipantPublicKeys issuerKeys, Mts7ApduPayloads payloads) {
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(issuerKeys).create(payloads),
+	private static void assertTrustChainNotValid(String message, ParticipantPublicKeys issuerKeys, Mts7ApduExchanges exchanges) {
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(issuerKeys).create(exchanges),
 				"Card was trusted");
 
 		assertEquals(TrustChainInvalidCardMts7Exception.class, e.getClass());
@@ -95,7 +96,10 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		payloads.setInternalAuthenticateInput(new byte[32]);
 		payloads.setInternalAuthenticateOutput(withoutStatus(SIGNATURE_RESPONSE));
 
-		assertTrusted(realIssuers, payloads);
+		Mts7Card card = new VerifyMts7CardFactory(realIssuers).create(payloads);
+
+		assertTrue(card.isVerifiedPrivateKeyPresent());
+		assertTrue(card.isVerifiedTrustChain());
 	}
 
 	// forgeries, which name an issuer key which the verifier has
@@ -105,17 +109,15 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		byte[] garbage = new byte[64];
 		Arrays.fill(garbage, (byte) 0x42);
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(garbage)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, payloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerSignature(garbage).build().read();
+		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testZeroIssuerSignatureOnSelfIssuedCardIsRejected() throws Exception {
 		// own key pair, header which names the issuer, no valid issuer signature
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(new byte[64])).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrustChainNotValid("Malformed issuer signature", ecIssuerKeys, payloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerSignature(new byte[64]).build().read();
+		assertTrustChainNotValid("Malformed issuer signature", ecIssuerKeys, exchanges);
 	}
 
 	@Test
@@ -123,46 +125,41 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		// the issuer signature of a genuine certificate, on a certificate with our own token public key
 		byte[] genuineIssuerSignature = Mts7CardResources.newBuilder(ecIssuer).build().getIssuerSignature();
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(genuineIssuerSignature)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerSignature(genuineIssuerSignature).build().read();
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				payloads);
+				exchanges);
 	}
 
 	@Test
 	public void testSignatureFromAnotherIssuerKeyIsRejected() throws Exception {
 		// a perfectly valid issuer signature, but not from the key we trust for this key id
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor())).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, payloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build().read();
+		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testSignatureOverRawConcatenationIsRejected() throws Exception {
 		// the signed data is the CBOR array of the elements, not the elements joined together
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverConcatenatedElements()).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerSignatureOverConcatenatedElements().build().read();
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				payloads);
+				exchanges);
 	}
 
 	@Test
 	public void testSignatureNotCoveringAllElementsIsRejected() throws Exception {
 		// signed the header only
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverHeaderOnly()).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerSignatureOverHeaderOnly().build().read();
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				payloads);
+				exchanges);
 	}
 
 	@Test
 	public void testUnknownIssuerKeyIdIsRejected() throws Exception {
 		// correctly signed by the issuer, with a key id which the verifier does not have
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyId("77:unknown")).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withKeyId("77:unknown").build().read();
 
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(ecIssuerKeys).create(payloads));
+				() -> new VerifyMts7CardFactory(ecIssuerKeys).create(exchanges));
 		assertEquals(77, e.getIssuerId());
 		assertEquals("77:unknown", e.getKeyId());
 	}
@@ -172,60 +169,54 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	@Test
 	public void testCardWithIndefiniteLengthBundleIsTrusted() throws Exception {
 		// MTS1 section 2.3: the issuer signs the array in the representation in which it assembles the bundle, which the verifier must detect
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrusted(ecIssuerKeys, payloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build().read();
+		assertTrusted(ecIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testCardWithLongerArrayLengthEncodingIsTrusted() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrusted(ecIssuerKeys, payloads);
-		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)).build();
-		Mts7ApduPayloads otherPayloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
-		assertTrusted(ecIssuerKeys, otherPayloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES).build().read();
+		assertTrusted(ecIssuerKeys, exchanges);
+		Mts7ApduExchanges otherExchanges = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES).build().read();
+		assertTrusted(ecIssuerKeys, otherExchanges);
 	}
 
 	@Test
 	public void testCardSignedByEcIssuerIsTrusted() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrusted(ecIssuerKeys, payloads);
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).build().read();
+		assertTrusted(ecIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testCardSignedByRsaIssuerIsTrusted() throws Exception {
 		// the card has an EC key, but the issuer signature is RS256
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(rsaIssuer)).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
-		assertTrusted(rsaIssuerKeys, payloads);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+		Mts7ApduExchanges exchanges = card.read();
+		assertTrusted(rsaIssuerKeys, exchanges);
 	}
 
 	@Test
 	public void testCardSignedByWrongRsaIssuerKeyIsRejected() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(rsaIssuer).withSigner(rsaIssuer.impostor())).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(rsaIssuer).withSigner(rsaIssuer.impostor()).build().read();
 		assertTrustChainNotValid("Issuer signature is not valid", rsaIssuerKeys,
-				payloads);
+				exchanges);
 	}
 
 	@Test
 	public void testCardWithAlgorithmWhichDoesNotMatchTheIssuerKeyIsRejected() throws Exception {
 		// signed by the RSA issuer key, but the card says ES256
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(rsaIssuer).withAlgorithm("ES256")).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).withAlgorithm("ES256").build();
+		Mts7ApduExchanges exchanges = card.read();
 		assertTrustChainNotValid("Issuer signature algorithm ES256 does not match issuer public key 78:test of participant 78 (RS256)", rsaIssuerKeys,
-				payloads);
+				exchanges);
 	}
 
 	@Test
 	public void testCardWithAlgorithmNotInTheSpecificationIsRejected() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withAlgorithm("HS256")).build();
-		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer).withAlgorithm("HS256").build().read();
 
 		// malformed, as MTS1 does not have the algorithm: not a trust chain failure
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(ecIssuerKeys).create(payloads));
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(ecIssuerKeys).create(exchanges));
 		assertEquals(InvalidCardMts7Exception.class, e.getClass());
 		assertEquals("Issuer signature algorithm HS256 is not ES256 or RS256", e.getMessage());
 	}
