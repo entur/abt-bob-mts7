@@ -7,8 +7,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
  * Chooses what an emulated card does when it is asked to sign a challenge, among the implementations of {@linkplain InternalAuthenticate}: what a valid card does, or a sabotage. The last choice
  * counts. By default it signs it with its private key.
  * <p>
- * The handler is created by {@linkplain #build()}, when the card is built, from the resources of the card: each card gets a handler of its own, and
- * whatever goes wrong in creating it is thrown there.
+ * The handler is created by {@linkplain #build()}, from the resources of the card, and whatever goes wrong in creating it is thrown there.
  */
 
 public class InternalAuthenticateBuilder {

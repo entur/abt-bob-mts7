@@ -7,8 +7,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
  * Chooses what an emulated card does when it is asked for its MTB, its certificate, among the implementations of {@linkplain GetMobileTicketBundle}: what a valid card does, or a sabotage. The last choice
  * counts, and {@linkplain #changing(byte[])} adds to it. By default it returns it.
  * <p>
- * The handler is created by {@linkplain #build()}, when the card is built, from the resources of the card: each card gets a handler of its own, and
- * whatever goes wrong in creating it is thrown there.
+ * The handler is created by {@linkplain #build()}, from the resources of the card, and whatever goes wrong in creating it is thrown there.
  */
 
 public class GetMobileTicketBundleBuilder {
