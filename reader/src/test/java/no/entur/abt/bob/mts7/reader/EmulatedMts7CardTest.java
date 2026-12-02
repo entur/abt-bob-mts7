@@ -42,7 +42,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 
 /**
@@ -52,16 +52,16 @@ import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 
 public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
-	private static TestIssuer ecIssuer;
-	private static TestIssuer rsaIssuer;
+	private static EmulatedMts7CardIssuer ecIssuer;
+	private static EmulatedMts7CardIssuer rsaIssuer;
 	private static KeyPair rsaCardKeyPair;
 	private static ParticipantPublicKeys keys;
 
 	@BeforeAll
 	public static void createIssuers() throws Exception {
-		ecIssuer = TestIssuer.ec(10, "10:1");
-		rsaIssuer = TestIssuer.rsa(11, "11:1");
-		rsaCardKeyPair = TestIssuer.generateRsaKeyPair();
+		ecIssuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		rsaIssuer = EmulatedMts7CardIssuer.rsa(11, "11:1");
+		rsaCardKeyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
 		keys = EmulatedMts7CardReader.keys(ecIssuer, rsaIssuer);
 	}
 
@@ -199,7 +199,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertThrown("unknown key id", UnknownIssuerKeyInvalidCardMts7Exception.class,
 				() -> card(Mts7CardResources.newBuilder(ecIssuer).withKeyId("10:2")));
 		assertThrown("unknown issuer", UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> card(Mts7CardResources.newBuilder(TestIssuer.ec(12, "12:1"))));
+				() -> card(Mts7CardResources.newBuilder(EmulatedMts7CardIssuer.ec(12, "12:1"))));
 	}
 
 	@Test
@@ -215,8 +215,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	public void testReplayedSignature() throws Exception {
 		// the signature of an earlier challenge: the first read is verified, the next is not
 		for (boolean device : new boolean[] { false, true }) {
-			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).build();
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer)).withInternalAuthenticate(authenticate -> authenticate.replayed()).build();
 
 			assertInstanceOf(Mts7Card.class, read(card, device), "first read");
 			assertEquals(KeyPairInvalidCardMts7Exception.class, read(card, device).getClass(), "second read");
@@ -280,8 +279,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		// anything is verified with it.
 		TokenPublicKey shortKey = new TokenPublicKey();
 		shortKey.setKty("RSA");
-		shortKey.setN(TestIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
-		shortKey.setE(TestIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
+		shortKey.setN(EmulatedMts7CardIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
+		shortKey.setE(EmulatedMts7CardIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
 		assertThrown("RSA key of 1024 bits", NonCompliantIccKeyInvalidCardMts7Exception.class,
 				() -> card(Mts7CardResources.newBuilder(ecIssuer).withTokenPublicKey(shortKey)));
 	}
@@ -307,8 +306,8 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		byte[][] mtb = new byte[2][];
 		byte[][] signature = new byte[2][];
 		for (int i = 0; i < 2; i++) {
-			TestIssuer issuer = TestIssuer.ec(10, "10:1", TestIssuer.random(1));
-			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withRandom(TestIssuer.random(2)).build();
+			EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
+			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withRandom(EmulatedMts7CardIssuer.random(2)).build();
 			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
 
 			mtb[i] = resources.getMobileTicketBundle();
@@ -325,7 +324,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		assertArrayEquals(signature[0], signature[1]);
 
 		// another seed, another card
-		Mts7CardResources other = Mts7CardResources.newBuilder(TestIssuer.ec(10, "10:1", TestIssuer.random(1))).withRandom(TestIssuer.random(3)).build();
+		Mts7CardResources other = Mts7CardResources.newBuilder(EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1))).withRandom(EmulatedMts7CardIssuer.random(3)).build();
 		assertFalse(Arrays.equals(mtb[0], other.getMobileTicketBundle()));
 	}
 
@@ -385,7 +384,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testWhatAVerifierReadsFromTheCard() throws Exception {
 		// the resources say what a verifier is to find, so that a test need not have it as constants
-		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer)
 					.withKeyPair(keyPair)
 					.withParticipantId(36)
@@ -408,7 +407,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testEveryResponseInParts() throws Exception {
 		// a card may return any response with response chaining, not only its MTB
-		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			for (int partLength : new int[] { 4, 16, 100 }) {
 				String name = keyPair.getPublic().getAlgorithm() + " card, parts of " + partLength;
 
@@ -439,7 +438,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
-		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			String name = keyPair.getPublic().getAlgorithm() + " card";
 
 			assertVerified(name, () -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())
@@ -529,7 +528,7 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 	@Test
 	public void testRetriedDoesNotReturnMoreThanItAskedFor() throws Exception {
 		// the card asks for the Le of its signature: 64 bytes for an EC key, and 256 for an RSA key
-		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+		for (KeyPair keyPair : new KeyPair[] { EmulatedMts7CardIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
 			String name = keyPair.getPublic().getAlgorithm() + " card";
 
 			RecordingCard recording = new RecordingCard(EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(keyPair).build())

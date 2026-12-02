@@ -26,7 +26,7 @@ import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
  * Also has the encodings which the card and the issuer share: MTS1 and MTS7 have EC signatures as r and s concatenated, and keys as JWK.
  */
 
-public class TestIssuer {
+public class EmulatedMts7CardIssuer {
 
 	public static final String ES256 = "ES256";
 	public static final String RS256 = "RS256";
@@ -40,7 +40,7 @@ public class TestIssuer {
 	 * @return an issuer with a new EC (P-256) key pair, which signs with ES256
 	 */
 
-	public static TestIssuer ec(long issuerId, String keyId) {
+	public static EmulatedMts7CardIssuer ec(long issuerId, String keyId) {
 		return ec(issuerId, keyId, new SecureRandom());
 	}
 
@@ -51,8 +51,8 @@ public class TestIssuer {
 	 * @return an issuer with a new EC (P-256) key pair, which signs with ES256
 	 */
 
-	public static TestIssuer ec(long issuerId, String keyId, SecureRandom random) {
-		return new TestIssuer(issuerId, keyId, generateEcKeyPair(random), random);
+	public static EmulatedMts7CardIssuer ec(long issuerId, String keyId, SecureRandom random) {
+		return new EmulatedMts7CardIssuer(issuerId, keyId, generateEcKeyPair(random), random);
 	}
 
 	/**
@@ -61,7 +61,7 @@ public class TestIssuer {
 	 * @return an issuer with a new RSA (2048 bits) key pair, which signs with RS256
 	 */
 
-	public static TestIssuer rsa(long issuerId, String keyId) {
+	public static EmulatedMts7CardIssuer rsa(long issuerId, String keyId) {
 		return rsa(issuerId, keyId, new SecureRandom());
 	}
 
@@ -72,8 +72,8 @@ public class TestIssuer {
 	 * @return an issuer with a new RSA (2048 bits) key pair, which signs with RS256
 	 */
 
-	public static TestIssuer rsa(long issuerId, String keyId, SecureRandom random) {
-		return new TestIssuer(issuerId, keyId, generateRsaKeyPair(random), random);
+	public static EmulatedMts7CardIssuer rsa(long issuerId, String keyId, SecureRandom random) {
+		return new EmulatedMts7CardIssuer(issuerId, keyId, generateRsaKeyPair(random), random);
 	}
 
 	/**
@@ -134,11 +134,11 @@ public class TestIssuer {
 	private final KeyPair keyPair;
 	private final SecureRandom random;
 
-	public TestIssuer(long issuerId, String keyId, KeyPair keyPair) {
+	public EmulatedMts7CardIssuer(long issuerId, String keyId, KeyPair keyPair) {
 		this(issuerId, keyId, keyPair, new SecureRandom());
 	}
 
-	public TestIssuer(long issuerId, String keyId, KeyPair keyPair, SecureRandom random) {
+	public EmulatedMts7CardIssuer(long issuerId, String keyId, KeyPair keyPair, SecureRandom random) {
 		this.issuerId = issuerId;
 		this.keyId = keyId;
 		this.keyPair = keyPair;
@@ -160,9 +160,9 @@ public class TestIssuer {
 	 * @return the issuers as participant metadata
 	 */
 
-	public static List<ParticipantMetadata> toParticipantMetadata(TestIssuer... issuers) {
+	public static List<ParticipantMetadata> toParticipantMetadata(EmulatedMts7CardIssuer... issuers) {
 		List<ParticipantMetadata> participants = new ArrayList<>();
-		for (TestIssuer issuer : issuers) {
+		for (EmulatedMts7CardIssuer issuer : issuers) {
 			participants.add(issuer.toParticipantMetadata());
 		}
 		return participants;
@@ -174,8 +174,8 @@ public class TestIssuer {
 	 * @return the impostor
 	 */
 
-	public TestIssuer impostor() {
-		return new TestIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(random), random);
+	public EmulatedMts7CardIssuer impostor() {
+		return new EmulatedMts7CardIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(random), random);
 	}
 
 	/**

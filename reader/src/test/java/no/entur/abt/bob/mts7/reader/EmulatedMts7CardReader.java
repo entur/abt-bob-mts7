@@ -17,7 +17,7 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
  * Reads a card in both of the ways which the library offers, with the trust chain, and says how it went: on the backend, where everything is read first and
@@ -31,8 +31,8 @@ public class EmulatedMts7CardReader {
 	 * @return the keys, as from the participant metadata
 	 */
 
-	public static ParticipantPublicKeys keys(TestIssuer... issuers) throws Exception {
-		return ParticipantPublicKeys.newBuilder().withParticipants(TestIssuer.toParticipantMetadata(issuers)).build();
+	public static ParticipantPublicKeys keys(EmulatedMts7CardIssuer... issuers) throws Exception {
+		return ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuers)).build();
 	}
 
 	/**

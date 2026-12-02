@@ -10,6 +10,7 @@ import java.security.SecureRandom;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
+import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
@@ -19,12 +20,12 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 
 /**
  * What an {@linkplain EmulatedMts7Card} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued by
- * a {@linkplain TestIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its handlers, which get
+ * a {@linkplain EmulatedMts7CardIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its handlers, which get
  * the resources they need.
  * <p>
  * By default the certificate is that of a valid card. The builder has options for a certificate which is wrong:
  * <ul>
- * <li>forged: signed by someone else than the issuer which it names ({@linkplain Builder#withSigner(TestIssuer)}),</li>
+ * <li>forged: signed by someone else than the issuer which it names ({@linkplain Builder#withSigner(EmulatedMts7CardIssuer)}),</li>
  * <li>from an issuer, or with a key, which the verifier has not heard of ({@linkplain Builder#withIssuerId(String)},
  * {@linkplain Builder#withKeyId(String)}),</li>
  * <li>not as specified, but signed by the issuer: any value for the algorithm of the issuer signature, the issuer id and the token public key
@@ -48,14 +49,18 @@ public class Mts7CardResources {
 	private static final int MAXIMUM_COMMAND_APDU_LENGTH = 261;
 	private static final int MAXIMUM_SHORT_RESPONSE_DATA_LENGTH = 256;
 
-	public static Builder newBuilder(TestIssuer issuer) {
+	public static Builder newBuilder(EmulatedMts7CardIssuer issuer) {
 		return new Builder(issuer);
 	}
 
-	public static class Builder {
+	/**
+	 * Builds the resources. It is a supplier of them, so that it can be given to {@linkplain EmulatedMts7Card#newBuilder(Supplier)} as it is.
+	 */
 
-		private final TestIssuer issuer;
-		private TestIssuer signer;
+	public static class Builder implements Supplier<Mts7CardResources> {
+
+		private final EmulatedMts7CardIssuer issuer;
+		private EmulatedMts7CardIssuer signer;
 		private KeyPair keyPair;
 		private String issuerId;
 		private String keyId;
@@ -82,7 +87,7 @@ public class Mts7CardResources {
 		private boolean extendedLength = true;
 		private int maximumResponseLength = 1024;
 
-		Builder(TestIssuer issuer) {
+		Builder(EmulatedMts7CardIssuer issuer) {
 			this.issuer = issuer;
 			this.signer = issuer;
 			this.issuerId = Long.toString(issuer.getIssuerId());
@@ -100,7 +105,7 @@ public class Mts7CardResources {
 		}
 
 		/**
-		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain TestIssuer#random(long)} for a card
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)} for a card
 		 *               which is the same every time
 		 * @return this builder
 		 */
@@ -111,13 +116,13 @@ public class Mts7CardResources {
 		}
 
 		/**
-		 * Forged: the certificate is signed by someone else than the issuer which it names, for example {@linkplain TestIssuer#impostor()}.
+		 * Forged: the certificate is signed by someone else than the issuer which it names, for example {@linkplain EmulatedMts7CardIssuer#impostor()}.
 		 *
 		 * @param signer who signs the certificate
 		 * @return this builder
 		 */
 
-		public Builder withSigner(TestIssuer signer) {
+		public Builder withSigner(EmulatedMts7CardIssuer signer) {
 			this.signer = signer;
 			return this;
 		}
@@ -365,8 +370,17 @@ public class Mts7CardResources {
 			return this;
 		}
 
+		/**
+		 * @return the resources, as {@linkplain #build()}
+		 */
+
+		@Override
+		public Mts7CardResources get() {
+			return build();
+		}
+
 		public Mts7CardResources build() {
-			KeyPair keyPair = this.keyPair != null ? this.keyPair : TestIssuer.generateEcKeyPair(random);
+			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
 
 			// the header is written as it is, also if it is not as specified
 			UncheckedMobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
@@ -430,13 +444,13 @@ public class Mts7CardResources {
 			ECPublicKey key = (ECPublicKey) keyPair.getPublic();
 			tpk.setKty("EC");
 			tpk.setCrv("P-256");
-			tpk.setX(TestIssuer.toBase64Url(key.getW().getAffineX(), 32));
-			tpk.setY(TestIssuer.toBase64Url(key.getW().getAffineY(), 32));
+			tpk.setX(EmulatedMts7CardIssuer.toBase64Url(key.getW().getAffineX(), 32));
+			tpk.setY(EmulatedMts7CardIssuer.toBase64Url(key.getW().getAffineY(), 32));
 		} else {
 			RSAPublicKey key = (RSAPublicKey) keyPair.getPublic();
 			tpk.setKty("RSA");
-			tpk.setN(TestIssuer.toBase64Url(key.getModulus(), 0));
-			tpk.setE(TestIssuer.toBase64Url(key.getPublicExponent(), 0));
+			tpk.setN(EmulatedMts7CardIssuer.toBase64Url(key.getModulus(), 0));
+			tpk.setE(EmulatedMts7CardIssuer.toBase64Url(key.getPublicExponent(), 0));
 		}
 		return tpk;
 	}

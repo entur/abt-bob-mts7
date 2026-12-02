@@ -29,7 +29,7 @@ import no.entur.abt.bob.mts7.reader.AbstractExecutorTest;
 import no.entur.abt.bob.mts7.reader.EmulatedMts7CardReader;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
@@ -46,11 +46,11 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	private static final String GET_NEXT_DATA_RESPONSE = "A26176426131617058F88358B1A663616C6765455332353663696964623130636B69646B31303A3230323330323133636D69766136636E6266703230323330363136543131303233365A6374706BA4636B74796245436363727665502D3235366178782B67524531454B772D63475F37415543306835372D54355759416E51634457597275374A776D4C476756666F6179782B706B516B6A56636832543264615F582D4B5368735141515A306A47485A483179775A47546456646236645141A05840A5D45B265A806B649F19432F05F91FAB5854AEAFCFC1B75A63072B88F2EB35BA5A7A3B53B5FC71A3C3DCC7727E9C8C9845F7DEF2756179D54D111E46E58C46039000";
 	private static final String SIGNATURE_RESPONSE = "DCC5F055C2B689A3D5FBAE8ABB9892FF6B0228D05AAA69BBA435324F1E9A6D900C2B6F8DC7D43DD2D9DF47847C7ADF786E99474102E2EA1E19EDF0177221FE349000";
 
-	private static TestIssuer issuer;
+	private static EmulatedMts7CardIssuer issuer;
 
 	@BeforeAll
 	public static void createIssuer() {
-		issuer = TestIssuer.ec(10, "10:1");
+		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 	}
 
 	private VerifyKeyPairMts7ProcessorFactory processorFactory;
@@ -85,7 +85,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	public void testSingleProcessor() throws Exception {
 		// a card with an EC key, and one with an RSA key
 		for (Mts7CardResources resources : new Mts7CardResources[] { Mts7CardResources.newBuilder(issuer).withSerial(0x175F96B61DL).build(),
-				Mts7CardResources.newBuilder(issuer).withKeyPair(TestIssuer.generateRsaKeyPair()).withSerial(0x175F96B61DL).build() }) {
+				Mts7CardResources.newBuilder(issuer).withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair()).withSerial(0x175F96B61DL).build() }) {
 			Mts7Card card = EmulatedMts7CardReader.process(processorFactory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);
 
 			assertTrue(card.isVerifiedPrivateKeyPresent());
@@ -114,8 +114,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(empty), new Mts7CardEnricher(),
 				new CBORMapper(), new ThumbprintFactory(null), executor);
 
-		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer)).build();
 		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardReader.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(NoSuchAlgorithmMts7Exception.class, e.getCause());
@@ -125,8 +124,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
 		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String majorVersion : new String[] { "2", null }) {
-			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withMajorVersion(majorVersion).build();
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withMajorVersion(majorVersion)).build();
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
 					() -> EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0),
 					String.valueOf(majorVersion));
@@ -137,8 +135,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	@Test
 	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
 		// anyone can encode a certificate like that, so the card is to blame, and not the verifier
-		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withLongerElementLengthEncoding().build();
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withLongerElementLengthEncoding()).build();
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0));
 

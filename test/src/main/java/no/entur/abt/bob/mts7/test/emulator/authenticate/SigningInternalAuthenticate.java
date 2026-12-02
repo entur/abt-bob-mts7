@@ -6,7 +6,7 @@ import java.util.Arrays;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
  * Valid: the card signs the challenge with its private key. MTS7 section 4.1.4: the challenge is signed as it is, without hashing it, and the signature of an
@@ -45,6 +45,6 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 		byte[] challenge = Arrays.copyOfRange(command, from, from + length);
 
 		resources.countSignature();
-		return TestIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge, resources.getRandom());
+		return EmulatedMts7CardIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge, resources.getRandom());
 	}
 }

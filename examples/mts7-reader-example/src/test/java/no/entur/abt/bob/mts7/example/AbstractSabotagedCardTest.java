@@ -27,7 +27,7 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFacto
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
  * For the tests of cards which sabotage the reading, or which are forged or cloned: an issuer whose key the verifier has, and reading a card in both of the
@@ -41,13 +41,13 @@ public abstract class AbstractSabotagedCardTest {
 	/** A read: the reader gives up after 256 GET RESPONSE commands. */
 	private static final int MAXIMUM_COMMANDS = 300;
 
-	protected static TestIssuer issuer;
+	protected static EmulatedMts7CardIssuer issuer;
 	protected static ParticipantPublicKeys keys;
 	private static ExecutorService executor;
 
 	@BeforeAll
 	public static void setUp() throws Exception {
-		issuer = TestIssuer.ec(10, "10:1");
+		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 
 		// the key of the issuer, as from the participant metadata
 		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();

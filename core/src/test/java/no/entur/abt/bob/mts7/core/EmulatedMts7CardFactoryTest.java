@@ -12,7 +12,7 @@ import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 
 /**
  * The card factories with an emulated card, which is read into payloads as a device and a backend do: without hex strings, and with a challenge which is
@@ -21,12 +21,12 @@ import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 
 public class EmulatedMts7CardFactoryTest {
 
-	private static TestIssuer issuer;
+	private static EmulatedMts7CardIssuer issuer;
 	private static ParticipantPublicKeys keys;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
-		issuer = TestIssuer.ec(10, "10:1");
+		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 	}
 

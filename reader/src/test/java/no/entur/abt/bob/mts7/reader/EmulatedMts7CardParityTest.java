@@ -18,7 +18,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -231,12 +231,12 @@ public class EmulatedMts7CardParityTest extends AbstractTest {
 		return scenarios;
 	}
 
-	private static TestIssuer issuer;
+	private static EmulatedMts7CardIssuer issuer;
 	private static ParticipantPublicKeys issuerKeys;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
-		issuer = TestIssuer.ec(10, "10:1");
+		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		issuerKeys = EmulatedMts7CardReader.keys(issuer);
 	}
 

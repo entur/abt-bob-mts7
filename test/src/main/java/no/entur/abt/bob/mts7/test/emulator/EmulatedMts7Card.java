@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import no.entur.abt.bob.mts7.api.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -18,7 +19,7 @@ import no.entur.abt.bob.mts7.test.emulator.select.SelectApplicationBuilder;
 import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
- * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain TestIssuer}, and it signs the challenge which it gets with its private
+ * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain EmulatedMts7CardIssuer}, and it signs the challenge which it gets with its private
  * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@linkplain SimulatedCard} replays the
  * responses of a recording, and so only works for the challenge of that recording.
  * <p>
@@ -50,6 +51,21 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	public static Builder newBuilder(Mts7CardResources resources) {
 		return new Builder(resources);
+	}
+
+	/**
+	 * A builder for a card with the resources which are supplied, which may be the builder of them, so that a card is made in one chain:
+	 *
+	 * <pre>
+	 * EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(issuer).withMajorVersion("2")).build();
+	 * </pre>
+	 *
+	 * @param resources supplies the resources, which are taken here
+	 * @return the builder
+	 */
+
+	public static Builder newBuilder(Supplier<Mts7CardResources> resources) {
+		return new Builder(resources.get());
 	}
 
 	public static class Builder {

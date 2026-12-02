@@ -18,7 +18,7 @@ These tests read cards which sabotage the reading, or which are forged or cloned
 
 They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and the two ways of reading a card.
 
-The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
 A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, where what it does for each command which a reader sends is chosen from the known implementations. What is not chosen is what a valid card does:
 
@@ -51,7 +51,7 @@ Mts7Card verified = new VerifyMts7CardFactory(keys).create(new Mts7ApduPayloadsF
 
 The resources say what a verifier is to find on the card, so that a test need not have it as constants: `resources.getParticipantId()`, `getSerial()` and `getThumbprint()`.
 
-Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the resources a seeded source: `TestIssuer.ec(10, "10:1", TestIssuer.random(1))` and `withRandom(TestIssuer.random(2))`.
+Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the resources a seeded source: `EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1))` and `withRandom(EmulatedMts7CardIssuer.random(2))`.
 
 Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. Each builder also has:
 
