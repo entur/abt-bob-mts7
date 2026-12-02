@@ -1,11 +1,22 @@
 # MTS7-reader-example
 Reads MTS7 card via a Java's smartcardio.
 
-The tests here are examples of how to read and verify a card: `SabotagedCardTest` with an emulated card, which needs no card reader, and `CardReadingFullSuiteIntegrationTest` with a real card in a card reader.
+The tests here are examples of how to read and verify a card: the sabotaged card tests with an emulated card, which needs no card reader, and `CardReadingFullSuiteIntegrationTest` with a real card in a card reader.
 
 ## Sabotaged cards
 
-`SabotagedCardTest` reads cards which sabotage the reading, or which are forged or cloned, and checks who is blamed. It needs no card reader, so it is run by the build.
+These tests read cards which sabotage the reading, or which are forged or cloned, and check who is blamed. They need no card reader, so they are run by the build. There is a test class for each command, with a test for each thing which the card can do:
+
+| Test class | The cards |
+| --- | --- |
+| `SabotagedSelectApplicationTest` | What the card does when the application is selected |
+| `SabotagedGetApplicationRelatedDataTest` | What it does when it is asked for its application-related data |
+| `SabotagedGetMobileTicketBundleTest` | What it does when it is asked for its MTB |
+| `SabotagedInternalAuthenticateTest` | What it does when it is asked to sign |
+| `InvalidCertificateTest` | What is wrong with its certificate |
+| `InvalidCardWhichStopsRespondingTest` | A card which is not valid, and stops responding |
+
+They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and the two ways of reading a card.
 
 The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
@@ -46,7 +57,7 @@ Each card is read in both of the ways which the library offers: on the backend, 
 
 Every exception below, except the `IOException`, is an `InvalidCardMts7Exception`: the card is to blame, never the reader or the verifier. A card which stops responding gives an `IOException`, as the reader cannot tell it from a card which was taken away.
 
-No card keeps the reader busy for ever: the reader stops asking a card which never finishes its response, and the test checks the number of commands of every case.
+No card keeps the reader busy for ever: the reader stops asking a card which never finishes its response, and the tests check the number of commands of every read.
 
 ### SELECT of the application
 

@@ -1,0 +1,100 @@
+package no.entur.abt.bob.mts7.example;
+
+import org.junit.jupiter.api.Test;
+
+import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
+
+/**
+ * What a card does when it is asked for its MTB, its certificate (GET DATA of 7F21): each of the known implementations, on a card which is otherwise valid.
+ */
+
+public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTest {
+
+	@Test
+	public void testValid() throws Exception {
+		// what a valid card does, and the default
+		assertVerified(() -> card().withGetMobileTicketBundle(mtb -> mtb.valid()).build());
+	}
+
+	@Test
+	public void testResponseChaining() throws Exception {
+		// a card without extended length, which returns its MTB in parts of 50 bytes
+		assertVerified(() -> card(resources().withExtendedLength(false).withMaximumResponseLength(50)));
+	}
+
+	@Test
+	public void testRetried() throws Exception {
+		// valid: the card rejects the first length, and returns its MTB when the reader asks again
+		assertVerified(() -> card().withGetMobileTicketBundle(mtb -> mtb.retried()).build());
+	}
+
+	@Test
+	public void testNullBundle() throws Exception {
+		// CBOR null as the MTB
+		assertInvalidCard(InvalidCardMts7Exception.class, () -> card().withGetMobileTicketBundle(mtb -> mtb.nullBundle()).build());
+	}
+
+	@Test
+	public void testWrongLength() throws Exception {
+		// the card rejects every length
+		assertInvalidCard(UnexpectedCardResponseException.class, () -> card().withGetMobileTicketBundle(mtb -> mtb.wrongLength()).build());
+	}
+
+	@Test
+	public void testWrongLe() throws Exception {
+		// the card asks for another Le, and then rejects that length
+		assertInvalidCard(UnexpectedCardResponseException.class, () -> card().withGetMobileTicketBundle(mtb -> mtb.wrongLe()).build());
+	}
+
+	@Test
+	public void testIncomplete() throws Exception {
+		// the first 100 bytes, and that there is more, but the rest never comes
+		assertInvalidCard(UnexpectedCardResponseException.class, () -> card().withGetMobileTicketBundle(mtb -> mtb.incomplete(100)).build());
+	}
+
+	@Test
+	public void testEndless() throws Exception {
+		// nothing but that there is more, for as long as the reader asks
+		assertInvalidCard(UnexpectedCardResponseException.class, () -> card().withGetMobileTicketBundle(mtb -> mtb.endless()).build());
+	}
+
+	@Test
+	public void testLost() throws Exception {
+		assertLost(() -> card().withGetMobileTicketBundle(mtb -> mtb.lost()).build());
+	}
+
+	@Test
+	public void testLostInTheMiddle() throws Exception {
+		// a card without extended length, which returns its MTB in parts of 50 bytes, and stops responding at the second GET RESPONSE
+		assertLost(() -> EmulatedMts7Card.newBuilder(resources().withExtendedLength(false).withMaximumResponseLength(50).build())
+				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
+				.build());
+	}
+
+	@Test
+	public void testChangingOnTheBackend() throws Exception {
+		// its own certificate the first time it is read, and a forged one after that: each read is judged by what was read then
+		EmulatedMts7Card card = changing();
+
+		assertVerified(readOnBackend(card));
+		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnBackend(card));
+	}
+
+	@Test
+	public void testChangingOnTheDevice() throws Exception {
+		EmulatedMts7Card card = changing();
+
+		assertVerified(readOnDevice(card));
+		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(card));
+	}
+
+	private static EmulatedMts7Card changing() {
+		// the certificate of a card which an impostor has signed
+		byte[] forged = resources().withSigner(issuer.impostor()).build().getMobileTicketBundle();
+
+		return card().withGetMobileTicketBundle(mtb -> mtb.changing(forged)).build();
+	}
+}
