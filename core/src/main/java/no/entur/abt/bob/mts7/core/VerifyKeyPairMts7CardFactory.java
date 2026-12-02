@@ -101,8 +101,9 @@ public class VerifyKeyPairMts7CardFactory {
 		// The card is checked as far as it can be before a problem with the reader is reported, so that a card which is not valid is to blame for that,
 		// whatever else it did: door 3 needs the MTB and the signature, and the application-related data is read last.
 
-		// what is missing was not read, which is not the fault of the card
+		// what is missing was not read, which is not the fault of the card, unless what was read already shows that the card is not valid
 		if (!card.hasGetDataOutput()) {
+			VerifyMts7CardFactory.checkIncomplete(enricher, card);
 			throw VerifyMts7CardFactory.missing(null);
 		}
 
@@ -134,7 +135,7 @@ public class VerifyKeyPairMts7CardFactory {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
 
-		VerifyMts7CardFactory.verifyPrivateKey(card, iccPublicKey);
+		VerifyMts7CardFactory.verifyPrivateKey(enricher, card, iccPublicKey);
 
 		VerifyMts7CardFactory.enrich(enricher, result, card);
 

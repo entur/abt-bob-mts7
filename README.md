@@ -169,7 +169,7 @@ Implementation:
    * `NonCompliantIccKeyInvalidCardMts7Exception` if the public key of the card (`tpk` in its certificate) is not as MTS7 specifies it: missing, of a type which is not in MTS7 (EC with P-256, or RSA with a modulus of 2048 bits), or malformed.
    * `InvalidCardMts7Exception` itself if what the card returned is malformed: an issuer signature algorithm `alg` which is missing or not `ES256` or `RS256` (checked by all factories and processors before the issuer key is looked up), or application-related data (6E) without a valid application identifier, which has the serial and the participant identifier.
  * `ReaderMts7Exception` if the card was not completely read, as the processor was closed or the card was not read in time (`MissingCardCommandsException`), or the input was not as a reader following MTS7 provides it: no application-related data, neither in the select application response nor from GET DATA (`InsufficientCardCommandsException`), or a challenge for internal authenticate which is not a SHA-256 hash of 32 bytes (`MalformedCardCommandException`).
- * `TimeoutException` if the processing did not finish within the timeout. Nobody is to blame; the processing goes on, so it can be waited for again. After `close()`, a processing which has begun is still waited for: it stops waiting for more input, but goes on with the input which has arrived.
+ * `TimeoutException` if the processing did not finish within the timeout. Nobody is to blame; the processing goes on, so it can be waited for again. After `close()`, a processing which has begun is still waited for: it stops waiting for more input, but goes on with the input which has arrived. If the executor has not begun it yet, `waitForVerify(0)` runs it on the calling thread, while a wait with a timeout only waits.
  * `ExecutionException` if the processing failed because of a problem with the verifier, which is the cause: a `VerifierMts7Exception`, namely
    * `UnableToConstructIssuerKeyException` if the issuer key of the card is among the public keys but cannot be created, is of a type which is not supported, or is not accepted by the security provider,
    * `UnableToConstructIccKeyException` if the public key of the card is as MTS7 specifies it, but not accepted by the security provider,
@@ -177,7 +177,7 @@ Implementation:
    * `UnableToConstructThumbprintKeyException` if the thumbprint of the card's public key cannot be created although the key can, or
    * `OutdatedIssuerKeysException` if the issuer key is not among the public keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date;
 
-   or a `RejectedExecutionException` if the executor did not run the processor. Anything else, such as a `RuntimeException`, is a bug.
+   or a `RejectedExecutionException` if the executor did not run the processor. Anything else, such as a `RuntimeException` or an `Error`, is a bug.
 
 <details>
   <summary>Code example (backend, participantMetadataJson and useLocally are your own code)</summary>

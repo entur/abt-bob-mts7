@@ -12,7 +12,6 @@ import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
@@ -28,8 +27,8 @@ import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
  * <p>
  * A processor is for a single card, so it must not be reused. The methods which receive the input from the card, {@linkplain #close()} and the methods which
  * wait for the result can be called from any thread, any number of times. The processing itself is done by {@linkplain #run()} (which is called by the executor
- * when the processor is started, or by a thread which waits for the result, if the processor was closed before the executor got to it), and reads the input in
- * the order in which it is needed, so the card reader can give the processor its input as soon as it has it.
+ * when the processor is started, or by a thread which waits for the result without a timeout, if the processor is closed before the executor got to it), and
+ * reads the input in the order in which it is needed, so the card reader can give the processor its input as soon as it has it.
  *
  * <p>
  * The processing waits for input from the card, so it needs a thread to itself while it does: an executor which cannot run all of the processors which are
@@ -45,7 +44,7 @@ import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
  * {@linkplain #waitForVerify(long)} then throws as it is, and so with a problem with the reader ({@linkplain ReaderMts7Exception}). A problem with the verifier
  * is an {@linkplain no.entur.abt.bob.mts7.api.VerifierMts7Exception} (or a subclass), which {@linkplain #waitForVerify(long)} throws as the cause of an
  * {@linkplain ExecutionException}, as it does anything else, such as a {@linkplain java.util.concurrent.RejectedExecutionException} if the executor did not run
- * the processor, or a {@linkplain RuntimeException}, which is a bug.
+ * the processor, or a {@linkplain RuntimeException} or an {@linkplain Error}, which is a bug.
  */
 
 public abstract class AbstractMts7Processor implements Mts7Processor {
@@ -100,8 +99,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	private boolean started;
 
 	// whether a thread has taken the processing to run it: the executor, or, if the processor was closed before the executor got to it, a thread which waits
-	// for
-	// the result. Once taken, the processing finishes promptly if closed
+	// for the result without a timeout. Once taken, the processing finishes promptly if closed
 	private final AtomicBoolean taken = new AtomicBoolean();
 
 	// why the input stopped before the card was completely read, if it did
@@ -110,13 +108,14 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	// guarded by the output monitor
 	private boolean processed;
 
-	// when the processing is done (successfully or not), also if it never was started
+	// when the processing is done (successfully or not), also if it never was started. Counted down under the input monitor, or by finish(), which also wakes
+	// those who wait for it there
 	private final CountDownLatch finished = new CountDownLatch(1);
 
 	private volatile long deadline;
 
 	// why the processing failed, or null if it did not (yet). Set before the processing is finished
-	private volatile Exception failure;
+	private volatile Throwable failure;
 
 	/**
 	 * Constructor.
@@ -183,7 +182,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			taken.set(true);
 			failure = e;
 			close();
-			finished.countDown();
+			finish();
 
 			throw e;
 		}
@@ -246,8 +245,9 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	/**
 	 * Wait for the processing to finish, and return the card if it was verified. The processing is waited for also if the processor is closed, as it then
-	 * finishes promptly: it stops waiting for input, but verifies what it has. If the executor has not yet begun the processing of a closed processor, the
-	 * calling thread runs it, so that the result does not depend on when the executor gets to it.
+	 * finishes promptly: it stops waiting for input, but verifies what it has. If the processor is closed, and the executor has not yet begun the processing, a
+	 * thread which waits without a timeout runs it, so that the result does not depend on when the executor gets to it. With a timeout, it only waits, so that
+	 * it does not wait for longer than that.
 	 *
 	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
 	 * @return the verified card
@@ -271,7 +271,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			return card;
 		}
 
-		Exception failure = this.failure;
+		Throwable failure = this.failure;
 		if (failure instanceof InvalidCardMts7Exception) {
 			throw (InvalidCardMts7Exception) failure;
 		}
@@ -300,8 +300,9 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	}
 
 	/**
-	 * Wait for the processing to finish, unless it never started. If the processor is closed, and the executor has not yet begun the processing, run it here:
-	 * it then finishes promptly, with the input which is already there.
+	 * Wait for the processing to finish, unless it never started. Without a timeout, if the processor is closed, and the executor has not yet begun the
+	 * processing, run it here: it then finishes promptly, with the input which is already there. With a timeout, only wait, so that the processing cannot make
+	 * the wait longer than that.
 	 *
 	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
 	 * @return the card; if the processing is not finished then a snapshot of it, which will not change
@@ -309,24 +310,19 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 */
 
 	protected Mts7Card awaitResult(long timeout) throws InterruptedException {
-		boolean started;
-		boolean close;
-		synchronized (inputMonitor) {
-			started = this.started;
-			close = this.close;
-		}
-
-		if (started && close) {
-			// does nothing if the executor (or another thread which waits) has taken the processing already; then it finishes promptly, as it is closed
-			run();
-		}
-
-		if (started) {
-			if (timeout > 0) {
-				finished.await(timeout, TimeUnit.MILLISECONDS);
-			} else {
-				finished.await();
+		if (timeout > 0) {
+			boolean started;
+			synchronized (inputMonitor) {
+				started = this.started;
 			}
+			if (started) {
+				finished.await(timeout, TimeUnit.MILLISECONDS);
+			}
+		} else if (awaitFinishedOrRunnable()) {
+			// does nothing if the executor (or another thread which waits) has taken the processing meanwhile; then it finishes promptly, as it is closed
+			run();
+
+			finished.await();
 		}
 
 		if (finished.getCount() == 0) {
@@ -336,6 +332,39 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 		synchronized (resultLock) {
 			return new Mts7Card(result);
+		}
+	}
+
+	/**
+	 * Wait until the processing is finished, or this thread can run it: the processor is closed, so that the processing finishes promptly, and the executor has
+	 * not begun it. Closing the processor wakes this thread, so it does not matter whether it was closed before or after this thread began to wait.
+	 *
+	 * @return true if this thread can run the processing, false if it is finished, or was never started
+	 * @throws InterruptedException if interrupted while waiting
+	 */
+
+	private boolean awaitFinishedOrRunnable() throws InterruptedException {
+		synchronized (inputMonitor) {
+			while (started && finished.getCount() > 0) {
+				if (close && !taken.get()) {
+					return true;
+				}
+				inputMonitor.wait();
+			}
+			return false;
+		}
+	}
+
+	/**
+	 * The processing is finished, or never will be: release those who wait for it, also those which wait on the input monitor, as they may be about to run the
+	 * processing themselves.
+	 */
+
+	private void finish() {
+		synchronized (inputMonitor) {
+			finished.countDown();
+
+			inputMonitor.notifyAll();
 		}
 	}
 
@@ -404,32 +433,42 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	/**
 	 * Enrich the card with its application-related data (6E): from the select application response, or, as a card need not return it there (MTS7 section
-	 * 4.1.1), from GET DATA of it, which the reader then sends before GET (NEXT) DATA of the MTB.
+	 * 4.1.1), from GET DATA of it, which the reader then sends before GET (NEXT) DATA of the MTB. So this waits for that, or for GET (NEXT) DATA of the MTB,
+	 * after which nothing more of it will come.
 	 *
 	 * @param enricher the enricher
 	 * @return true if the card was enriched, false if the input stopped (the processor was closed, or the card was not read in time)
 	 * @throws InterruptedException     if interrupted while waiting
-	 * @throws InvalidCardMts7Exception if the application-related data of the card is malformed or has no valid application identifier (a problem on the card
-	 *                                  side)
+	 * @throws InvalidCardMts7Exception if the application-related data of the card is malformed or has no valid application identifier, or the select
+	 *                                  application response is malformed and there is no response to GET DATA of it (a problem on the card side)
 	 * @throws ReaderMts7Exception      if the reader did not retrieve the application-related data (a problem with the reader)
 	 */
 
 	protected boolean enrich(Mts7CardEnricher enricher) throws InterruptedException, InvalidCardMts7Exception, ReaderMts7Exception {
-		if (!awaitInput(() -> selectApplicationResponsePayload != null)) {
+		if (!awaitInput(() -> selectApplicationResponsePayload != null && (applicationRelatedDataPayload != null || getDataResponsePayload != null))) {
+			checkIncomplete(enricher);
 			return false;
 		}
 		byte[] selectApplicationResponse = selectApplicationResponsePayload;
-		try {
-			updateResult(card -> enricher.enrich(card, selectApplicationResponse, null));
-		} catch (InsufficientCardCommandsException e) {
-			// not in the select application response
-			if (!awaitInput(() -> applicationRelatedDataPayload != null || getDataResponsePayload != null)) {
-				return false;
-			}
-			byte[] applicationRelatedData = applicationRelatedDataPayload;
-			updateResult(card -> enricher.enrich(card, selectApplicationResponse, applicationRelatedData));
-		}
+		byte[] applicationRelatedData = applicationRelatedDataPayload;
+		updateResult(card -> enricher.enrich(card, selectApplicationResponse, applicationRelatedData));
 		return true;
+	}
+
+	/**
+	 * The input stopped before the card was completely read. What was read of its application-related data may already show that the card is not valid, and
+	 * then the card is to blame for that, rather than the reader for not reading the rest (see {@linkplain Mts7CardEnricher#checkIncomplete}).
+	 *
+	 * @param enricher the enricher
+	 * @throws InvalidCardMts7Exception if what was read of the application-related data shows that the card is not valid (a problem on the card side)
+	 */
+
+	protected void checkIncomplete(Mts7CardEnricher enricher) throws InvalidCardMts7Exception {
+		// the reader sends GET DATA of the application-related data, if it does, before GET (NEXT) DATA of the MTB. So look at that first, as more input may
+		// still arrive.
+		boolean getDataMayFollow = getDataResponsePayload == null;
+
+		enricher.checkIncomplete(selectApplicationResponsePayload, applicationRelatedDataPayload, getDataMayFollow);
 	}
 
 	/**
@@ -509,6 +548,11 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			logger.warn("Unable to process the card", e);
 
 			failure = e;
+		} catch (Error e) {
+			// so too, as the thread which waits for the result would otherwise wait for one which never comes
+			logger.error("Unable to process the card", e);
+
+			failure = e;
 		} finally {
 			// notify result waiters
 			synchronized (outputMonitor) {
@@ -516,7 +560,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 				outputMonitor.notifyAll();
 			}
-			finished.countDown();
+			finish();
 		}
 	}
 

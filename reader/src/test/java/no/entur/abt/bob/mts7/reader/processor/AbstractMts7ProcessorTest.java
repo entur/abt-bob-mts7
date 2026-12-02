@@ -1,13 +1,16 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -62,6 +65,42 @@ public class AbstractMts7ProcessorTest {
 			go.await();
 			updateResult(card -> card.setVerifiedPrivateKeyPresent(true));
 		}
+	}
+
+	// a processor whose processing fails with an Error
+	private static class Failing extends AbstractMts7Processor {
+
+		Failing(Executor executor) {
+			super(executor);
+		}
+
+		@Override
+		protected void process() {
+			throw new StackOverflowError();
+		}
+	}
+
+	@Test
+	public void testErrorIsHandedOverToTheThreadWhichWaits() throws Exception {
+		// on a thread of the executor; otherwise it would wait for a result which never comes
+		Failing processor = new Failing(command -> {
+			Thread thread = new Thread(command);
+			thread.setDaemon(true);
+			thread.start();
+		});
+		processor.start();
+
+		ExecutionException e = assertThrows(ExecutionException.class, () -> processor.waitForVerify(5000));
+		assertInstanceOf(StackOverflowError.class, e.getCause());
+
+		// and on the thread which waits, as the executor has not got to it
+		List<Runnable> queued = new ArrayList<>();
+		Failing closed = new Failing(queued::add);
+		closed.start();
+		closed.close();
+
+		e = assertThrows(ExecutionException.class, () -> closed.waitForVerify(0));
+		assertInstanceOf(StackOverflowError.class, e.getCause());
 	}
 
 	@Test

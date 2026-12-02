@@ -1,6 +1,8 @@
 package no.entur.abt.bob.mts7.reader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -347,6 +350,78 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			// run by this thread, with the input which arrived before it was closed
 			assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name), name);
+
+			// so the executor does not run it again
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+		}
+	}
+
+	@Test
+	public void testWaitWithTimeoutDoesNotRunTheProcessor() throws Exception {
+		// an executor which has not got to the processor when it is closed. A wait with a timeout only waits, so that the processing cannot make it longer
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+			processor.close();
+
+			assertThrows(TimeoutException.class, () -> processor.waitForVerify(50), name);
+
+			// until the executor gets to it
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(50).isVerifiedPrivateKeyPresent(), name);
+		}
+	}
+
+	@Test
+	public void testCloseWakesThreadWhichWaitsWithoutTimeout() throws Exception {
+		// a thread which began to wait before the processor was closed, and the executor has not got to the processor. Once it is closed, the thread runs it
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+
+			AtomicReference<Object> outcome = new AtomicReference<>();
+			Thread waiter = new Thread(() -> {
+				try {
+					outcome.set(processor.waitForVerify(0));
+				} catch (Exception e) {
+					outcome.set(e);
+				}
+			});
+			waiter.setDaemon(true);
+			waiter.start();
+
+			long deadline = System.currentTimeMillis() + 5000;
+			while (waiter.getState() != Thread.State.WAITING && System.currentTimeMillis() < deadline) {
+				Thread.sleep(1);
+			}
+			assertEquals(Thread.State.WAITING, waiter.getState(), name);
+
+			processor.close();
+
+			waiter.join(5000);
+			assertFalse(waiter.isAlive(), name);
+			assertTrue(assertInstanceOf(Mts7Card.class, outcome.get(), name).isVerifiedPrivateKeyPresent(), name);
 
 			// so the executor does not run it again
 			assertEquals(1, queued.size(), name);

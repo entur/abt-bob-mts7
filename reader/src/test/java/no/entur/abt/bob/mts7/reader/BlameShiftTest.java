@@ -39,6 +39,8 @@ public class BlameShiftTest extends AbstractTest {
 	private static final byte[] WRONG_LENGTH = { 0x67, 0x00 };
 	private static final byte[] MORE = { 0x61, 0x00 };
 	private static final byte[] WRONG_LE = { 0x6C, 0x40 };
+	// the card stops responding
+	private static final byte[] LOST = {};
 
 	private static final String SELECT_APPLICATION = "SELECT";
 	private static final String GET_APPLICATION_RELATED_DATA = "6E";
@@ -85,6 +87,9 @@ public class BlameShiftTest extends AbstractTest {
 				kind = GET_MTB;
 			}
 			byte[] response = script.answer(kind, counts.merge(kind, 1, Integer::sum));
+			if (response == LOST) {
+				throw new IOException("Tag was lost");
+			}
 			if (response != null) {
 				return response;
 			}
@@ -181,6 +186,30 @@ public class BlameShiftTest extends AbstractTest {
 				read((kind, count) -> kind.equals(SELECT_APPLICATION) ? SUCCESS : answer(kind, GET_APPLICATION_RELATED_DATA, WRONG_LENGTH)));
 		assertInstanceOf(UnexpectedCardResponseException.class, read((kind, count) -> kind.equals(SELECT_APPLICATION) ? SUCCESS
 				: kind.equals(GET_APPLICATION_RELATED_DATA) ? MORE : answer(kind, GET_RESPONSE, WRONG_LENGTH)));
+	}
+
+	@Test
+	public void testMalformedSelectApplicationResponseIsMadeUpForByGetData() throws Exception {
+		// not well-formed, so the reader retrieves the application-related data with GET DATA, which makes up for it
+		for (String select : new String[] { "6400809000", "64026E059000" }) {
+			assertNull(read((kind, count) -> answer(kind, SELECT_APPLICATION, ByteArrayHexStringConverter.hexStringToByteArray(select))), select);
+		}
+	}
+
+	@Test
+	public void testCardWithoutApplicationIdentifierIsToBlameAlsoWhenItStopsResponding() throws Exception {
+		// application-related data without an application identifier, which the card cannot make up for, whatever it does after it
+		byte[] select = ByteArrayHexStringConverter.hexStringToByteArray("6E038A01009000");
+		for (String stop : new String[] { GET_MTB, INTERNAL_AUTHENTICATE }) {
+			Throwable e = read((kind, count) -> kind.equals(SELECT_APPLICATION) ? select : answer(kind, stop, LOST));
+
+			assertInstanceOf(InvalidCardMts7Exception.class, e, stop);
+			assertInstanceOf(IOException.class, e.getSuppressed()[0], stop);
+		}
+
+		// a valid card which stops responding is not to blame
+		assertInstanceOf(IOException.class, read((kind, count) -> answer(kind, GET_MTB, LOST)));
+		assertInstanceOf(IOException.class, read((kind, count) -> answer(kind, INTERNAL_AUTHENTICATE, LOST)));
 	}
 
 	@Test

@@ -18,6 +18,7 @@ A card which is not valid is to blame for that, whatever else it did, so that it
  * A card cannot make itself unreadable and blame the reader for that: `6700` (wrong length) is the card's problem when there are no other lengths left to send the command with (see [Responses which ask the reader for more](#responses-which-ask-the-reader-for-more)), so a card which does not return its MTB, its signature or its application-related data with any length is to blame.
  * The same goes for an incomplete response to INTERNAL AUTHENTICATE, which only stops door 3: the card is still checked at door 2.
  * If `InFlightMts7CardFactory` cannot read the card completely, as it stops responding (`IOException`) or makes the reader fail (`ReaderMts7Exception`), but what was read of it shows that it is not valid, it throws that problem on the card side instead, with the other one suppressed.
+ * What was read of the application-related data counts too, when the card was not completely read, in the card factories and in the processors: `6E` without a valid application identifier is the card's problem, whatever comes after it. So is a malformed select application response, once the reader has gone on to GET (NEXT) DATA of the MTB, as it sends GET DATA of the application-related data, which could make up for it, before that.
 
 ## Every exception
 
@@ -132,8 +133,8 @@ Not a problem of any side: a `TimeoutException` from `waitForVerify(..)` or `get
 | SELECT of another application than `A0 00 00 07 81 01` (backend) | `UnexpectedCardCommandException` | | ✅ | |
 | SELECT of a longer application identifier which starts with `A0 00 00 07 81 01`, which the card rejects. Only the 6 bytes are submitted (MTS7 4.1.1), and the card need not have an application by a longer name (backend) | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success (`90 00`) to SELECT of `A0 00 00 07 81 01`, such as `6A 82` (not an MTS7 card), `62 85` (terminated), or `67 00` to the lengths of an example in MTS7 | `UnableToSelectApplicationException` (device), `UnexpectedCardResponseException` (backend) | ✅ | | |
-| The response data is not well-formed BER-TLV, and there is no application-related data (`6E`) from GET DATA either | `InvalidCardMts7Exception` | ✅ | | |
-| The response has application-related data (`6E`), but no application identifier (`4F`) of at least 16 bytes in it | `InvalidCardMts7Exception` | ✅ | | |
+| The response data is not well-formed BER-TLV, also inside the File Management Data (`64`), and there is no application-related data (`6E`) from GET DATA either | `InvalidCardMts7Exception` | ✅ | | |
+| The response has application-related data (`6E`), but no application identifier (`4F`) in it: 16 bytes, starting with `A0 00 00 07 81 01` (MTS7 3.1.2) | `InvalidCardMts7Exception` | ✅ | | |
 
 Not a problem of any side: an empty response, or one without application-related data. The File Management Data is only a SHOULD, and a terminal MUST accept an empty response (MTS7 4.1.1); the reader then retrieves `6E` with GET DATA. Padding (`00` or `FF`) before, between and after the data objects is allowed (ISO/IEC 7816-4 5.2.2), also inside `64` and `6E`; the reader and the library skip it in the same way, so that a card cannot make the reader look as if it did not retrieve the application-related data. A longer application identifier which the card accepts.
 
@@ -146,7 +147,7 @@ Not a problem of any side: an empty response, or one without application-related
 | The select application response has no `6E`, and the reader did not send GET DATA of it, or could not retrieve it. Reported only once the card has passed door 2 and door 3 | `InsufficientCardCommandsException` | | ✅ | |
 | The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success, such as `6A 88` (no `6E`, which every card has) or `67 00` to a short Le of `00` | `UnexpectedCardResponseException` | ✅ | | |
-| The response has no application identifier (`4F`) of at least 16 bytes, or is malformed | `InvalidCardMts7Exception` | ✅ | | |
+| The response has no application identifier (`4F`) of 16 bytes, starting with `A0 00 00 07 81 01`, or is malformed | `InvalidCardMts7Exception` | ✅ | | |
 
 ### 3. GET NEXT DATA of the Mobile Ticket Bundle
 

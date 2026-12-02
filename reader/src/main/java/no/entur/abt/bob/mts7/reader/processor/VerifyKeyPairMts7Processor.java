@@ -58,6 +58,8 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 		// whatever else it did: the application-related data is read last.
 
 		if (!awaitInput(() -> getDataResponsePayload != null)) {
+			// the card was not completely read, but what was read of it may already show that it is not valid
+			checkIncomplete(enricher);
 			return;
 		}
 
@@ -99,6 +101,7 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 
 		// most of the waiting is here
 		if (!awaitInput(this::isInternalAuthenticateAvailable)) {
+			checkIncomplete(enricher);
 			return;
 		}
 

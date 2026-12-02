@@ -244,8 +244,9 @@ public class VerifyMts7CardFactory {
 		// The card is checked as far as it can be before a problem with the reader is reported, so that a card which is not valid is to blame for that,
 		// whatever else it did: door 2 needs the MTB, door 3 also the signature, and the application-related data is read last.
 
-		// what is missing was not read, which is not the fault of the card
+		// what is missing was not read, which is not the fault of the card, unless what was read already shows that the card is not valid
 		if (!card.hasGetDataOutput()) {
+			checkIncomplete(enricher, card);
 			throw missing(null);
 		}
 
@@ -308,7 +309,7 @@ public class VerifyMts7CardFactory {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
 
-		verifyPrivateKey(card, iccPublicKey);
+		verifyPrivateKey(enricher, card, iccPublicKey);
 
 		enrich(enricher, result, card);
 
@@ -331,11 +332,23 @@ public class VerifyMts7CardFactory {
 	}
 
 	/**
+	 * The card was not completely read. What was read of its application-related data may already show that it is not valid, and then the card is to blame for
+	 * that, rather than the reader for not reading the rest.
+	 */
+
+	static void checkIncomplete(Mts7CardEnricher enricher, Mts7ApduPayloads card) throws InvalidCardMts7Exception {
+		// the reader sends GET DATA of the application-related data, if it does, before GET (NEXT) DATA of the MTB
+		enricher.checkIncomplete(card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput(), !card.hasGetDataOutput());
+	}
+
+	/**
 	 * Door 3: check that the card has the private key, from its signature of the challenge.
 	 */
 
-	static void verifyPrivateKey(Mts7ApduPayloads card, IccPublicKey iccPublicKey) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
+	static void verifyPrivateKey(Mts7CardEnricher enricher, Mts7ApduPayloads card, IccPublicKey iccPublicKey)
+			throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
 		if (!card.hasInternalAuthenticateOutput()) {
+			checkIncomplete(enricher, card);
 			// why the signature is missing, not any other response
 			throw missing(card.getInternalAuthenticateProblem());
 		}

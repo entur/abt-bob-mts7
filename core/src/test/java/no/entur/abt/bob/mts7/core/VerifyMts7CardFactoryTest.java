@@ -144,6 +144,55 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
+	public void testCardWhichWasNotCompletelyReadIsToBlameForWhatWasRead() throws Exception {
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys());
+		VerifyKeyPairMts7CardFactory keyPairFactory = new VerifyKeyPairMts7CardFactory();
+
+		// application-related data without an application identifier, whatever else the card would have returned
+		byte[] withoutApplicationIdentifier = ByteArrayHexStringConverter.hexStringToByteArray("6E038A0100");
+		// not well-formed, which GET DATA of the application-related data could make up for, if the reader had got that far
+		byte[] malformed = ByteArrayHexStringConverter.hexStringToByteArray("640080");
+
+		for (Mts7ApduPayloads card : Arrays.asList(withoutSignature(), withoutMobileTicketBundle())) {
+			card.setSelectApplicationOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+
+			card.setSelectApplicationOutput(new byte[0]);
+			card.setApplicationRelatedDataOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+		}
+
+		// after GET (NEXT) DATA of the MTB, nothing more of the application-related data would have come
+		Mts7ApduPayloads card = withoutSignature();
+		card.setSelectApplicationOutput(malformed);
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+		assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+
+		Mts7ApduPayloads beforeMobileTicketBundle = withoutMobileTicketBundle();
+		beforeMobileTicketBundle.setSelectApplicationOutput(malformed);
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(beforeMobileTicketBundle));
+		assertThrows(MissingCardCommandsException.class, () -> keyPairFactory.create(beforeMobileTicketBundle));
+
+		// nothing which shows that the card is not valid
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutSignature()));
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutMobileTicketBundle()));
+	}
+
+	private Mts7ApduPayloads withoutSignature() {
+		Mts7ApduPayloads card = card(SIGNATURE_RESPONSE);
+		card.setInternalAuthenticateOutput(null);
+		return card;
+	}
+
+	private Mts7ApduPayloads withoutMobileTicketBundle() {
+		Mts7ApduPayloads card = withoutSignature();
+		card.setGetDataOutput(null);
+		return card;
+	}
+
+	@Test
 	public void testNoCardIsInvalidBeforeTheFirstParticipantMetadataIsLoaded() throws Exception {
 		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
 
@@ -387,7 +436,6 @@ public class VerifyMts7CardFactoryTest {
 		System.arraycopy(response, 0, payload, 0, payload.length);
 		return payload;
 	}
-
 
 	@Test
 	public void testIssuerSignatureAlgorithmWhichIsNotInTheSpecificationIsRejectedWithOption() throws Exception {

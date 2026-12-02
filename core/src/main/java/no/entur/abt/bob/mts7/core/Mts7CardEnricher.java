@@ -12,7 +12,8 @@ import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
  * participant identifier and serial), which is required, and the signature counter, the lifecycle status and the maximum APDU lengths, if present.
  * <p>
  * The data comes from the card, so anything wrong with it is a problem on the card side: {@linkplain InvalidCardMts7Exception}. That there is none is a problem
- * with the reader, which can always retrieve it: {@linkplain InsufficientCardCommandsException}. The parsing never fails with any other exception.
+ * with the reader, which can always retrieve it: {@linkplain InsufficientCardCommandsException}. The parsing does not fail with any other exception: a
+ * {@linkplain RuntimeException} would be a bug, so it is not turned into a problem of the card.
  * <p>
  * Instances are thread safe, so a single instance can be shared by all threads. The cards are not, so a card must only be enriched by one thread at a time.
  */
@@ -31,7 +32,7 @@ public class Mts7CardEnricher {
 
 	/**
 	 * Length of the application identifier: the 6 bytes of the AID (A0 00 00 07 81 01) which precede the version (1 byte), the participant identifier (2 bytes)
-	 * and the serial (7 bytes).
+	 * and the serial (7 bytes) (MTS7 section 3.1.2).
 	 */
 
 	protected static final int APPLICATION_IDENTIFIER_LENGTH = 6 + 1 + 2 + 7;
@@ -45,51 +46,78 @@ public class Mts7CardEnricher {
 	 * Enrich the card with its application-related data (6E): from the File Management Data in the select application response, or, as a card need not return
 	 * it there (MTS7 section 4.1.1), from the response to GET DATA of it.
 	 * <p>
-	 * The card is only to blame when its application-related data is malformed, or has no valid application identifier. If the select application response has
-	 * no application-related data, and there is no response to GET DATA of it, the reader did not retrieve it.
+	 * The card is only to blame when its application-related data is malformed, or has no valid application identifier (16 bytes, starting with A0 00 00 07 81
+	 * 01, MTS7 section 3.1.2). If the select application response has no application-related data, and there is no response to GET DATA of it, the reader did
+	 * not retrieve it.
 	 *
 	 * @param card                             the card
 	 * @param selectApplicationResponsePayload select application response payload, without the status word, possibly empty
 	 * @param applicationRelatedDataPayload    response payload of GET DATA of the application-related data (6E), without the status word, or null if none
-	 * @throws InvalidCardMts7Exception          if the application-related data of the card is malformed, or has no valid application identifier (a problem on
-	 *                                           the card side)
+	 * @throws InvalidCardMts7Exception          if the application-related data of the card is malformed, or has no valid application identifier, or the select
+	 *                                           application response is malformed and there is no response to GET DATA (a problem on the card side)
 	 * @throws InsufficientCardCommandsException if there is no application-related data, as the reader did not retrieve it (a problem with the reader)
 	 */
 
 	public void enrich(Mts7Card card, byte[] selectApplicationResponsePayload, byte[] applicationRelatedDataPayload)
 			throws InvalidCardMts7Exception, InsufficientCardCommandsException {
-		int fromSelect = NOT_FOUND;
-		RuntimeException selectFailure = null;
-		boolean malformedSelect = false;
+		if (!enrich(card, selectApplicationResponsePayload, applicationRelatedDataPayload, false)) {
+			// empty, or without the application-related data, which the card need not return here
+			throw new InsufficientCardCommandsException(
+					"No application-related data (6E) in the select application response, and no GET DATA of it (MTS7 section 4.1.1)");
+		}
+	}
+
+	/**
+	 * Check the application-related data (6E) of a card which was not completely read, for what already shows that the card is not valid, whatever the rest of
+	 * it would have been: then the card is to blame for that, rather than the reader for not reading the rest. That is application-related data which is
+	 * malformed or has no valid application identifier, and a select application response which is malformed, unless the response to GET DATA of the
+	 * application-related data, which would make up for it, may still have come. That there is no application-related data is not.
+	 *
+	 * @param selectApplicationResponsePayload select application response payload, without the status word, or null if it was not read
+	 * @param applicationRelatedDataPayload    response payload of GET DATA of the application-related data (6E), without the status word, or null if none
+	 * @param getDataMayFollow                 whether the reader may not yet have sent GET DATA of the application-related data. It does so before GET (NEXT)
+	 *                                         DATA of the MTB, so this is true if the reader did not get that far.
+	 * @throws InvalidCardMts7Exception if what was read shows that the card is not valid (a problem on the card side)
+	 */
+
+	public void checkIncomplete(byte[] selectApplicationResponsePayload, byte[] applicationRelatedDataPayload, boolean getDataMayFollow)
+			throws InvalidCardMts7Exception {
+		enrich(new Mts7Card(), selectApplicationResponsePayload, applicationRelatedDataPayload, getDataMayFollow);
+	}
+
+	/**
+	 * Enrich the card with the application-related data which there is.
+	 *
+	 * @param getDataMayFollow whether the response to GET DATA of the application-related data may still come, so that a select application response which is
+	 *                         malformed does not yet show that the card is not valid
+	 * @return true if the card was enriched, false if there is no application-related data
+	 * @throws InvalidCardMts7Exception if the application-related data is malformed or has no valid application identifier, or the select application response
+	 *                                  is malformed and there is no response to GET DATA of it, which could make up for it (a problem on the card side)
+	 */
+
+	private boolean enrich(Mts7Card card, byte[] selectApplicationResponsePayload, byte[] applicationRelatedDataPayload, boolean getDataMayFollow)
+			throws InvalidCardMts7Exception {
 		if (selectApplicationResponsePayload != null) {
-			try {
-				fromSelect = parseTemplates(card, selectApplicationResponsePayload);
-			} catch (RuntimeException e) {
-				// not expected
-				selectFailure = e;
+			int fromSelect = parseTemplates(card, selectApplicationResponsePayload);
+			if (fromSelect == VALID) {
+				return true;
 			}
-			malformedSelect = selectFailure != null || !isWellFormed(selectApplicationResponsePayload);
-		}
-		if (fromSelect == VALID) {
-			return;
-		}
-		if (fromSelect == INVALID) {
-			throw new InvalidCardMts7Exception("Missing or malformed application identifier in the select application response");
+			if (fromSelect == INVALID) {
+				throw new InvalidCardMts7Exception("Missing or malformed application identifier in the select application response");
+			}
 		}
 		if (applicationRelatedDataPayload != null) {
 			// the response is the TLV coded 6E (MTS7 section 4.1.2)
-			if (parse(card, applicationRelatedDataPayload, "application-related data") != VALID) {
+			if (parseTemplates(card, applicationRelatedDataPayload) != VALID) {
 				throw new InvalidCardMts7Exception("Missing or malformed application identifier in the application-related data");
 			}
-			return;
+			return true;
 		}
-		if (malformedSelect) {
+		if (!getDataMayFollow && selectApplicationResponsePayload != null && !isWellFormed(selectApplicationResponsePayload)) {
 			// whatever is wrong with the response, it came from the card
-			throw new InvalidCardMts7Exception("Malformed select application response", selectFailure);
+			throw new InvalidCardMts7Exception("Malformed select application response");
 		}
-		// empty, or without the application-related data, which the card need not return here
-		throw new InsufficientCardCommandsException(
-				"No application-related data (6E) in the select application response, and no GET DATA of it (MTS7 section 4.1.1)");
+		return false;
 	}
 
 	/**
@@ -126,19 +154,6 @@ public class Mts7CardEnricher {
 					"Malformed select application response: " + (selectApplicationResponse == null ? "missing" : selectApplicationResponse.length + " bytes"));
 		}
 		enrich(card, Arrays.copyOf(selectApplicationResponse, selectApplicationResponse.length - 2), null);
-	}
-
-	/**
-	 * @return whether, and how, the application-related data was found
-	 */
-
-	protected int parse(Mts7Card card, byte[] payload, String what) throws InvalidCardMts7Exception {
-		try {
-			return parseTemplates(card, payload);
-		} catch (RuntimeException e) {
-			// not expected; whatever is wrong with the response, it came from the card
-			throw new InvalidCardMts7Exception("Malformed " + what, e);
-		}
 	}
 
 	/**
@@ -246,7 +261,7 @@ public class Mts7CardEnricher {
 
 	/**
 	 * Check that data is a sequence of complete BER-TLV data objects, possibly with padding ('00' or 'FF') before, between or after them (ISO/IEC 7816-4
-	 * section 5.2.2). Only the outermost data objects are checked.
+	 * section 5.2.2). The outermost data objects are checked, and those in the File Management Data (64), where the application-related data is.
 	 *
 	 * @param data the data
 	 * @return whether the data is well-formed
@@ -255,7 +270,15 @@ public class Mts7CardEnricher {
 	static boolean isWellFormed(byte[] data) {
 		DataObjectReader reader = new DataObjectReader(data, 0, data.length);
 		while (reader.next()) {
-			// check them all
+			if (reader.getTag() == FILE_MANAGEMENT_TEMPLATE) {
+				DataObjectReader nested = new DataObjectReader(data, reader.getValueOffset(), reader.getValueEnd());
+				while (nested.next()) {
+					// check them all
+				}
+				if (nested.isMalformed()) {
+					return false;
+				}
+			}
 		}
 		return !reader.isMalformed();
 	}
@@ -307,8 +330,8 @@ public class Mts7CardEnricher {
 			int value = reader.getValueOffset();
 			switch (reader.getTag()) {
 			case APPLICATION_IDENTIFIER: {
-				if (reader.getValueLength() < APPLICATION_IDENTIFIER_LENGTH) {
-					// too short to contain the version, participant identifier and serial; ignore it
+				if (!isApplicationIdentifier(data, value, reader.getValueLength())) {
+					// not an application identifier of MTS7; ignore it
 					break;
 				}
 
@@ -351,6 +374,24 @@ public class Mts7CardEnricher {
 			}
 		}
 		return applicationIdentifier;
+	}
+
+	/**
+	 * @return true if the value is an application identifier of MTS7: of its length, and starting with the RID and the application (A0 00 00 07 81 01), which
+	 *         the application is selected with (MTS7 section 3.1.2)
+	 */
+
+	private static boolean isApplicationIdentifier(byte[] data, int offset, int length) {
+		if (length != APPLICATION_IDENTIFIER_LENGTH) {
+			return false;
+		}
+		byte[] prefix = Mts7ApduPayloadsFactory.APPLICATION_IDENTIFIER;
+		for (int i = 0; i < prefix.length; i++) {
+			if (data[offset + i] != prefix[i]) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private void parseSecuritySupportData(Mts7Card card, byte[] data, int offset, int end) {
