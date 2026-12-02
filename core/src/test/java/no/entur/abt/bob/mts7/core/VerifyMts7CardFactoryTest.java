@@ -139,22 +139,22 @@ public class VerifyMts7CardFactoryTest {
 	public void testMissingSignatureIsReportedWithItsOwnReaderProblem() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys);
 
-		// the rest of the select application response is missing too, but that is not why the card cannot be checked at door 3
-		EmulatedMts7Card card2 = EmulatedMts7Card.newBuilder(issuer).build();
-		Mts7ApduPayloads card = new Mts7ApduPayloadsFactory().createCard(card2.read());
-		card.setInternalAuthenticateOutput(null);
+		// the rest of the select application response is missing too, but that is not why the payloads cannot be checked at door 3
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		payloads.setInternalAuthenticateOutput(null);
 		InsufficientCardCommandsException select = new InsufficientCardCommandsException(new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00 },
 				new byte[] { 0x61, 0x10 });
 		InsufficientCardCommandsException signature = new InsufficientCardCommandsException(new byte[] { 0x00, (byte) 0x88, 0x00, 0x00 },
 				new byte[] { 0x6C, 0x40 });
-		card.setSelectApplicationProblem(select);
-		card.setInternalAuthenticateProblem(signature);
+		payloads.setSelectApplicationProblem(select);
+		payloads.setInternalAuthenticateProblem(signature);
 
-		assertSame(signature, assertThrows(InsufficientCardCommandsException.class, () -> factory.create(card)));
+		assertSame(signature, assertThrows(InsufficientCardCommandsException.class, () -> factory.create(payloads)));
 
 		// and if it is not known why the signature is missing, the problem of another response is not reported for it
-		card.setInternalAuthenticateProblem(null);
-		assertThrows(MissingCardCommandsException.class, () -> factory.create(card));
+		payloads.setInternalAuthenticateProblem(null);
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(payloads));
 	}
 
 	@Test
