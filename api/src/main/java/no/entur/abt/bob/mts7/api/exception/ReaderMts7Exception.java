@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * The exchanges with the card are not as a reader following MTS7 would send them: commands are missing, unexpected or malformed (a problem with the reader,

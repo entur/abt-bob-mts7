@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 
-import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;

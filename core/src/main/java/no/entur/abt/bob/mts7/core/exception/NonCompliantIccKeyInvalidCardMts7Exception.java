@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 
 /**
  * The public key of the card (the token public key, <code>tpk</code>, in its certificate) is not as in the specification (MTS1): it is missing, of a type which

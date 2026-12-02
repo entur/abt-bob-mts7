@@ -6,9 +6,9 @@ import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;

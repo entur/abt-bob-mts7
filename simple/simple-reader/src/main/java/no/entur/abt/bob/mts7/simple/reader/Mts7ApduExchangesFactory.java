@@ -5,11 +5,11 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Random;
 
-import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
-import no.entur.abt.bob.mts7.api.MalformedCardResponseException;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
-import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
+import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
@@ -68,8 +68,8 @@ public class Mts7ApduExchangesFactory {
 	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
 	 * @return the exchanges
 	 * @throws IOException   if the card cannot be reached
-	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.InvalidCardMts7Exception}, a problem on the card
-	 *                       side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.ReaderMts7Exception}, a problem with the
+	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the card
+	 *                       side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception}, a problem with the
 	 *                       reader)
 	 */
 

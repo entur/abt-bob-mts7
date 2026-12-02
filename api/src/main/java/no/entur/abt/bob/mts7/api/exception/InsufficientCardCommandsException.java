@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * The reader did not send the commands to retrieve what the card has: the rest of a response which the card said has more (61xx), as GET RESPONSE should follow

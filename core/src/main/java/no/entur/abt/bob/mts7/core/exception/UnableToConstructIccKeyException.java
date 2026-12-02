@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 
 /**
  * The public key of the card is as MTS7 specifies it, but the security provider does not accept it (a problem with the verifier). A public key of the card

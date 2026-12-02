@@ -2,7 +2,7 @@ package no.entur.abt.bob.mts7.example;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 
 /**

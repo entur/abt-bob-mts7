@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * A problem with the verifier, which checks the card, on the device or in the backend: its issuer keys, its security provider or its configuration, for example

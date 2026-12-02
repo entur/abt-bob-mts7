@@ -12,8 +12,8 @@ import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
@@ -42,7 +42,7 @@ import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
  * <p>
  * The processing reports a problem on the card side by throwing an {@linkplain InvalidCardMts7Exception} (or a subclass) from {@linkplain #process()}, which
  * {@linkplain #waitForVerify(long)} then throws as it is, and so with a problem with the reader ({@linkplain ReaderMts7Exception}). A problem with the verifier
- * is an {@linkplain no.entur.abt.bob.mts7.api.VerifierMts7Exception} (or a subclass), which {@linkplain #waitForVerify(long)} throws as the cause of an
+ * is an {@linkplain no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception} (or a subclass), which {@linkplain #waitForVerify(long)} throws as the cause of an
  * {@linkplain ExecutionException}, as it does anything else, such as a {@linkplain java.util.concurrent.RejectedExecutionException} if the executor did not run
  * the processor, or a {@linkplain RuntimeException} or an {@linkplain Error}, which is a bug.
  */
@@ -257,7 +257,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 *                                  closed or the card was not read in time ({@linkplain MissingCardCommandsException}) (a problem with the reader)
 	 * @throws TimeoutException         if the processing did not finish within the timeout (nobody is to blame; try again, or wait longer)
 	 * @throws ExecutionException       if the processing failed because of a problem with the verifier, which is the cause: an
-	 *                                  {@linkplain no.entur.abt.bob.mts7.api.VerifierMts7Exception} (or a subclass), or anything else (see above)
+	 *                                  {@linkplain no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception} (or a subclass), or anything else (see above)
 	 * @throws IllegalStateException    if the processor was never started
 	 */
 
@@ -506,7 +506,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 *
 	 * @throws InvalidCardMts7Exception if the card is not valid, or could not be verified (a problem on the card side)
 	 * @throws Exception                if the processing failed because of a problem with the verifier: an
-	 *                                  {@linkplain no.entur.abt.bob.mts7.api.VerifierMts7Exception} (or a subclass)
+	 *                                  {@linkplain no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception} (or a subclass)
 	 */
 
 	protected abstract void process() throws Exception;

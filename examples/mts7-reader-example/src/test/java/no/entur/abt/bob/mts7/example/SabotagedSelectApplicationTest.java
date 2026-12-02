@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.example;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 
 /**

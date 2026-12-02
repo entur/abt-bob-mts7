@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 
 /**
  * A command in the exchanges with the card is malformed, or not as MTS7 specifies it, for example a challenge for INTERNAL AUTHENTICATE which is not a SHA-256

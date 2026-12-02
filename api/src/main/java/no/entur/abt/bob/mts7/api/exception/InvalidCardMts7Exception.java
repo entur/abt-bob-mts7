@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * The card is not a valid MTS7 card: a problem on the card side. What the card returned is missing, malformed or not as expected, or the card did not pass

@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.core.exception;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
-import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 
 /**
  * An algorithm is not available from the security provider (a problem with the verifier). The cause is the {@linkplain NoSuchAlgorithmException}.

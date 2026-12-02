@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 public class UnableToSelectApplicationException extends UnexpectedCardResponseException {
 

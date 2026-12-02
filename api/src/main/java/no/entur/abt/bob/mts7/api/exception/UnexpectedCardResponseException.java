@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.api;
+package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * The card did not respond as expected to a command: its status word is not success (a problem on the card side), for example because it does not have the MTS7

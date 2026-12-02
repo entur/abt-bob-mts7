@@ -2,7 +2,7 @@ package no.entur.abt.bob.mts7.core;
 
 import java.util.Arrays;
 
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 
 /**
  * 
