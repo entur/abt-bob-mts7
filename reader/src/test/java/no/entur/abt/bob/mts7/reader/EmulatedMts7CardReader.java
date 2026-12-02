@@ -75,6 +75,47 @@ public class EmulatedMts7CardReader {
 	}
 
 	/**
+	 * Read everything of a card, as a reader does, with a challenge which is random, then verify it with the trust chain, as a backend does.
+	 *
+	 * @param card the card
+	 * @param keys the issuer keys of the verifier
+	 * @return the verified card
+	 * @throws Exception if the card could not be read, or is not verified
+	 */
+
+	public static Mts7Card verifyOnBackend(EmulatedMts7Card card, ParticipantPublicKeys keys) throws Exception {
+		return new VerifyMts7CardFactory(keys).create(card.read());
+	}
+
+	/**
+	 * Verify a card with the trust chain while it is read, with a challenge which is random, as a device does.
+	 *
+	 * @param card     the card
+	 * @param keys     the issuer keys of the verifier
+	 * @param executor runs the processor
+	 * @return the verified card
+	 * @throws Exception if the card could not be read, or is not verified. A problem with the verifier is the cause of an
+	 *                   {@linkplain ExecutionException}, and is thrown without it.
+	 */
+
+	public static Mts7Card verifyOnDevice(EmulatedMts7Card card, ParticipantPublicKeys keys, Executor executor) throws Exception {
+		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor), new SecureRandom());
+		try {
+			InFlightMts7Card inFlight = factory.create(card, null);
+			try {
+				return inFlight.getMts7Card(5000);
+			} finally {
+				inFlight.close();
+			}
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof Exception) {
+				throw (Exception) e.getCause();
+			}
+			throw e;
+		}
+	}
+
+	/**
 	 * Read a card, giving a processor what is read as it is read, and then have the processor verify it, here and now.
 	 *
 	 * @param processor the processor, which is not started
