@@ -13,12 +13,13 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class InternalAuthenticateBuilder {
 
 	private enum Choice {
-		SIGNING, RETRIED, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, HANDLER
+		SIGNING, RETRIED, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.SIGNING;
+	private int statusWord;
 	private InternalAuthenticate handler;
 
 	public InternalAuthenticateBuilder(Mts7CardResources resources) {
@@ -158,6 +159,19 @@ public class InternalAuthenticateBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a status word, and nothing else, every time.
+	 *
+	 * @param statusWord the status word, for example 0x6A88 (referenced data not found)
+	 * @return this builder
+	 */
+
+	public InternalAuthenticateBuilder statusWord(int statusWord) {
+		this.choice = Choice.STATUS_WORD;
+		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -200,6 +214,8 @@ public class InternalAuthenticateBuilder {
 			return new EndlessInternalAuthenticate();
 		case LOST:
 			return new LostInternalAuthenticate();
+		case STATUS_WORD:
+			return new StatusWordInternalAuthenticate(statusWord);
 		case HANDLER:
 			return handler;
 		default:

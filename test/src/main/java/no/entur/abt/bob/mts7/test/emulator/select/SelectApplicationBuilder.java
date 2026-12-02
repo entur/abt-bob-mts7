@@ -13,13 +13,14 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class SelectApplicationBuilder {
 
 	private enum Choice {
-		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, HANDLER
+		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
 	private byte[] response;
+	private int statusWord;
 	private SelectApplication handler;
 
 	public SelectApplicationBuilder(Mts7CardResources resources) {
@@ -127,6 +128,19 @@ public class SelectApplicationBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a status word, and nothing else, every time.
+	 *
+	 * @param statusWord the status word, for example 0x6A88 (referenced data not found)
+	 * @return this builder
+	 */
+
+	public SelectApplicationBuilder statusWord(int statusWord) {
+		this.choice = Choice.STATUS_WORD;
+		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -161,6 +175,8 @@ public class SelectApplicationBuilder {
 			return new EndlessSelectApplication();
 		case LOST:
 			return new LostSelectApplication();
+		case STATUS_WORD:
+			return new StatusWordSelectApplication(statusWord);
 		case HANDLER:
 			return handler;
 		default:

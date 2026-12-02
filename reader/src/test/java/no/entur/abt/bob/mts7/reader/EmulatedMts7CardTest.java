@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
+import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.LifecycleStatus;
@@ -27,6 +29,8 @@ import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exc
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
+import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.DefaultMts7Exchange;
@@ -316,5 +320,71 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		Mts7Card verified = new VerifyMts7CardFactory(keys).create(new Mts7ApduPayloadsFactory().createCard(exchanges));
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
 		assertTrue(verified.isVerifiedTrustChain());
+	}
+
+	@Test
+	public void testStatusWord() throws Exception {
+		// any status word to any command; 6A88 to GET NEXT DATA is a card without an MTB, although it must have one
+		assertThrown("no MTB", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
+						.build());
+		assertThrown("conditions of use not satisfied", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985))
+						.build());
+		assertThrown("file not found", UnableToSelectApplicationException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withSelectApplication(select -> select.statusWord(0x6A82))
+						.build());
+		assertThrown("no application-related data", UnexpectedCardResponseException.class,
+				() -> EmulatedMts7Card.newBuilder(Mts7CardResources.newBuilder(ecIssuer).build())
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.statusWord(0x6A88))
+						.build());
+	}
+
+	@Test
+	public void testProcessorFedWithWhatIsRead() throws Exception {
+		Mts7Card verified = EmulatedMts7CardReader
+				.process(new VerifyTrustChainMts7ProcessorFactory(keys, executor).create(), card(Mts7CardResources.newBuilder(ecIssuer)))
+				.waitForVerify(0);
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertTrue(verified.isVerifiedTrustChain());
+
+		Mts7Card keyPairOnly = EmulatedMts7CardReader
+				.process(new VerifyKeyPairMts7ProcessorFactory(executor).create(), card(Mts7CardResources.newBuilder(ecIssuer)))
+				.waitForVerify(0);
+		assertTrue(keyPairOnly.isVerifiedPrivateKeyPresent());
+		assertFalse(keyPairOnly.isVerifiedTrustChain());
+
+		assertThrows(TrustChainInvalidCardMts7Exception.class,
+				() -> EmulatedMts7CardReader
+						.process(new VerifyTrustChainMts7ProcessorFactory(keys, executor).create(),
+								card(Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor())))
+						.waitForVerify(0));
+	}
+
+	@Test
+	public void testWhatAVerifierReadsFromTheCard() throws Exception {
+		// the resources say what a verifier is to find, so that a test need not have it as constants
+		for (KeyPair keyPair : new KeyPair[] { TestIssuer.generateEcKeyPair(), rsaCardKeyPair }) {
+			Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer)
+					.withKeyPair(keyPair)
+					.withParticipantId(36)
+					.withSerial(0x0114C5C31EBBL)
+					.withSignatureCounter(7)
+					.build();
+
+			for (Object result : read(() -> EmulatedMts7Card.newBuilder(resources).build())) {
+				Mts7Card card = assertInstanceOf(Mts7Card.class, result);
+
+				assertEquals(resources.getParticipantId(), card.getParticipantIdentifier());
+				assertArrayEquals(resources.getSerial(), card.getSerial());
+				// worked out by the emulator on its own, and by the library
+				assertArrayEquals(resources.getThumbprint(), card.getThumbprint());
+				assertEquals(16, card.getThumbprint().length);
+			}
+		}
 	}
 }

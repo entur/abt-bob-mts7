@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.reader;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -10,10 +11,12 @@ import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
+import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 
 /**
@@ -69,6 +72,21 @@ public class EmulatedMts7CardReader {
 		} catch (Exception e) {
 			return e;
 		}
+	}
+
+	/**
+	 * Read a card, giving a processor what is read as it is read, and then have the processor verify it, here and now.
+	 *
+	 * @param processor the processor, which is not started
+	 * @param card      the card
+	 * @return the processor, for its verdict ({@linkplain Mts7Processor#waitForVerify(long)})
+	 * @throws Exception if the card could not be read
+	 */
+
+	public static Mts7Processor process(Mts7Processor processor, EmulatedMts7Card card) throws Exception {
+		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		processor.run();
+		return processor;
 	}
 
 	/**

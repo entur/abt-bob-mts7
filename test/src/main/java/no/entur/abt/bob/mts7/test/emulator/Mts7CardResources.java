@@ -1,11 +1,15 @@
 package no.entur.abt.bob.mts7.test.emulator;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.Arrays;
 
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
@@ -395,6 +399,8 @@ public class Mts7CardResources {
 	private final boolean extendedLength;
 	private final int maximumResponseLength;
 	private final byte[] applicationIdentifier;
+	private final int participantId;
+	private final long serial;
 	private final Integer lifecycleStatus;
 	private final SecureRandom random;
 
@@ -407,6 +413,8 @@ public class Mts7CardResources {
 		this.maximumResponseLength = builder.maximumResponseLength;
 		this.signatureCounter = builder.signatureCounter;
 		this.lifecycleStatus = builder.lifecycleStatus;
+		this.participantId = builder.participantId;
+		this.serial = builder.serial;
 		this.random = builder.random;
 
 		// MTS7 section 3.1.2: the AID, the version, the participant identifier and the serial
@@ -451,6 +459,50 @@ public class Mts7CardResources {
 		int data = extendedLength ? Math.max(maximumResponseLength, MAXIMUM_SHORT_RESPONSE_DATA_LENGTH) : MAXIMUM_SHORT_RESPONSE_DATA_LENGTH;
 
 		return data + StatusWords.SUCCESS.length;
+	}
+
+	/**
+	 * @return the participant identifier in the application identifier, which a verifier reads from a card with the default application identifier
+	 */
+
+	public int getParticipantId() {
+		return participantId;
+	}
+
+	/**
+	 * @return the serial in the application identifier (seven bytes), which a verifier reads from a card with the default application identifier
+	 */
+
+	public byte[] getSerial() {
+		byte[] result = new byte[7];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (byte) (serial >>> (8 * (result.length - 1 - i)));
+		}
+		return result;
+	}
+
+	/**
+	 * The thumbprint of the public key of the card, which a verifier works out from a valid certificate: the first half of the SHA-256 digest of the
+	 * required parameters of the JWK, in lexicographic order (RFC 7638). It is worked out here on its own, not with the library.
+	 *
+	 * @return the thumbprint (16 bytes)
+	 */
+
+	public byte[] getThumbprint() {
+		TokenPublicKey tpk = toTokenPublicKey(keyPair);
+		String json;
+		if (isEc()) {
+			json = "{\"crv\":\"" + tpk.getCrv() + "\",\"kty\":\"" + tpk.getKty() + "\",\"x\":\"" + tpk.getX() + "\",\"y\":\"" + tpk.getY() + "\"}";
+		} else {
+			json = "{\"e\":\"" + tpk.getE() + "\",\"kty\":\"" + tpk.getKty() + "\",\"n\":\"" + tpk.getN() + "\"}";
+		}
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));
+
+			return Arrays.copyOf(digest, digest.length / 2);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/**

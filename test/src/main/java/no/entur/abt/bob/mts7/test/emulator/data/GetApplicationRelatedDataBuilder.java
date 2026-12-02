@@ -13,12 +13,13 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetApplicationRelatedDataBuilder {
 
 	private enum Choice {
-		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, HANDLER
+		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
 
 	private Choice choice = Choice.VALID;
+	private int statusWord;
 	private GetApplicationRelatedData handler;
 
 	public GetApplicationRelatedDataBuilder(Mts7CardResources resources) {
@@ -81,6 +82,19 @@ public class GetApplicationRelatedDataBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a status word, and nothing else, every time.
+	 *
+	 * @param statusWord the status word, for example 0x6A88 (referenced data not found)
+	 * @return this builder
+	 */
+
+	public GetApplicationRelatedDataBuilder statusWord(int statusWord) {
+		this.choice = Choice.STATUS_WORD;
+		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -109,6 +123,8 @@ public class GetApplicationRelatedDataBuilder {
 			return new EndlessGetApplicationRelatedData();
 		case LOST:
 			return new LostGetApplicationRelatedData();
+		case STATUS_WORD:
+			return new StatusWordGetApplicationRelatedData(statusWord);
 		case HANDLER:
 			return handler;
 		default:

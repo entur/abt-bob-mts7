@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 public class GetMobileTicketBundleBuilder {
 
 	private enum Choice {
-		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, HANDLER
+		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, HANDLER
 	}
 
 	private final Mts7CardResources resources;
@@ -22,6 +22,7 @@ public class GetMobileTicketBundleBuilder {
 	private byte[] mtb;
 	private int length;
 	private int lostAt;
+	private int statusWord;
 	private GetMobileTicketBundle handler;
 	// the MTB which the card returns from the second read, or null for what it returns the first time
 	private byte[] later;
@@ -160,6 +161,19 @@ public class GetMobileTicketBundleBuilder {
 	}
 
 	/**
+	 * Sabotage: the card answers with a status word, and nothing else, every time.
+	 *
+	 * @param statusWord the status word, for example 0x6A88 (referenced data not found)
+	 * @return this builder
+	 */
+
+	public GetMobileTicketBundleBuilder statusWord(int statusWord) {
+		this.choice = Choice.STATUS_WORD;
+		this.statusWord = statusWord;
+		return this;
+	}
+
+	/**
 	 * A handler of your own.
 	 *
 	 * @param handler the handler, which is for one card
@@ -206,6 +220,8 @@ public class GetMobileTicketBundleBuilder {
 			return new LostGetMobileTicketBundle();
 		case LOST_IN_THE_MIDDLE:
 			return new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), lostAt);
+		case STATUS_WORD:
+			return new StatusWordGetMobileTicketBundle(statusWord);
 		case HANDLER:
 			return handler;
 		default:
