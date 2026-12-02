@@ -4,9 +4,11 @@ import java.io.IOException;
 
 import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.test.emulator.GetMobileTicketBundle;
+import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
 /**
- * Sabotage: the card returns one MTB the first time it is read, and another one after that.
+ * Sabotage: the card returns one MTB the first time it is read, and another one after that. A command which the card did not execute, as it rejected its
+ * length (6700) or asked for another Le (6Cxx), and which the reader therefore sends again, is of the same read.
  */
 
 public class ChangingGetMobileTicketBundle implements GetMobileTicketBundle {
@@ -15,6 +17,8 @@ public class ChangingGetMobileTicketBundle implements GetMobileTicketBundle {
 	private final CardCommandHandler later;
 
 	private int reads;
+	// whether the last command was not executed: the card rejected its length, or asked for another Le, so the reader sends it again
+	private boolean rejected;
 
 	/**
 	 * @param first what the card does the first time it is read
@@ -28,8 +32,13 @@ public class ChangingGetMobileTicketBundle implements GetMobileTicketBundle {
 
 	@Override
 	public byte[] command(byte[] command) throws IOException {
-		reads++;
-		return current().command(command);
+		if (!rejected) {
+			// a command which is sent again with another length is of the same read
+			reads++;
+		}
+		byte[] response = current().command(command);
+		rejected = StatusWords.isWrongLength(response) || StatusWords.isWrongLe(response);
+		return response;
 	}
 
 	@Override

@@ -103,6 +103,47 @@ public class EmulatedCardTest extends AbstractExecutorTest {
 	}
 
 	@Test
+	public void testCardDoesNotExceedTheResponseLengthWhichItSays() throws Exception {
+		// the card says how long its responses may be in its application-related data; an RSA issuer makes for the longest MTB
+		for (int maximumResponseLength : new int[] { 50, 256, 1024 }) {
+			for (boolean extendedLength : new boolean[] { false, true }) {
+				String name = "maximum " + maximumResponseLength + ", extended length " + extendedLength;
+
+				EmulatedCard card = EmulatedCard.newBuilder(rsaIssuer)
+						.withKeyPair(rsaCardKeyPair)
+						.withExtendedLength(extendedLength)
+						.withMaximumResponseLength(maximumResponseLength)
+						.build();
+				RecordingCard recording = new RecordingCard(card);
+
+				Mts7Card verified = assertInstanceOf(Mts7Card.class, EmulatedCardReader.readOnBackend(recording, keys, new SecureRandom()), name);
+				assertTrue(verified.isVerifiedTrustChain(), name);
+
+				assertTrue(recording.longestResponse <= verified.getMaximumResponseApduLength(),
+						name + ": response of " + recording.longestResponse + " bytes, maximum " + verified.getMaximumResponseApduLength());
+				// and it is not said to be longer than it can be
+				assertTrue(verified.getMaximumResponseApduLength() <= Math.max(maximumResponseLength, 256) + 2, name);
+			}
+		}
+	}
+
+	private static class RecordingCard extends DefaultMts7Card {
+
+		private int longestResponse;
+
+		RecordingCard(EmulatedCard card) {
+			super(card);
+		}
+
+		@Override
+		public byte[] transceive(byte[] data) throws java.io.IOException {
+			byte[] response = super.transceive(data);
+			longestResponse = Math.max(longestResponse, response.length);
+			return response;
+		}
+	}
+
+	@Test
 	public void testForgedCard() throws Exception {
 		// signed by someone else than the issuer which the certificate names (door 2)
 		assertThrown("impostor", TrustChainInvalidCardMts7Exception.class, () -> EmulatedCard.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build());

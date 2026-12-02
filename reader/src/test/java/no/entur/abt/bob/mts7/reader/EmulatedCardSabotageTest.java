@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
@@ -23,6 +24,7 @@ import no.entur.abt.bob.mts7.test.emulator.authenticate.WrongLengthInternalAuthe
 import no.entur.abt.bob.mts7.test.emulator.data.LostGetApplicationRelatedData;
 import no.entur.abt.bob.mts7.test.emulator.mtb.ChangingGetMobileTicketBundle;
 import no.entur.abt.bob.mts7.test.emulator.mtb.LostInTheMiddleGetMobileTicketBundle;
+import no.entur.abt.bob.mts7.test.emulator.mtb.RetriedGetMobileTicketBundle;
 import no.entur.abt.bob.mts7.test.emulator.mtb.ValidGetMobileTicketBundle;
 import no.entur.abt.bob.mts7.test.emulator.select.EmptySelectApplication;
 import no.entur.abt.bob.mts7.test.emulator.select.WithoutApplicationIdentifierSelectApplication;
@@ -175,19 +177,23 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 		// the certificate of a valid card the first time it is asked for, and a forged one after that: each read is judged by what was read then
 		byte[] forgedMtb = EmulatedCard.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
 
-		for (boolean device : new boolean[] { false, true }) {
-			EmulatedCard card = EmulatedCard.newBuilder(issuer)
-					.withGetMobileTicketBundle(c -> new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(c),
-							new ValidGetMobileTicketBundle(() -> forgedMtb, c.getMaximumResponseLength())))
-					.build();
+		// also when the card first rejects the length of the command: asking again with another length is not another read
+		for (boolean retried : new boolean[] { false, true }) {
+			for (boolean device : new boolean[] { false, true }) {
+				EmulatedCard card = EmulatedCard.newBuilder(issuer).withGetMobileTicketBundle(c -> {
+					CardCommandHandler first = new ValidGetMobileTicketBundle(c);
+					return new ChangingGetMobileTicketBundle(retried ? new RetriedGetMobileTicketBundle(first) : first,
+							new ValidGetMobileTicketBundle(() -> forgedMtb, c.getMaximumResponseLength()));
+				}).build();
 
-			for (int read = 1; read <= 2; read++) {
-				Object result = device ? EmulatedCardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)
-						: EmulatedCardReader.readOnBackend(new DefaultMts7Card(card), keys, new SecureRandom());
+				for (int read = 1; read <= 2; read++) {
+					Object result = device ? EmulatedCardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)
+							: EmulatedCardReader.readOnBackend(new DefaultMts7Card(card), keys, new SecureRandom());
 
-				// the forged certificate has another public key than the one which the card signs for, but the certificate is checked first
-				assertEquals(read == 1 ? VERIFIED : "TrustChainInvalidCardMts7Exception", EmulatedCardReader.describe(result),
-						"read " + read + " on the " + (device ? "device" : "backend"));
+					// the forged certificate has another public key than the one which the card signs for, but the certificate is checked first
+					assertEquals(read == 1 ? VERIFIED : "TrustChainInvalidCardMts7Exception", EmulatedCardReader.describe(result),
+							"read " + read + " on the " + (device ? "device" : "backend") + (retried ? ", retried" : ""));
+				}
 			}
 		}
 	}

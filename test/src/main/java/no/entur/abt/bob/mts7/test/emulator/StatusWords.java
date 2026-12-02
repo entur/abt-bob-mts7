@@ -29,6 +29,24 @@ public final class StatusWords {
 	}
 
 	/**
+	 * @param response a response APDU
+	 * @return whether the card rejected the length of the command (6700), without executing it
+	 */
+
+	public static boolean isWrongLength(byte[] response) {
+		return response.length == 2 && response[0] == 0x67 && response[1] == 0x00;
+	}
+
+	/**
+	 * @param response a response APDU
+	 * @return whether the card asked for another Le (6Cxx), without executing the command
+	 */
+
+	public static boolean isWrongLe(byte[] response) {
+		return response.length == 2 && response[0] == 0x6C;
+	}
+
+	/**
 	 * @param data response data
 	 * @return the response APDU: the data, and that the command was successful
 	 */

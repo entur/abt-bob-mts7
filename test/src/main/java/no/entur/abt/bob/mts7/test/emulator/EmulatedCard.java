@@ -48,6 +48,10 @@ public class EmulatedCard extends SimulatedCard {
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
 
+	// the longest command which a reader sends is INTERNAL AUTHENTICATE, far below this
+	private static final int MAXIMUM_COMMAND_APDU_LENGTH = 261;
+	private static final int MAXIMUM_SHORT_RESPONSE_DATA_LENGTH = 256;
+
 	private static final byte[] APPLICATION_IDENTIFIER_PREFIX = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
 
 	public static Builder newBuilder(TestIssuer issuer) {
@@ -418,8 +422,26 @@ public class EmulatedCard extends SimulatedCard {
 	public byte[] getApplicationRelatedData() {
 		byte[] counter = { (byte) (signatureCounter >>> 16), (byte) (signatureCounter >>> 8), (byte) signatureCounter };
 
-		return tlv(0x6E, concatenate(tlv(0x4F, applicationIdentifier), tlv(0x7A, tlv(0x93, counter)), tlv(0x8A, new byte[] { 0x00 }),
-				new byte[] { 0x7F, 0x66, 0x08, 0x02, 0x02, 0x01, 0x05, 0x02, 0x02, 0x01, 0x02 }));
+		// the extended length information (7F66): the maximum lengths of a command APDU and of a response APDU
+		int command = MAXIMUM_COMMAND_APDU_LENGTH;
+		int response = getMaximumResponseApduLength();
+		byte[] lengths = { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response };
+
+		return tlv(0x6E, concatenate(tlv(0x4F, applicationIdentifier), tlv(0x7A, tlv(0x93, counter)), tlv(0x8A, new byte[] { 0x00 }), lengths));
+	}
+
+	/**
+	 * The maximum length of a response APDU, which the card says in its application-related data. The data of a response of the valid handlers is at most a
+	 * part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le can ask for,
+	 * and the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
+	 *
+	 * @return the maximum number of bytes of a response, with its status word
+	 */
+
+	public int getMaximumResponseApduLength() {
+		int data = extendedLength ? Math.max(maximumResponseLength, MAXIMUM_SHORT_RESPONSE_DATA_LENGTH) : MAXIMUM_SHORT_RESPONSE_DATA_LENGTH;
+
+		return data + StatusWords.SUCCESS.length;
 	}
 
 	/**
