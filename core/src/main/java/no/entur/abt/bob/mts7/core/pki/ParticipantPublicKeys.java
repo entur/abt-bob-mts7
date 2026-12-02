@@ -375,8 +375,8 @@ public class ParticipantPublicKeys {
 	}
 
 	/**
-	 * Note that the source said that the keys are still up to date, for example because the participant metadata has not been modified, or was downloaded
-	 * again and is the same.
+	 * Note that the source said that the keys are still up to date, for example because the participant metadata has not been modified, or was downloaded again
+	 * and is the same.
 	 *
 	 * @param checkedAt when the source said so; an earlier time than the latest so far is ignored
 	 */
@@ -415,6 +415,19 @@ public class ParticipantPublicKeys {
 	public boolean hasIssuerPublicKey(long pid, String kid) {
 		Issuer key = keys.get(pid);
 		return key != null && key.hasKey(kid);
+	}
+
+	/**
+	 * @return whether there are no keys at all: no participants, or only participants without keys. Such keys were not loaded, or loaded from nothing.
+	 */
+
+	public boolean isEmpty() {
+		for (Issuer issuer : keys.values()) {
+			if (!issuer.keys.isEmpty()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

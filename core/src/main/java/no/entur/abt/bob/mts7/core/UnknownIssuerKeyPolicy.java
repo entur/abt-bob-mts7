@@ -45,7 +45,18 @@ public interface UnknownIssuerKeyPolicy {
 	}
 
 	/**
-	 * @return a policy which always blames the card, for keys which are known to be complete (the default)
+	 * The default policy: the card is to blame, unless no keys are loaded at all ({@linkplain ParticipantPublicKeys#isEmpty()}). A verifier without any keys
+	 * cannot tell anything about any card, so it is the one with the problem, for example because it has not loaded its participant metadata yet.
+	 *
+	 * @return a policy which blames the card if there are keys, and the keys if there are none
+	 */
+
+	static UnknownIssuerKeyPolicy blameCardIfKeysLoaded() {
+		return (issuerId, keyId, keys, now) -> !keys.isEmpty();
+	}
+
+	/**
+	 * @return a policy which always blames the card, also when no keys are loaded at all, for keys which are known to be complete
 	 */
 
 	static UnknownIssuerKeyPolicy blameCard() {

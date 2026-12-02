@@ -2,6 +2,7 @@ package no.entur.abt.bob.mts7.reader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -12,11 +13,14 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +32,7 @@ import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
+import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
@@ -158,8 +162,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			processor.start();
 
 			// no input, so this times out
-			UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(100));
-			assertNotNull(e.getResult());
+			assertThrows(TimeoutException.class, () -> processor.waitForVerify(100));
 
 			// the processor must still be closable after the timeout
 			processor.close();
@@ -175,8 +178,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			processor.start();
 			processor.close();
 
-			UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(1000));
-			assertNotNull(e.getResult());
+			assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(1000));
 		}
 	}
 
@@ -185,8 +187,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 		for (Mts7ProcessorFactory processorFactory : processorFactories()) {
 			Mts7Processor processor = processorFactory.create();
 			// never started
-			UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(1));
-			assertNotNull(e.getResult());
+			assertThrows(IllegalStateException.class, () -> processor.waitForVerify(1));
 		}
 	}
 
@@ -219,8 +220,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			// would wait forever for input if it had been started
 			assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
-				UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(0));
-				assertNotNull(e.getResult());
+				assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
 			}, name);
 
 			assertNoProcessorThreadsLeft(name);
@@ -258,7 +258,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	}
 
 	@Test
-	public void testCardAfterTimeoutIsNotChangedByTheProcessor() throws Exception {
+	public void testProcessingGoesOnAfterTimeout() throws Exception {
 		for (Mts7ProcessorFactory processorFactory : processorFactories()) {
 			String name = processorFactory.getClass().getSimpleName();
 
@@ -268,11 +268,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
 
 			// still waiting for the rest
-			UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(300));
-
-			Mts7Card timedOut = e.getResult();
-			assertNotNull(timedOut);
-			assertFalse(timedOut.isVerifiedPrivateKeyPresent(), name);
+			assertThrows(TimeoutException.class, () -> processor.waitForVerify(300), name);
 
 			// the card gets complete
 			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
@@ -280,12 +276,10 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			byte[] challenge = new byte[32];
 			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, challenge).getBytes(), SIGNATURE_RESPONSE);
 
+			// the processing went on after the timeout
 			Mts7Card complete = processor.waitForVerify(0);
 			assertTrue(complete.isVerifiedPrivateKeyPresent(), name);
-
-			// the earlier card is a snapshot, so it is not changed by what happened after it was handed out
-			assertFalse(timedOut.isVerifiedPrivateKeyPresent(), name + ": card was changed after waitForVerify returned");
-			assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(timedOut.getSerial()), name);
+			assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(complete.getSerial()), name);
 
 			processor.close();
 			assertNoProcessorThreadsLeft(name);
@@ -316,6 +310,127 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	}
 
 	@Test
+	public void testCloseWhileProcessingStillVerifies() throws Exception {
+		// closing means not waiting for more input; the card is verified with the input which arrived before
+		for (Mts7ProcessorFactory processorFactory : processorFactories()) {
+			String name = processorFactory.getClass().getSimpleName();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			// the processing has run until it waits for internal authenticate
+			assertNotNull(processor.waitForAlgorithm(5000), name);
+
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+			processor.close();
+
+			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+			assertNoProcessorThreadsLeft(name);
+		}
+	}
+
+	@Test
+	public void testCloseBeforeTheExecutorRunsTheProcessorStillVerifies() throws Exception {
+		// an executor which has not got to the processor when it is closed
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+			processor.close();
+
+			// run by this thread, with the input which arrived before it was closed
+			assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name), name);
+
+			// so the executor does not run it again
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+		}
+	}
+
+	@Test
+	public void testWaitWithTimeoutDoesNotRunTheProcessor() throws Exception {
+		// an executor which has not got to the processor when it is closed. A wait with a timeout only waits, so that the processing cannot make it longer
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+			processor.close();
+
+			assertThrows(TimeoutException.class, () -> processor.waitForVerify(50), name);
+
+			// until the executor gets to it
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(50).isVerifiedPrivateKeyPresent(), name);
+		}
+	}
+
+	@Test
+	public void testCloseWakesThreadWhichWaitsWithoutTimeout() throws Exception {
+		// a thread which began to wait before the processor was closed, and the executor has not got to the processor. Once it is closed, the thread runs it
+		List<Runnable> queued = new ArrayList<>();
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+			String name = processorFactory.getClass().getSimpleName();
+			queued.clear();
+
+			Mts7Processor processor = processorFactory.create();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+
+			AtomicReference<Object> outcome = new AtomicReference<>();
+			Thread waiter = new Thread(() -> {
+				try {
+					outcome.set(processor.waitForVerify(0));
+				} catch (Exception e) {
+					outcome.set(e);
+				}
+			});
+			waiter.setDaemon(true);
+			waiter.start();
+
+			long deadline = System.currentTimeMillis() + 5000;
+			while (waiter.getState() != Thread.State.WAITING && System.currentTimeMillis() < deadline) {
+				Thread.sleep(1);
+			}
+			assertEquals(Thread.State.WAITING, waiter.getState(), name);
+
+			processor.close();
+
+			waiter.join(5000);
+			assertFalse(waiter.isAlive(), name);
+			assertTrue(assertInstanceOf(Mts7Card.class, outcome.get(), name).isVerifiedPrivateKeyPresent(), name);
+
+			// so the executor does not run it again
+			assertEquals(1, queued.size(), name);
+			queued.get(0).run();
+			assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name);
+		}
+	}
+
+	@Test
 	public void testProcessorGivesUpWhenTheCardIsNotRead() throws Exception {
 		for (Mts7Processor processor : impatientProcessors()) {
 			String name = processor.getClass().getSuperclass().getSimpleName();
@@ -324,8 +439,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			// nobody closes it, and there is no input, but it must not wait forever
 			assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
-				UnableToVerifyKeyPairException e = assertThrows(UnableToVerifyKeyPairException.class, () -> processor.waitForVerify(0));
-				assertNotNull(e.getResult());
+				assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
 			}, name);
 
 			assertNoProcessorThreadsLeft(name);

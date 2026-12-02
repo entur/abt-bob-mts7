@@ -8,9 +8,12 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.core.exception.UnableToVerifyKeyPairException;
-import no.entur.abt.bob.mts7.core.pki.Mts1Algorithms;
+import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -71,11 +74,16 @@ public class LenientMts7CardFactory {
 		this.thumbprintFactory = thumbprintFactory;
 	}
 
-	public Mts7Card create(Mts7ApduPayloads card) throws UnableToVerifyKeyPairException {
+	public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
 		Mts7Card result = new Mts7Card();
 		try {
-			if (card.hasSelectApplicationOutput()) {
-				enricher.enrichSelectApplicationResponsePayload(result, card.getSelectApplicationOutput());
+			if (card.hasSelectApplicationOutput() || card.hasApplicationRelatedDataOutput()) {
+				try {
+					enricher.enrich(result, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
+				} catch (InvalidCardMts7Exception | InsufficientCardCommandsException e) {
+					// lenient: carry on with the rest of the card
+					LOGGER.info("Unable to enrich the card with the select application response", e);
+				}
 			}
 
 			IccPublicKey iccPublicKey = null;
@@ -85,33 +93,33 @@ public class LenientMts7CardFactory {
 				MobileTicketBundle mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
 
 				IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
-				if (header != null && !Mts1Algorithms.isIssuerSignatureAlgorithm(header.getAlg())) {
-					// MTS1 requires alg, the algorithm of the issuer signature, and has two. Without it, the card is not as in the specification, so
-					// its keys are not used.
-					LOGGER.info("Issuer signature algorithm {} is not {} or {}", header.getAlg(), Mts1Algorithms.ES256, Mts1Algorithms.RS256);
-				} else if (header != null) {
+				if (header != null) {
 					try {
 						iccPublicKey = iccPublicKeyFactory.create(header);
-					} catch (Mts7Exception e) {
+					} catch (InvalidCardMts7Exception | VerifierMts7Exception e) {
 						LOGGER.info("Unable to create ICC public key", e);
 					}
 
 					try {
 						result.setThumbprint(thumbprintFactory.create(header));
-					} catch (Mts7Exception e) {
+					} catch (NonCompliantIccKeyInvalidCardMts7Exception | UnableToConstructThumbprintKeyException e) {
 						LOGGER.info("Unable to construct thumbprint", e);
 					}
 				}
 			}
 
+			boolean verified = false;
 			if (iccPublicKey != null && card.hasInternalAuthenticateOutput()) {
-				// throws if the card does not have the private key, or if the signature cannot be checked
-				iccPublicKey.verify(card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput());
-				result.setVerifiedPrivateKeyPresent(true);
+				try {
+					iccPublicKey.verify(card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput());
+					verified = true;
+				} catch (InvalidCardMts7Exception e) {
+					LOGGER.info("Unable to verify ICC private key", e);
+				}
 			} else {
 				LOGGER.info("Unable to verify ICC private key");
-				result.setVerifiedPrivateKeyPresent(false);
 			}
+			result.setVerifiedPrivateKeyPresent(verified);
 		} catch (Exception e) {
 			LOGGER.info("Problem processing files", e);
 		}

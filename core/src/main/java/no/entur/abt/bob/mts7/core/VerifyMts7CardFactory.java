@@ -3,11 +3,12 @@ package no.entur.abt.bob.mts7.core;
 import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
-
 import java.time.Instant;
 import java.util.Objects;
+
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
@@ -39,7 +40,8 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  * Verify key + trust chain.
  * <p>
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
- * {@linkplain ParticipantPublicKeys} is rejected. With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key
+ * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
+ * {@linkplain UnknownIssuerKeyPolicy}). With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key
  * (door 3 only, as {@linkplain VerifyKeyPairMts7CardFactory}), and {@linkplain Mts7Card#isVerifiedTrustChain()} is false. A card whose root key is known must
  * still pass both doors.
  * <p>
@@ -48,9 +50,6 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  */
 
 public class VerifyMts7CardFactory {
-
-	// a SHA-256 hash (MTS7 section 4.1.4)
-	static final int CHALLENGE_LENGTH = 32;
 
 	protected final IccPublicKeyFactory iccPublicKeyFactory;
 
@@ -135,7 +134,7 @@ public class VerifyMts7CardFactory {
 
 	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory iccPublicKeyFactory,
 			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCard(), iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
 	}
 
 	/**
@@ -217,8 +216,8 @@ public class VerifyMts7CardFactory {
 	 * @param card the payloads read from the card
 	 * @return the verified card
 	 * @throws UnknownIssuerKeyInvalidCardMts7Exception   if the issuer key of the certificate of the card is unknown (door 2, unless
-	 *                                                    <code>trustUnknownRootKeys</code>; a problem on the card side), if the policy for unknown issuer
-	 *                                                    keys blames the card
+	 *                                                    <code>trustUnknownRootKeys</code>; a problem on the card side, or the participant metadata is out of
+	 *                                                    date)
 	 * @throws TrustChainInvalidCardMts7Exception         if the certificate of the card was not signed by a known issuer (door 2): the issuer signature is not
 	 *                                                    valid, its algorithm does not match the issuer key, or (as the subclass above) the issuer key is
 	 *                                                    unknown (a problem on the card side)
@@ -227,8 +226,6 @@ public class VerifyMts7CardFactory {
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is
 	 *                                                    missing or not as in MTS1 (a problem on the card side). This is also the superclass of the above, so
 	 *                                                    catch it for any problem on the card side.
-	 * @throws OutdatedIssuerKeysException                if the issuer key of the certificate of the card is unknown, and the policy for unknown issuer
-	 *                                                    keys says that the issuer keys may be out of date (a problem with the verifier)
 	 * @throws UnableToConstructIssuerKeyException        if the issuer key of the card is known, but could not be created, is not supported, or is not accepted
 	 *                                                    by the security provider (a problem with the verifier)
 	 * @throws NoSuchAlgorithmMts7Exception               if a signature algorithm is not available from the security provider (a problem with the verifier)
@@ -239,7 +236,7 @@ public class VerifyMts7CardFactory {
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
 	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
-	 *                                                    of the five above, so catch it for any problem with the verifier.
+	 *                                                    of the four above, so catch it for any problem with the verifier.
 	 */
 
 	public Mts7Card create(Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
@@ -248,9 +245,10 @@ public class VerifyMts7CardFactory {
 		// The card is checked as far as it can be before a problem with the reader is reported, so that a card which is not valid is to blame for that,
 		// whatever else it did: door 2 needs the MTB, door 3 also the signature, and the application-related data is read last.
 
-		// what is missing was not read, which is not the fault of the card
+		// what is missing was not read, which is not the fault of the card, unless what was read already shows that the card is not valid
 		if (!card.hasGetDataOutput()) {
-			throw missing();
+			checkIncomplete(enricher, card);
+			throw missing(null);
 		}
 
 		MobileTicketBundle mobileTicketBundle;
@@ -312,7 +310,7 @@ public class VerifyMts7CardFactory {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
 
-		verifyPrivateKey(card, iccPublicKey);
+		verifyPrivateKey(enricher, card, iccPublicKey);
 
 		enrich(enricher, result, card);
 
@@ -323,39 +321,61 @@ public class VerifyMts7CardFactory {
 	}
 
 	/**
-	 * @return the problem when a response is missing: it was not read, which is not the fault of the card
+	 * @param problem the problem with the reader because of which the response is missing, or null if it is not known
+	 * @return the problem, or {@linkplain MissingCardCommandsException} if it is not known
 	 */
 
-	static ReaderMts7Exception missing() {
+	static ReaderMts7Exception missing(ReaderMts7Exception problem) {
+		if (problem != null) {
+			return problem;
+		}
 		return new MissingCardCommandsException("Missing response from the card");
+	}
+
+	/**
+	 * The card was not completely read. What was read of its application-related data may already show that it is not valid, and then the card is to blame for
+	 * that, rather than the reader for not reading the rest.
+	 */
+
+	static void checkIncomplete(Mts7CardEnricher enricher, Mts7ApduPayloads card) throws InvalidCardMts7Exception {
+		// the reader sends GET DATA of the application-related data, if it does, before GET (NEXT) DATA of the MTB
+		enricher.checkIncomplete(card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput(), !card.hasGetDataOutput());
 	}
 
 	/**
 	 * Door 3: check that the card has the private key, from its signature of the challenge.
 	 */
 
-	static void verifyPrivateKey(Mts7ApduPayloads card, IccPublicKey iccPublicKey) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
+	static void verifyPrivateKey(Mts7CardEnricher enricher, Mts7ApduPayloads card, IccPublicKey iccPublicKey)
+			throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
 		if (!card.hasInternalAuthenticateOutput()) {
-			throw missing();
+			checkIncomplete(enricher, card);
+			// why the signature is missing, not any other response
+			throw missing(card.getInternalAuthenticateProblem());
 		}
 		byte[] challenge = card.getInternalAuthenticateInput();
-		if (challenge == null || challenge.length != CHALLENGE_LENGTH) {
+		if (challenge == null || challenge.length != Mts7ApduPayloadsFactory.CHALLENGE_LENGTH) {
 			// a SHA-256 hash (MTS7 section 4.1.4)
 			throw new MalformedCardCommandException("Challenge for internal authenticate of " + (challenge == null ? 0 : challenge.length) + " bytes, not "
-					+ CHALLENGE_LENGTH);
+					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
 		}
 		iccPublicKey.verify(challenge, card.getInternalAuthenticateOutput());
 	}
 
 	/**
-	 * Enrich the card with its application-related data, from the select application response.
+	 * Enrich the card with its application-related data, from the select application response or from GET DATA of it.
 	 */
 
-	static void enrich(Mts7CardEnricher enricher, Mts7Card result, Mts7ApduPayloads card) throws ReaderMts7Exception {
-		if (!card.hasSelectApplicationOutput()) {
-			throw missing();
+	static void enrich(Mts7CardEnricher enricher, Mts7Card result, Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception {
+		try {
+			enricher.enrich(result, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
+		} catch (InsufficientCardCommandsException e) {
+			// why it is missing, if known: from the select application response first, as GET DATA of it is only needed if it is not there
+			if (card.hasSelectApplicationProblem()) {
+				throw card.getSelectApplicationProblem();
+			}
+			throw card.hasApplicationRelatedDataProblem() ? card.getApplicationRelatedDataProblem() : e;
 		}
-		enricher.enrichSelectApplicationResponsePayload(result, card.getSelectApplicationOutput());
 	}
 
 }

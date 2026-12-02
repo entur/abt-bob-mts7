@@ -47,6 +47,12 @@
             <artifactId>test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- for reading the card as a device does, verifying it as it is read -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>reader</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

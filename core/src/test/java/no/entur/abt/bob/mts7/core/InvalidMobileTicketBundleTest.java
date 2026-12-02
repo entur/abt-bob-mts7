@@ -36,6 +36,9 @@ import no.entur.abt.bob.mts7.test.mtb.InvalidMobileTicketBundles;
 
 public class InvalidMobileTicketBundleTest {
 
+	// the cases where only alg, the algorithm of the issuer signature, is missing or not as in MTS1
+	private static final Set<String> ISSUER_SIGNATURE_ALGORITHM_ONLY = new HashSet<>(Arrays.asList("no alg", "empty alg", "unknown alg"));
+
 	private static InvalidMobileTicketBundles bundles;
 	private static ParticipantPublicKeys issuers;
 
@@ -55,36 +58,31 @@ public class InvalidMobileTicketBundleTest {
 	public Stream<DynamicTest> testTrustChain() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuers);
 
-		return mobileTicketBundleCases().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.trustChain, true, () -> factory.create(payloads(c)))));
+		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.trustChain, true, () -> factory.create(payloads(c)))));
 	}
 
 	@TestFactory
 	public Stream<DynamicTest> testKeyPair() throws Exception {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
-		return mobileTicketBundleCases().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.keyPair, false, () -> factory.create(payloads(c)))));
+		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> assertOutcome(c.keyPair, false, () -> factory.create(payloads(c)))));
 	}
 
 	@TestFactory
 	public Stream<DynamicTest> testLenient() throws Exception {
 		LenientMts7CardFactory factory = new LenientMts7CardFactory();
 
-		// never throws, and verifies the key pair as far as it can
-		return mobileTicketBundleCases().map(c -> DynamicTest.dynamicTest(c.name, () -> {
+		// never throws, and verifies the key pair as far as it can, also if the select application response is not valid (those cases have a valid bundle),
+		// or the algorithm of the issuer signature is not (it says nothing about the key of the card)
+		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			Mts7Card card = factory.create(payloads(c));
 
-			assertEquals(InvalidMobileTicketBundles.VERIFIED.equals(c.keyPair), card.isVerifiedPrivateKeyPresent());
+			boolean selectApplicationResponseOnly = c.selectApplicationResponse != null;
+			boolean issuerSignatureAlgorithmOnly = ISSUER_SIGNATURE_ALGORITHM_ONLY.contains(c.name);
+			assertEquals(selectApplicationResponseOnly || issuerSignatureAlgorithmOnly || InvalidMobileTicketBundles.VERIFIED.equals(c.keyPair),
+					card.isVerifiedPrivateKeyPresent());
 			assertFalse(card.isVerifiedTrustChain());
 		}));
-	}
-
-	/**
-	 * @return the cases where the Mobile Ticket Bundle is what is not valid. The other cases are for the application-related data, which the factories do not
-	 *         check yet.
-	 */
-
-	private static Stream<InvalidMobileTicketBundles.Case> mobileTicketBundleCases() {
-		return bundles.cases.stream().filter(c -> c.selectApplicationResponse == null && c.applicationRelatedDataResponse == null);
 	}
 
 	@Test
@@ -154,6 +152,9 @@ public class InvalidMobileTicketBundleTest {
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
 		payloads.setSelectApplicationOutput(InvalidMobileTicketBundles.withoutStatusWord(bundles.selectApplicationResponseApdu(c)));
 		payloads.setGetDataOutput(InvalidMobileTicketBundles.withoutStatusWord(c.getDataResponseApdu()));
+		if (c.applicationRelatedDataResponse != null) {
+			payloads.setApplicationRelatedDataOutput(InvalidMobileTicketBundles.withoutStatusWord(c.applicationRelatedDataResponseApdu()));
+		}
 		payloads.setInternalAuthenticateInput(bundles.challengeBytes());
 		payloads.setInternalAuthenticateOutput(InvalidMobileTicketBundles.withoutStatusWord(bundles.internalAuthenticateResponseApdu()));
 		return payloads;

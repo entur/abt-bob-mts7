@@ -28,11 +28,12 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
@@ -122,6 +123,76 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
+	public void testMissingSignatureIsReportedWithItsOwnReaderProblem() throws Exception {
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys());
+
+		// the rest of the select application response is missing too, but that is not why the card cannot be checked at door 3
+		Mts7ApduPayloads card = card(SIGNATURE_RESPONSE);
+		card.setInternalAuthenticateOutput(null);
+		InsufficientCardCommandsException select = new InsufficientCardCommandsException(new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00 },
+				new byte[] { 0x61, 0x10 });
+		InsufficientCardCommandsException signature = new InsufficientCardCommandsException(new byte[] { 0x00, (byte) 0x88, 0x00, 0x00 },
+				new byte[] { 0x6C, 0x40 });
+		card.setSelectApplicationProblem(select);
+		card.setInternalAuthenticateProblem(signature);
+
+		assertSame(signature, assertThrows(InsufficientCardCommandsException.class, () -> factory.create(card)));
+
+		// and if it is not known why the signature is missing, the problem of another response is not reported for it
+		card.setInternalAuthenticateProblem(null);
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(card));
+	}
+
+	@Test
+	public void testCardWhichWasNotCompletelyReadIsToBlameForWhatWasRead() throws Exception {
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys());
+		VerifyKeyPairMts7CardFactory keyPairFactory = new VerifyKeyPairMts7CardFactory();
+
+		// application-related data without an application identifier, whatever else the card would have returned
+		byte[] withoutApplicationIdentifier = ByteArrayHexStringConverter.hexStringToByteArray("6E038A0100");
+		// not well-formed, which GET DATA of the application-related data could make up for, if the reader had got that far
+		byte[] malformed = ByteArrayHexStringConverter.hexStringToByteArray("640080");
+
+		for (Mts7ApduPayloads card : Arrays.asList(withoutSignature(), withoutMobileTicketBundle())) {
+			card.setSelectApplicationOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+
+			card.setSelectApplicationOutput(new byte[0]);
+			card.setApplicationRelatedDataOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+		}
+
+		// after GET (NEXT) DATA of the MTB, nothing more of the application-related data would have come
+		Mts7ApduPayloads card = withoutSignature();
+		card.setSelectApplicationOutput(malformed);
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
+		assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+
+		Mts7ApduPayloads beforeMobileTicketBundle = withoutMobileTicketBundle();
+		beforeMobileTicketBundle.setSelectApplicationOutput(malformed);
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(beforeMobileTicketBundle));
+		assertThrows(MissingCardCommandsException.class, () -> keyPairFactory.create(beforeMobileTicketBundle));
+
+		// nothing which shows that the card is not valid
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutSignature()));
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutMobileTicketBundle()));
+	}
+
+	private Mts7ApduPayloads withoutSignature() {
+		Mts7ApduPayloads card = card(SIGNATURE_RESPONSE);
+		card.setInternalAuthenticateOutput(null);
+		return card;
+	}
+
+	private Mts7ApduPayloads withoutMobileTicketBundle() {
+		Mts7ApduPayloads card = withoutSignature();
+		card.setGetDataOutput(null);
+		return card;
+	}
+
+	@Test
 	public void testNoCardIsInvalidBeforeTheFirstParticipantMetadataIsLoaded() throws Exception {
 		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
 
@@ -150,8 +221,29 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
-	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+	public void testUnknownRootKeyWithoutAnyKeysIsNotInvalidCardByDefault() throws Exception {
+		// no keys are loaded at all, so the verifier cannot tell anything about any card: a problem with the verifier
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
+
+		assertFalse(factory.isTrustUnknownRootKeys());
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(card(SIGNATURE_RESPONSE)));
+		assertEquals(10, e.getIssuerId());
+		assertEquals("10:20230213", e.getKeyId());
+
+		// unless the policy says that the keys are complete
+		VerifyMts7CardFactory sure = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, UnknownIssuerKeyPolicy.blameCard());
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(card(SIGNATURE_RESPONSE)));
+	}
+
+	@Test
+	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
+		// keys are loaded, but not the issuer key of the card
+		ECKey other = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
+		ParticipantMetadata eleven = new ParticipantMetadata().pid(11L)
+				.organisationName("Eleven")
+				.mtbPublicKeys(
+						Arrays.asList(new MtbJwkPublic().kty("EC").kid(other.getKeyID()).crv("P-256").x(other.getX().toString()).y(other.getY().toString())));
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipant(eleven).build());
 
 		assertFalse(factory.isTrustUnknownRootKeys());
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
@@ -365,7 +457,6 @@ public class VerifyMts7CardFactoryTest {
 		System.arraycopy(response, 0, payload, 0, payload.length);
 		return payload;
 	}
-
 
 	@Test
 	public void testIssuerSignatureAlgorithmWhichIsNotInTheSpecificationIsRejectedWithOption() throws Exception {

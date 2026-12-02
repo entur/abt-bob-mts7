@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.security.Provider;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import java.security.Provider;
 
 import org.junit.jupiter.api.Test;
 
@@ -138,7 +138,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 			Mts7ApduPayloads payloads = card(GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE);
 			payloads.setSelectApplicationOutput(null);
 
-			assertThrows(MissingCardCommandsException.class, () -> factory.create(payloads));
+			assertThrows(ReaderMts7Exception.class, () -> factory.create(payloads));
 		}
 	}
 
