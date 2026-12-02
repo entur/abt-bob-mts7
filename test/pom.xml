@@ -21,6 +21,15 @@
             <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>mtb</artifactId>
         </dependency>
+        <!-- for the emulated card: it is read with the reader, and its issuer is given to a verifier as participant metadata -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>simple-reader</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>no.entur.abt.bob.api</groupId>
+            <artifactId>participant-metadata-model</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>

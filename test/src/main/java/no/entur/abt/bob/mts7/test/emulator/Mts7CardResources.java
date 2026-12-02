@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.test.emulator;
 import java.io.ByteArrayOutputStream;
 import java.security.KeyPair;
 import java.security.PrivateKey;
+import java.security.SecureRandom;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 
@@ -23,7 +24,8 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * {@linkplain Builder#withKeyId(String)}),</li>
  * <li>not as specified, but signed by the issuer: any value for the algorithm of the issuer signature, the issuer id and the token public key
  * ({@linkplain Builder#withAlgorithm(String)}, {@linkplain Builder#withIssuerId(String)}, {@linkplain Builder#withKeyType(String)},
- * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}).</li>
+ * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}), or none
+ * ({@linkplain Builder#withoutAlgorithm()}, {@linkplain Builder#withoutTokenPublicKey()}).</li>
  * </ul>
  * A certificate which was changed after it was signed is not made here: give the handler which returns the MTB other bytes than
  * {@linkplain #getMobileTicketBundle()}.
@@ -49,7 +51,12 @@ public class Mts7CardResources {
 		private String issuerId;
 		private String keyId;
 		private String algorithm;
+		private boolean withoutAlgorithm;
 		private TokenPublicKey tokenPublicKey;
+		private boolean withoutTokenPublicKey;
+		private SecureRandom random = new SecureRandom();
+		private byte[] applicationIdentifier;
+		private Integer lifecycleStatus = 0x00;
 		private String keyType;
 		private String curve;
 
@@ -77,6 +84,17 @@ public class Mts7CardResources {
 		}
 
 		/**
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain TestIssuer#random(long)} for a card
+		 *               which is the same every time
+		 * @return this builder
+		 */
+
+		public Builder withRandom(SecureRandom random) {
+			this.random = random;
+			return this;
+		}
+
+		/**
 		 * Forged: the certificate is signed by someone else than the issuer which it names, for example {@linkplain TestIssuer#impostor()}.
 		 *
 		 * @param signer who signs the certificate
@@ -89,8 +107,8 @@ public class Mts7CardResources {
 		}
 
 		/**
-		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer. It need not be a number, as MTS1 specifies. The
-		 *                 issuer signature is valid.
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need
+		 *                 not be a number, as MTS1 specifies. The issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -100,7 +118,8 @@ public class Mts7CardResources {
 		}
 
 		/**
-		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer; the issuer signature is valid
+		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer
+		 *              signature is valid
 		 * @return this builder
 		 */
 
@@ -117,6 +136,49 @@ public class Mts7CardResources {
 
 		public Builder withAlgorithm(String algorithm) {
 			this.algorithm = algorithm;
+			return this;
+		}
+
+		/**
+		 * A certificate which does not name the algorithm of the issuer signature (alg), which MTS1 requires. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutAlgorithm() {
+			this.withoutAlgorithm = true;
+			return this;
+		}
+
+		/**
+		 * A certificate without a token public key (tpk), so without the public key of the card. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutTokenPublicKey() {
+			this.withoutTokenPublicKey = true;
+			return this;
+		}
+
+		/**
+		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
+		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
+		 * @return this builder
+		 */
+
+		public Builder withApplicationIdentifier(byte[] applicationIdentifier) {
+			this.applicationIdentifier = applicationIdentifier;
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatus the lifecycle status byte (8A) in the application-related data, by default 0 (no information given), or null for none
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatus(Integer lifecycleStatus) {
+			this.lifecycleStatus = lifecycleStatus;
 			return this;
 		}
 
@@ -204,13 +266,15 @@ public class Mts7CardResources {
 		}
 
 		public Mts7CardResources build() {
-			KeyPair keyPair = this.keyPair != null ? this.keyPair : TestIssuer.generateEcKeyPair();
+			KeyPair keyPair = this.keyPair != null ? this.keyPair : TestIssuer.generateEcKeyPair(random);
 
 			// the header is written as it is, also if it is not as specified
 			MobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
 
 			IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
-			header.setAlg(algorithm != null ? algorithm : signer.getAlgorithm());
+			if (!withoutAlgorithm) {
+				header.setAlg(algorithm != null ? algorithm : signer.getAlgorithm());
+			}
 			header.setIid(issuerId);
 			header.setKid(keyId);
 			header.setMiv("1");
@@ -221,7 +285,9 @@ public class Mts7CardResources {
 			if (curve != null) {
 				tpk.setCrv(curve);
 			}
-			header.setTpk(tpk);
+			if (!withoutTokenPublicKey) {
+				header.setTpk(tpk);
+			}
 
 			byte[] encodedHeader = writer.writeIssuerSignatureProtectedHeader(header);
 
@@ -283,6 +349,8 @@ public class Mts7CardResources {
 	private final boolean extendedLength;
 	private final int maximumResponseLength;
 	private final byte[] applicationIdentifier;
+	private final Integer lifecycleStatus;
+	private final SecureRandom random;
 
 	private int signatureCounter;
 
@@ -292,6 +360,8 @@ public class Mts7CardResources {
 		this.extendedLength = builder.extendedLength;
 		this.maximumResponseLength = builder.maximumResponseLength;
 		this.signatureCounter = builder.signatureCounter;
+		this.lifecycleStatus = builder.lifecycleStatus;
+		this.random = builder.random;
 
 		// MTS7 section 3.1.2: the AID, the version, the participant identifier and the serial
 		ByteArrayOutputStream aid = new ByteArrayOutputStream();
@@ -302,7 +372,7 @@ public class Mts7CardResources {
 		for (int shift = 48; shift >= 0; shift -= 8) {
 			aid.write((int) (builder.serial >>> shift));
 		}
-		this.applicationIdentifier = aid.toByteArray();
+		this.applicationIdentifier = builder.applicationIdentifier != null ? builder.applicationIdentifier.clone() : aid.toByteArray();
 	}
 
 	/**
@@ -318,7 +388,9 @@ public class Mts7CardResources {
 		int response = getMaximumResponseApduLength();
 		byte[] lengths = { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response };
 
-		return tlv(0x6E, concatenate(tlv(0x4F, applicationIdentifier), tlv(0x7A, tlv(0x93, counter)), tlv(0x8A, new byte[] { 0x00 }), lengths));
+		byte[] status = lifecycleStatus != null ? tlv(0x8A, new byte[] { lifecycleStatus.byteValue() }) : new byte[0];
+
+		return tlv(0x6E, concatenate(tlv(0x4F, applicationIdentifier), tlv(0x7A, tlv(0x93, counter)), status, lengths));
 	}
 
 	/**
@@ -365,6 +437,14 @@ public class Mts7CardResources {
 
 	public PrivateKey getPrivateKey() {
 		return keyPair.getPrivate();
+	}
+
+	/**
+	 * @return where the signatures of the card come from
+	 */
+
+	public SecureRandom getRandom() {
+		return random;
 	}
 
 	/**

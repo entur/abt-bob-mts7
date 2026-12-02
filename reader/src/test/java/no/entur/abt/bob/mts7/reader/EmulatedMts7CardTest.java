@@ -1,12 +1,16 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.KeyPair;
 import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -16,16 +20,21 @@ import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.core.LifecycleStatus;
+import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.DefaultMts7Exchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
+import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 
 /**
  * The emulated card, which has keys of its own: a valid card is verified with any challenge, on the backend and on the device, and a card which is forged,
@@ -238,5 +247,72 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 		three.transceive(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND);
 		assertEquals(3, three.getExchanges().size());
 		assertThrows(ReaderMts7Exception.class, () -> payloadsFactory.createCard(three));
+	}
+
+	@Test
+	public void testCertificateWithoutWhatIsRequired() throws Exception {
+		assertThrown("without alg", InvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withoutAlgorithm()));
+		assertThrown("without tpk", NonCompliantIccKeyInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withoutTokenPublicKey()));
+		assertThrown("without iid", InvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerId(null)));
+		assertThrown("without kid", InvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withKeyId(null)));
+
+		// MTS7 has RSA keys of 2048 bits
+		KeyPair shortKeyPair = TestIssuer.generateRsaKeyPair(1024, new SecureRandom());
+		assertThrown("RSA key of 1024 bits", NonCompliantIccKeyInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withKeyPair(shortKeyPair)));
+	}
+
+	@Test
+	public void testApplicationRelatedData() throws Exception {
+		// 5 is the operational state, of a card which is personalised
+		for (Object result : read(() -> card(Mts7CardResources.newBuilder(ecIssuer).withLifecycleStatus(0x05)))) {
+			assertEquals(LifecycleStatus.OPERATIONAL, assertInstanceOf(Mts7Card.class, result).getLifeCycleStatus());
+		}
+		for (Object result : read(() -> card(Mts7CardResources.newBuilder(ecIssuer).withLifecycleStatus(null)))) {
+			assertInstanceOf(Mts7Card.class, result);
+		}
+
+		// an application identifier which is too short for the participant identifier and the serial
+		assertThrown("short application identifier", InvalidCardMts7Exception.class, () -> card(
+				Mts7CardResources.newBuilder(ecIssuer).withApplicationIdentifier(new byte[] { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x01 })));
+	}
+
+	@Test
+	public void testCardWhichIsTheSameEveryTime() throws Exception {
+		// with the same seed: the same issuer, the same card, and the same signature of the same challenge
+		byte[][] mtb = new byte[2][];
+		byte[][] signature = new byte[2][];
+		for (int i = 0; i < 2; i++) {
+			TestIssuer issuer = TestIssuer.ec(10, "10:1", TestIssuer.random(1));
+			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withRandom(TestIssuer.random(2)).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+
+			mtb[i] = resources.getMobileTicketBundle();
+			List<Mts7ApduExchange> exchanges = card.read(MockRandomFactory.newInstance(new byte[32])).getExchanges();
+			signature[i] = exchanges.get(exchanges.size() - 1).getResponse();
+
+			// and it is a valid card
+			ParticipantPublicKeys issuerKeys = EmulatedMts7CardReader.keys(issuer);
+			Mts7Card verified = assertInstanceOf(Mts7Card.class,
+					EmulatedMts7CardReader.readOnBackend(EmulatedMts7Card.newBuilder(resources).build(), issuerKeys, new SecureRandom()));
+			assertTrue(verified.isVerifiedTrustChain());
+		}
+		assertArrayEquals(mtb[0], mtb[1]);
+		assertArrayEquals(signature[0], signature[1]);
+
+		// another seed, another card
+		Mts7CardResources other = Mts7CardResources.newBuilder(TestIssuer.ec(10, "10:1", TestIssuer.random(1))).withRandom(TestIssuer.random(3)).build();
+		assertFalse(Arrays.equals(mtb[0], other.getMobileTicketBundle()));
+	}
+
+	@Test
+	public void testReadForTheBackend() throws Exception {
+		// the card reads itself as a reader does, which gives what a device sends to a backend
+		Mts7ApduExchanges exchanges = card(Mts7CardResources.newBuilder(ecIssuer)).read();
+
+		Mts7Card verified = new VerifyMts7CardFactory(keys).create(new Mts7ApduPayloadsFactory().createCard(exchanges));
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertTrue(verified.isVerifiedTrustChain());
 	}
 }

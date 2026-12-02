@@ -26,6 +26,38 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 	}
 
 	@Override
+	public byte[] writeIssuerSignatureProtectedHeader(IssuerSignatureProtectedHeader header) {
+		// the parameters which are set, in the order of the writer, also when one which MTS1 requires is missing
+		String[] names = { "alg", "iid", "kid", "miv", "exp", "nbf", "dsp", "dsi" };
+		String[] values = { header.getAlg(), header.getIid(), header.getKid(), header.getMiv(), header.getExp(), header.getNbf(), header.getDsp(),
+				header.getDsi() };
+
+		TokenPublicKey tpk = header.getTpk();
+		int count = tpk != null ? 1 : 0;
+		for (String value : values) {
+			if (value != null) {
+				count++;
+			}
+		}
+		int size = count;
+
+		return encode(generator -> {
+			generator.writeStartObject(header, size);
+			for (int i = 0; i < names.length; i++) {
+				if (values[i] != null) {
+					generator.writeFieldName(names[i]);
+					generator.writeString(values[i]);
+				}
+			}
+			if (tpk != null) {
+				generator.writeFieldName("tpk");
+				writeTokenPublicKey(generator, tpk);
+			}
+			generator.writeEndObject();
+		});
+	}
+
+	@Override
 	protected void writeTokenPublicKey(CBORGenerator generator, TokenPublicKey tpk) throws IOException {
 		// the parameters which are set, whatever the key type is
 		String[] names = { "kty", "crv", "x", "y", "n", "e" };

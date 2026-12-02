@@ -1,15 +1,10 @@
 package no.entur.abt.bob.mts7.reader;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 
-import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
-import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7Card;
@@ -34,20 +29,7 @@ public class EmulatedMts7CardReader {
 	 */
 
 	public static ParticipantPublicKeys keys(TestIssuer... issuers) throws Exception {
-		List<ParticipantMetadata> participants = new ArrayList<>();
-		for (TestIssuer issuer : issuers) {
-			MtbJwkPublic key = new MtbJwkPublic().kty(issuer.getKty())
-					.kid(issuer.getKeyId())
-					.crv(issuer.getCrv())
-					.x(issuer.getX())
-					.y(issuer.getY())
-					.n(issuer.getN())
-					.e(issuer.getE());
-			participants.add(new ParticipantMetadata().pid(issuer.getIssuerId())
-					.organisationName("Issuer " + issuer.getIssuerId())
-					.mtbPublicKeys(Collections.singletonList(key)));
-		}
-		return ParticipantPublicKeys.newBuilder().withParticipants(participants).build();
+		return ParticipantPublicKeys.newBuilder().withParticipants(TestIssuer.toParticipantMetadata(issuers)).build();
 	}
 
 	/**

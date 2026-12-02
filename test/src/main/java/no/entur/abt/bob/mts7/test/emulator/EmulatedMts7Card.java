@@ -3,8 +3,13 @@ package no.entur.abt.bob.mts7.test.emulator;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.function.Consumer;
 
+import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
+import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.InternalAuthenticateBuilder;
 import no.entur.abt.bob.mts7.test.emulator.data.GetApplicationRelatedDataBuilder;
@@ -38,7 +43,7 @@ import no.entur.abt.bob.mts7.utils.nfc.Card;
  * of what it has been asked, so it is for one card: build one card with a builder.
  */
 
-public class EmulatedMts7Card implements Card {
+public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
@@ -170,6 +175,41 @@ public class EmulatedMts7Card implements Card {
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
 		return handler.command(command);
+	}
+
+	/**
+	 * @return no tag id: the card is not on a reader
+	 */
+
+	@Override
+	public byte[] getTagId() {
+		return null;
+	}
+
+	/**
+	 * Read the card as a reader does, with a challenge which is random: select application, the application-related data if the select application
+	 * response does not have it, the MTB, and internal authenticate. The exchanges are what a device sends to a backend.
+	 *
+	 * @return the commands which were sent, and the responses of the card
+	 * @throws IOException   if the card does not respond
+	 * @throws Mts7Exception if the card cannot be read
+	 */
+
+	public Mts7ApduExchanges read() throws IOException, Mts7Exception {
+		return read(resources.getRandom());
+	}
+
+	/**
+	 * Read the card as a reader does.
+	 *
+	 * @param random where the challenge comes from
+	 * @return the commands which were sent, and the responses of the card
+	 * @throws IOException   if the card does not respond
+	 * @throws Mts7Exception if the card cannot be read
+	 */
+
+	public Mts7ApduExchanges read(Random random) throws IOException, Mts7Exception {
+		return new Mts7ApduExchangesFactory(random).createCard(this, null);
 	}
 
 	/**

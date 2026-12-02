@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.security.SecureRandom;
-import java.util.Collections;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -17,8 +16,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
-import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
@@ -29,8 +26,6 @@ import no.entur.abt.bob.mts7.reader.InFlightMts7Card;
 import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
-import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
-import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
@@ -61,11 +56,7 @@ public class SabotagedCardTest {
 		issuer = TestIssuer.ec(10, "10:1");
 
 		// the key of the issuer, as from the participant metadata
-		MtbJwkPublic key = new MtbJwkPublic().kty(issuer.getKty()).kid(issuer.getKeyId()).crv(issuer.getCrv()).x(issuer.getX()).y(issuer.getY());
-		ParticipantMetadata participant = new ParticipantMetadata().pid(issuer.getIssuerId())
-				.organisationName("Test issuer")
-				.mtbPublicKeys(Collections.singletonList(key));
-		keys = ParticipantPublicKeys.newBuilder().withParticipant(participant).build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 
 		executor = Executors.newCachedThreadPool(runnable -> {
 			Thread thread = new Thread(runnable, "mts7-processor");
@@ -374,7 +365,8 @@ public class SabotagedCardTest {
 
 	private static Object readOnBackend(EmulatedMts7Card card) {
 		try {
-			Mts7ApduExchanges exchanges = new Mts7ApduExchangesFactory(new SecureRandom()).createCard(new CardExchange(card), null);
+			// what a device sends to the backend
+			Mts7ApduExchanges exchanges = card.read();
 			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
 
 			return new VerifyMts7CardFactory(keys).create(payloads);
@@ -386,7 +378,7 @@ public class SabotagedCardTest {
 	private static Object readOnDevice(EmulatedMts7Card card) {
 		try {
 			InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor), new SecureRandom());
-			InFlightMts7Card inFlight = factory.create(new CardExchange(card), null);
+			InFlightMts7Card inFlight = factory.create(card, null);
 			try {
 				return inFlight.getMts7Card(5000);
 			} finally {
@@ -417,24 +409,5 @@ public class SabotagedCardTest {
 			return "IOException: " + e.getMessage();
 		}
 		return e.getClass().getSimpleName();
-	}
-
-	private static class CardExchange implements Mts7Exchange {
-
-		private final EmulatedMts7Card card;
-
-		CardExchange(EmulatedMts7Card card) {
-			this.card = card;
-		}
-
-		@Override
-		public byte[] getTagId() {
-			return null;
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			return card.transceive(command);
-		}
 	}
 }

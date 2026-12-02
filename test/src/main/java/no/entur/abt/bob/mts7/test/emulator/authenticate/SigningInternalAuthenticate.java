@@ -45,6 +45,6 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 		byte[] challenge = Arrays.copyOfRange(command, from, from + length);
 
 		resources.countSignature();
-		return TestIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge);
+		return TestIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge, resources.getRandom());
 	}
 }

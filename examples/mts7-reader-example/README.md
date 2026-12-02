@@ -27,6 +27,19 @@ EmulatedMts7Card cloned = EmulatedMts7Card.newBuilder(resources)
         .build();
 ```
 
+The issuer and the card also give what a verifier and a backend need:
+
+```java
+// the key of the issuer, for the issuer keys of a verifier
+ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
+
+// the card read as a reader does, with a random challenge: what a device sends to a backend
+Mts7ApduExchanges exchanges = card.read();
+Mts7Card verified = new VerifyMts7CardFactory(keys).create(new Mts7ApduPayloadsFactory().createCard(exchanges));
+```
+
+Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the resources a seeded source: `TestIssuer.ec(10, "10:1", TestIssuer.random(1))` and `withRandom(TestIssuer.random(2))`.
+
 Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. A handler of your own is given with `handler(..)`.
 
 Each card is read in both of the ways which the library offers: on the backend, where everything is read first and then verified (`VerifyMts7CardFactory`), and on the device, where the card is verified while it is read (`InFlightMts7CardFactory`). The outcome is the same on both, unless the table says otherwise.
@@ -108,6 +121,7 @@ What is wrong with the certificate is not a handler, but among the resources: an
 | `withGetMobileTicketBundle(mtb -> mtb.valid(changed))` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
 | `withKeyId(..)` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withIssuerId(..)` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
+| `withoutAlgorithm()`, `withoutTokenPublicKey()`, `withIssuerId(null)`, `withKeyId(null)` | Signed by the issuer, without something which MTS1 requires | `InvalidCardMts7Exception` (`NonCompliantIccKeyInvalidCardMts7Exception` without the token public key) |
 | `withAlgorithm("HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |
 | `withIssuerId("1x")` | Signed by the issuer, with an issuer id which is not a number | `InvalidCardMts7Exception` |
 | `withCurve("P-384")` | Signed by the issuer, with a curve which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |

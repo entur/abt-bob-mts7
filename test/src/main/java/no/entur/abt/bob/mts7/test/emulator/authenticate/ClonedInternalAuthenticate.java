@@ -10,6 +10,6 @@ import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 public class ClonedInternalAuthenticate extends SigningInternalAuthenticate {
 
 	public ClonedInternalAuthenticate(Mts7CardResources resources) {
-		super(resources, (resources.isEc() ? TestIssuer.generateEcKeyPair() : TestIssuer.generateRsaKeyPair()).getPrivate());
+		super(resources, (resources.isEc() ? TestIssuer.generateEcKeyPair(resources.getRandom()) : TestIssuer.generateRsaKeyPair(2048, resources.getRandom())).getPrivate());
 	}
 }

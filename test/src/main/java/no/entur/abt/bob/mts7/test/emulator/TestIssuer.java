@@ -6,11 +6,18 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+
+import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
+import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 
 /**
  * An issuer with a key pair of its own, which is generated when the issuer is created, for issuing the certificates (MTB) of {@linkplain EmulatedMts7Card}s. The
@@ -25,6 +32,7 @@ public class TestIssuer {
 	public static final String RS256 = "RS256";
 
 	private static final int EC_FIELD_BYTES = 32;
+	private static final int RSA_BITS = 2048;
 
 	/**
 	 * @param issuerId participant id of the issuer (iid)
@@ -33,7 +41,18 @@ public class TestIssuer {
 	 */
 
 	public static TestIssuer ec(long issuerId, String keyId) {
-		return new TestIssuer(issuerId, keyId, generateEcKeyPair());
+		return ec(issuerId, keyId, new SecureRandom());
+	}
+
+	/**
+	 * @param issuerId participant id of the issuer (iid)
+	 * @param keyId    key id (kid)
+	 * @param random   where the key pair and the signatures come from; see {@linkplain #random(long)} for an issuer which is the same every time
+	 * @return an issuer with a new EC (P-256) key pair, which signs with ES256
+	 */
+
+	public static TestIssuer ec(long issuerId, String keyId, SecureRandom random) {
+		return new TestIssuer(issuerId, keyId, generateEcKeyPair(random), random);
 	}
 
 	/**
@@ -43,13 +62,47 @@ public class TestIssuer {
 	 */
 
 	public static TestIssuer rsa(long issuerId, String keyId) {
-		return new TestIssuer(issuerId, keyId, generateRsaKeyPair());
+		return rsa(issuerId, keyId, new SecureRandom());
+	}
+
+	/**
+	 * @param issuerId participant id of the issuer (iid)
+	 * @param keyId    key id (kid)
+	 * @param random   where the key pair comes from; see {@linkplain #random(long)} for an issuer which is the same every time
+	 * @return an issuer with a new RSA (2048 bits) key pair, which signs with RS256
+	 */
+
+	public static TestIssuer rsa(long issuerId, String keyId, SecureRandom random) {
+		return new TestIssuer(issuerId, keyId, generateRsaKeyPair(RSA_BITS, random), random);
+	}
+
+	/**
+	 * A source of random numbers which gives the same numbers every time, for keys, certificates and signatures which are the same from run to run, so that
+	 * a test which fails can be run again with the same bytes. They are the same for a version of java, not between versions.
+	 *
+	 * @param seed the seed
+	 * @return the source
+	 */
+
+	public static SecureRandom random(long seed) {
+		try {
+			// repeatable when it is seeded before it is used
+			SecureRandom random = SecureRandom.getInstance("SHA1PRNG");
+			random.setSeed(seed);
+			return random;
+		} catch (GeneralSecurityException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	public static KeyPair generateEcKeyPair() {
+		return generateEcKeyPair(new SecureRandom());
+	}
+
+	public static KeyPair generateEcKeyPair(SecureRandom random) {
 		try {
 			KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-			generator.initialize(new ECGenParameterSpec("secp256r1"));
+			generator.initialize(new ECGenParameterSpec("secp256r1"), random);
 			return generator.generateKeyPair();
 		} catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);
@@ -57,9 +110,19 @@ public class TestIssuer {
 	}
 
 	public static KeyPair generateRsaKeyPair() {
+		return generateRsaKeyPair(RSA_BITS, new SecureRandom());
+	}
+
+	/**
+	 * @param bits   the length of the modulus; MTS7 has 2048
+	 * @param random where the key pair comes from
+	 * @return a new RSA key pair
+	 */
+
+	public static KeyPair generateRsaKeyPair(int bits, SecureRandom random) {
 		try {
 			KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-			generator.initialize(2048);
+			generator.initialize(bits, random);
 			return generator.generateKeyPair();
 		} catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);
@@ -69,11 +132,40 @@ public class TestIssuer {
 	private final long issuerId;
 	private final String keyId;
 	private final KeyPair keyPair;
+	private final SecureRandom random;
 
 	public TestIssuer(long issuerId, String keyId, KeyPair keyPair) {
+		this(issuerId, keyId, keyPair, new SecureRandom());
+	}
+
+	public TestIssuer(long issuerId, String keyId, KeyPair keyPair, SecureRandom random) {
 		this.issuerId = issuerId;
 		this.keyId = keyId;
 		this.keyPair = keyPair;
+		this.random = random;
+	}
+
+	/**
+	 * @return the issuer as a participant with its public key, as in the participant metadata, for the issuer keys of a verifier
+	 */
+
+	public ParticipantMetadata toParticipantMetadata() {
+		MtbJwkPublic key = new MtbJwkPublic().kty(getKty()).kid(keyId).crv(getCrv()).x(getX()).y(getY()).n(getN()).e(getE());
+
+		return new ParticipantMetadata().pid(issuerId).organisationName("Test issuer " + issuerId).mtbPublicKeys(Collections.singletonList(key));
+	}
+
+	/**
+	 * @param issuers the issuers which a verifier knows
+	 * @return the issuers as participant metadata
+	 */
+
+	public static List<ParticipantMetadata> toParticipantMetadata(TestIssuer... issuers) {
+		List<ParticipantMetadata> participants = new ArrayList<>();
+		for (TestIssuer issuer : issuers) {
+			participants.add(issuer.toParticipantMetadata());
+		}
+		return participants;
 	}
 
 	/**
@@ -83,7 +175,7 @@ public class TestIssuer {
 	 */
 
 	public TestIssuer impostor() {
-		return new TestIssuer(issuerId, keyId, isEc() ? generateEcKeyPair() : generateRsaKeyPair());
+		return new TestIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(RSA_BITS, random), random);
 	}
 
 	/**
@@ -94,7 +186,7 @@ public class TestIssuer {
 	 */
 
 	public byte[] sign(byte[] signedData) {
-		return sign(isEc() ? "SHA256withECDSA" : "SHA256withRSA", keyPair.getPrivate(), signedData);
+		return sign(isEc() ? "SHA256withECDSA" : "SHA256withRSA", keyPair.getPrivate(), signedData, random);
 	}
 
 	/**
@@ -107,9 +199,23 @@ public class TestIssuer {
 	 */
 
 	public static byte[] sign(String algorithm, PrivateKey privateKey, byte[] data) {
+		return sign(algorithm, privateKey, data, new SecureRandom());
+	}
+
+	/**
+	 * Sign, with an EC signature as r and s concatenated.
+	 *
+	 * @param algorithm  the signature algorithm, as in {@linkplain Signature#getInstance(String)}
+	 * @param privateKey the key
+	 * @param data       the data to sign
+	 * @param random     where the random part of an EC signature comes from
+	 * @return the signature
+	 */
+
+	public static byte[] sign(String algorithm, PrivateKey privateKey, byte[] data, SecureRandom random) {
 		try {
 			Signature signature = Signature.getInstance(algorithm);
-			signature.initSign(privateKey);
+			signature.initSign(privateKey, random);
 			signature.update(data);
 			byte[] result = signature.sign();
 			if (algorithm.endsWith("ECDSA")) {
