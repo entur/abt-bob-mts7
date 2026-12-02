@@ -375,8 +375,8 @@ public class ParticipantPublicKeys {
 	}
 
 	/**
-	 * Note that the source said that the keys are still up to date, for example because the participant metadata has not been modified, or was downloaded
-	 * again and is the same.
+	 * Note that the source said that the keys are still up to date, for example because the participant metadata has not been modified, or was downloaded again
+	 * and is the same.
 	 *
 	 * @param checkedAt when the source said so; an earlier time than the latest so far is ignored
 	 */

@@ -221,7 +221,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		// by default the card, but not before a set has been loaded, as there are no keys then
 		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
 		assertTrue(defaults.getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
-		assertFalse(defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy().isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
+		assertFalse(defaults.getVerifyMts7CardFactory()
+				.getUnknownIssuerKeyPolicy()
+				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().build(), Instant.now()));
 
 		defaults.update(Arrays.asList(participant(11, "Eleven", elevenKey)));
 		assertSame(defaults.getUnknownIssuerKeyPolicy(), defaults.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());

@@ -311,7 +311,6 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		return processor;
 	}
 
-
 	@Test
 	public void testIssuerSignatureAlgorithmWhichIsNotInTheSpecificationIsRejectedWithOption() throws Exception {
 		// the card has the private key, and its root key is unknown, but MTS1 requires alg, the algorithm of the issuer signature, and has two
