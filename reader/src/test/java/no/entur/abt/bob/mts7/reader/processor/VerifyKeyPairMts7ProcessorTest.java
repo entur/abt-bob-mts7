@@ -28,7 +28,6 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.reader.AbstractExecutorTest;
 import no.entur.abt.bob.mts7.reader.EmulatedMts7CardReader;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.test.emulator.Mts7CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -84,23 +83,34 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	}
 
 	@Test
-	public void testSingleProcessor() throws Exception {
-		// a card with an EC key, and one with an RSA key
-		for (Mts7CardResources resources : new Mts7CardResources[] { Mts7CardResources.newBuilder(issuer)
+	public void testCardWithEcKey() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withSerial(0x175F96B61DL)
-				.build(),
-				Mts7CardResources.newBuilder(issuer)
-						.withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair())
-						.withSerial(0x175F96B61DL)
-						.build() }) {
-			Mts7Card card = EmulatedMts7CardReader.process(processorFactory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);
+				.build();
 
-			assertTrue(card.isVerifiedPrivateKeyPresent());
-			assertFalse(card.isVerifiedTrustChain());
+		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
 
-			assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
-			assertArrayEquals(resources.getThumbprint(), card.getThumbprint());
-		}
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertFalse(verified.isVerifiedTrustChain());
+
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
+		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
+	}
+
+	@Test
+	public void testCardWithRsaKey() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair())
+				.withSerial(0x175F96B61DL)
+				.build();
+
+		Mts7Card verified = EmulatedMts7CardReader.process(processorFactory.create(), card).waitForVerify(0);
+
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertFalse(verified.isVerifiedTrustChain());
+
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
+		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
 	}
 
 	@Test
