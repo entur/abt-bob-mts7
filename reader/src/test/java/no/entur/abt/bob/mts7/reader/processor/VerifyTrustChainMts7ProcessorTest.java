@@ -68,7 +68,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:20230213");
-		issuerKeys = EmulatedMts7CardReader.keys(issuer);
+		issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 	}
 
 	private VerifyTrustChainMts7ProcessorFactory processorFactory;

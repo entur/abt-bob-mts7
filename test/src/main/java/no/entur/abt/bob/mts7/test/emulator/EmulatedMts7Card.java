@@ -496,6 +496,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	private CardCommandHandler handler;
 
 	private final List<byte[]> commands = new ArrayList<>();
+	private final List<byte[]> responses = new ArrayList<>();
 
 	protected EmulatedMts7Card(Mts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
 			GetMobileTicketBundle getMobileTicketBundle, InternalAuthenticate internalAuthenticate) {
@@ -510,6 +511,12 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	public byte[] transceive(byte[] command) throws IOException {
 		commands.add(command);
 
+		byte[] response = respond(command);
+		responses.add(response);
+		return response;
+	}
+
+	private byte[] respond(byte[] command) throws IOException {
 		if (SimulatedCard.isExtendedLength(command) && !resources.isExtendedLength()) {
 			return StatusWords.WRONG_LENGTH;
 		}
@@ -577,6 +584,14 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	public List<byte[]> getCommands() {
 		return commands;
+	}
+
+	/**
+	 * @return the responses returned so far, in the order of the commands. A command which the card did not respond to has none, and is the last.
+	 */
+
+	public List<byte[]> getResponses() {
+		return responses;
 	}
 
 	/**

@@ -9,6 +9,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.function.Executable;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.test.SimulatedCard;
 
 /**
  * Assertions for tests which read an {@linkplain EmulatedMts7Card}: who is to blame when the card is not verified, and that the reader stopped asking.
@@ -79,6 +80,30 @@ public final class EmulatedMts7CardAssertions {
 
 	public static void assertReaderStopped(EmulatedMts7Card card, int reads) {
 		assertTrue(card.getCommands().size() <= MAXIMUM_COMMANDS * reads, card.getCommands().size() + " commands in " + reads + " reads");
+	}
+
+	/**
+	 * No response of the card has more data than its command asked for (Le), or than the card says that a response may have, in its application-related
+	 * data.
+	 *
+	 * @param card the card, after it was read
+	 */
+
+	public static void assertResponsesWithinLengths(EmulatedMts7Card card) {
+		int maximum = card.getResources().getMaximumResponseApduLength();
+
+		for (int i = 0; i < card.getResponses().size(); i++) {
+			byte[] command = card.getCommands().get(i);
+			byte[] response = card.getResponses().get(i);
+
+			// Le is the last byte of a short command, where 0 is 256
+			int ne = SimulatedCard.isExtendedLength(command) ? SimulatedCard.getNe(command)
+					: (command[command.length - 1] == 0 ? 256 : command[command.length - 1] & 0xFF);
+			int data = response.length - StatusWords.SUCCESS.length;
+
+			assertTrue(data <= ne, "Response " + (i + 1) + " has " + data + " bytes of data, to a command which asked for " + ne);
+			assertTrue(response.length <= maximum, "Response " + (i + 1) + " is " + response.length + " bytes, and the card says at most " + maximum);
+		}
 	}
 
 	private EmulatedMts7CardAssertions() {
