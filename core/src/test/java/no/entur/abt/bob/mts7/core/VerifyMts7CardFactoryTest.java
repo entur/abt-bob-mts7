@@ -79,54 +79,6 @@ public class VerifyMts7CardFactoryTest {
 		issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 	}
 
-	/**
-	 * @return the resources of a card, with a certificate which is issued by the issuer, for adding what is wrong with it
-	 */
-
-	private static Mts7CardResources.Builder resources() {
-		return Mts7CardResources.newBuilder(issuer);
-	}
-
-	/**
-	 * @return a card with the resources of a valid card, for choosing what it does for a command
-	 */
-
-	private static EmulatedMts7Card.Builder card() {
-		return EmulatedMts7Card.newBuilder(resources().build());
-	}
-
-	/**
-	 * Read a card, as a reader does, with a challenge which is random, into the payloads which a backend verifies.
-	 */
-
-	private static Mts7ApduPayloads read(EmulatedMts7Card card) throws Exception {
-		return new Mts7ApduPayloadsFactory().createCard(card.read());
-	}
-
-	/**
-	 * @return the payloads of a card with this certificate, which answers every command as a valid card does
-	 */
-
-	private static Mts7ApduPayloads read(Mts7CardResources.Builder certificate) throws Exception {
-		return read(EmulatedMts7Card.newBuilder(certificate.build()).build());
-	}
-
-	/**
-	 * @return the payloads of a valid card which was completely read
-	 */
-
-	private static Mts7ApduPayloads readValidCard() throws Exception {
-		return read(card().build());
-	}
-
-	/**
-	 * @return the payloads of a card with the certificate of a valid card, which does not have its private key
-	 */
-
-	private static Mts7ApduPayloads readClonedCard() throws Exception {
-		return read(card().withInternalAuthenticate(authenticate -> authenticate.cloned()).build());
-	}
-
 	@Test
 	public void testHelpersCanBeSharedWithOtherFactories() throws Exception {
 		IccPublicKeyFactory iccPublicKeyFactory = new IccPublicKeyFactory();
@@ -184,7 +136,9 @@ public class VerifyMts7CardFactoryTest {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys);
 
 		// the rest of the select application response is missing too, but that is not why the card cannot be checked at door 3
-		Mts7ApduPayloads card = readValidCard();
+		Mts7CardResources resources2 = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card2 = EmulatedMts7Card.newBuilder(resources2).build();
+		Mts7ApduPayloads card = new Mts7ApduPayloadsFactory().createCard(card2.read());
 		card.setInternalAuthenticateOutput(null);
 		InsufficientCardCommandsException select = new InsufficientCardCommandsException(new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00 },
 				new byte[] { 0x61, 0x10 });
@@ -210,43 +164,48 @@ public class VerifyMts7CardFactoryTest {
 		// not well-formed, which GET DATA of the application-related data could make up for, if the reader had got that far
 		byte[] malformed = ByteArrayHexStringConverter.hexStringToByteArray("640080");
 
-		for (Mts7ApduPayloads card : Arrays.asList(withoutSignature(), withoutMobileTicketBundle())) {
-			card.setSelectApplicationOutput(withoutApplicationIdentifier);
-			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
-			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
+		// a valid card which was read, for what a reader has when it did not get all of it
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 
-			card.setSelectApplicationOutput(new byte[0]);
-			card.setApplicationRelatedDataOutput(withoutApplicationIdentifier);
-			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
-			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
-		}
+		// the card was read up to its signature: the select application response and the MTB
+		Mts7ApduPayloads withoutSignature = new Mts7ApduPayloads();
+		withoutSignature.setSelectApplicationOutput(read.getSelectApplicationOutput());
+		withoutSignature.setGetDataOutput(read.getGetDataOutput());
+		withoutSignature.setInternalAuthenticateInput(read.getInternalAuthenticateInput());
 
-		// after GET (NEXT) DATA of the MTB, nothing more of the application-related data would have come
-		Mts7ApduPayloads card = withoutSignature();
-		card.setSelectApplicationOutput(malformed);
-		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
-		assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(card));
-
-		Mts7ApduPayloads beforeMobileTicketBundle = withoutMobileTicketBundle();
-		beforeMobileTicketBundle.setSelectApplicationOutput(malformed);
-		assertThrows(MissingCardCommandsException.class, () -> factory.create(beforeMobileTicketBundle));
-		assertThrows(MissingCardCommandsException.class, () -> keyPairFactory.create(beforeMobileTicketBundle));
+		// the card was read up to its MTB: the select application response only
+		Mts7ApduPayloads withoutMobileTicketBundle = new Mts7ApduPayloads();
+		withoutMobileTicketBundle.setSelectApplicationOutput(read.getSelectApplicationOutput());
+		withoutMobileTicketBundle.setInternalAuthenticateInput(read.getInternalAuthenticateInput());
 
 		// nothing which shows that the card is not valid
-		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutSignature()));
-		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutMobileTicketBundle()));
-	}
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutSignature));
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutMobileTicketBundle));
 
-	private Mts7ApduPayloads withoutSignature() throws Exception {
-		Mts7ApduPayloads card = readValidCard();
-		card.setInternalAuthenticateOutput(null);
-		return card;
-	}
+		// after GET (NEXT) DATA of the MTB, nothing more of the application-related data would have come, so a select application response which is
+		// not well-formed is the fault of the card. Before it, the reader may not have asked yet.
+		withoutSignature.setSelectApplicationOutput(malformed);
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(withoutSignature));
+		assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(withoutSignature));
 
-	private Mts7ApduPayloads withoutMobileTicketBundle() throws Exception {
-		Mts7ApduPayloads card = withoutSignature();
-		card.setGetDataOutput(null);
-		return card;
+		withoutMobileTicketBundle.setSelectApplicationOutput(malformed);
+		assertThrows(MissingCardCommandsException.class, () -> factory.create(withoutMobileTicketBundle));
+		assertThrows(MissingCardCommandsException.class, () -> keyPairFactory.create(withoutMobileTicketBundle));
+
+		// application-related data without an application identifier is the fault of the card, however far it was read: in the select application
+		// response, or from GET DATA of the application-related data
+		for (Mts7ApduPayloads payloads : Arrays.asList(withoutSignature, withoutMobileTicketBundle)) {
+			payloads.setSelectApplicationOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(payloads));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(payloads));
+
+			payloads.setSelectApplicationOutput(new byte[0]);
+			payloads.setApplicationRelatedDataOutput(withoutApplicationIdentifier);
+			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(payloads));
+			assertThrows(InvalidCardMts7Exception.class, () -> keyPairFactory.create(payloads));
+		}
 	}
 
 	@Test
@@ -254,13 +213,19 @@ public class VerifyMts7CardFactoryTest {
 		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
 
 		// there are no issuer keys yet, which is a problem with the verifier, although the policy blames the card by default
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class,
-				() -> supplier.getVerifyMts7CardFactory().create(readValidCard()));
+				() -> supplier.getVerifyMts7CardFactory().create(payloads));
 		assertEquals(10, e.getIssuerId());
 
 		// once a set has been loaded, the policy decides
 		supplier.update(Arrays.asList(TestIssuer.ec(11, "11:1").toParticipantMetadata()));
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> supplier.getVerifyMts7CardFactory().create(readValidCard()));
+		Mts7CardResources otherResources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(otherResources).build();
+		Mts7ApduPayloads otherPayloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> supplier.getVerifyMts7CardFactory().create(otherPayloads));
 	}
 
 	@Test
@@ -268,7 +233,10 @@ public class VerifyMts7CardFactoryTest {
 		// the policy decides that our keys may be out of date: a problem with the verifier
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, UnknownIssuerKeyPolicy.blameKeys());
 
-		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(payloads));
 		assertEquals(10, e.getIssuerId());
 		assertEquals("10:20230213", e.getKeyId());
 	}
@@ -279,13 +247,19 @@ public class VerifyMts7CardFactoryTest {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
 
 		assertFalse(factory.isTrustUnknownRootKeys());
-		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(payloads));
 		assertEquals(10, e.getIssuerId());
 		assertEquals("10:20230213", e.getKeyId());
 
 		// unless the policy says that the keys are complete
 		VerifyMts7CardFactory sure = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, UnknownIssuerKeyPolicy.blameCard());
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(readValidCard()));
+		Mts7CardResources otherResources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(otherResources).build();
+		Mts7ApduPayloads otherPayloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(otherPayloads));
 	}
 
 	@Test
@@ -295,8 +269,11 @@ public class VerifyMts7CardFactoryTest {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipant(eleven).build());
 
 		assertFalse(factory.isTrustUnknownRootKeys());
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> factory.create(readValidCard()));
+				() -> factory.create(payloads));
 		assertEquals(10, e.getIssuerId());
 		assertEquals("10:20230213", e.getKeyId());
 	}
@@ -305,32 +282,41 @@ public class VerifyMts7CardFactoryTest {
 	public void testUnknownRootKeyIsTrustedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
 
-		Mts7CardResources resources = resources().withSerial(0x175F96B61DL).build();
-		Mts7Card card = factory.create(read(EmulatedMts7Card.newBuilder(resources).build()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withSerial(0x175F96B61DL).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7Card verified = factory.create(payloads);
 
 		assertTrue(factory.isTrustUnknownRootKeys());
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertFalse(card.isVerifiedTrustChain());
-		assertTrue(card.hasThumprint());
-		assertArrayEquals(resources.getThumbprint(), card.getThumbprint());
-		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertFalse(verified.isVerifiedTrustChain());
+		assertTrue(verified.hasThumprint());
+		assertArrayEquals(resources.getThumbprint(), verified.getThumbprint());
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 	}
 
 	@Test
 	public void testUnknownRootKeyWithoutPrivateKeyIsRejectedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
 
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(readClonedCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		// the certificate of a valid card, without its private key
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(payloads));
 	}
 
 	@Test
 	public void testKnownRootKeyIsVerifiedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys, null, true);
 
-		Mts7Card card = factory.create(readValidCard());
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		Mts7Card verified = factory.create(payloads);
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		assertTrue(verified.isVerifiedTrustChain());
 	}
 
 	@Test
@@ -339,7 +325,10 @@ public class VerifyMts7CardFactoryTest {
 		ParticipantMetadata otherKey = issuer.impostor().toParticipantMetadata();
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipant(otherKey).build(), null, true);
 
-		TrustChainInvalidCardMts7Exception e = assertThrows(TrustChainInvalidCardMts7Exception.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		TrustChainInvalidCardMts7Exception e = assertThrows(TrustChainInvalidCardMts7Exception.class, () -> factory.create(payloads));
 
 		// the key is known, so the issuer signature is not valid
 		assertFalse(e instanceof UnknownIssuerKeyInvalidCardMts7Exception);
@@ -349,7 +338,11 @@ public class VerifyMts7CardFactoryTest {
 	public void testCardWithoutPrivateKeyIsRejectedWithOption() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys, null, true);
 
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(readClonedCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		// the certificate of a valid card, without its private key
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(payloads));
 	}
 
 	@Test
@@ -357,7 +350,10 @@ public class VerifyMts7CardFactoryTest {
 		// a problem with the verifier, also with the option: the key is known, so it is not an unknown key, and the card is not to blame
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(unsupportedRootKey(), null, true);
 
-		UnableToConstructIssuerKeyException e = assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		UnableToConstructIssuerKeyException e = assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(payloads));
 
 		assertTrue(e.getMessage().contains("not supported"), e.getMessage());
 	}
@@ -396,13 +392,19 @@ public class VerifyMts7CardFactoryTest {
 		for (ParticipantPublicKeys keys : new ParticipantPublicKeys[] { unsupportedRootKey(), rootKey(broken) }) {
 			VerifyMts7CardFactory factory = new VerifyMts7CardFactory(keys);
 
+			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withAlgorithm("HS256").build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-					() -> factory.create(read(resources().withAlgorithm("HS256"))));
+					() -> factory.create(payloads));
 			assertEquals(InvalidCardMts7Exception.class, e.getClass());
 			assertEquals("Issuer signature algorithm HS256 is not ES256 or RS256", e.getMessage());
 
 			// as in the specification, so the problem is with the verifier
-			assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(readValidCard()));
+			Mts7CardResources otherResources = Mts7CardResources.newBuilder(issuer).build();
+			EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(otherResources).build();
+			Mts7ApduPayloads otherPayloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
+			assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(otherPayloads));
 		}
 	}
 
@@ -410,7 +412,9 @@ public class VerifyMts7CardFactoryTest {
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
 		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String majorVersion : new String[] { "2", null }) {
-			Mts7ApduPayloads payloads = read(resources().withMajorVersion(majorVersion));
+			Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withMajorVersion(majorVersion).build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
 					() -> new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()).create(payloads), String.valueOf(majorVersion));
@@ -424,8 +428,11 @@ public class VerifyMts7CardFactoryTest {
 		// like that, so the card is to blame, and not the verifier
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build());
 
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).withLongerElementLengthEncoding().build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
-				() -> factory.create(read(resources().withLongerElementLengthEncoding())));
+				() -> factory.create(payloads));
 		assertInstanceOf(UnsupportedElementEncodingException.class, e.getCause());
 		assertInstanceOf(InvalidCardMts7Exception.class, e);
 	}
@@ -440,7 +447,10 @@ public class VerifyMts7CardFactoryTest {
 			}
 		}), null, true);
 
-		assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertThrows(UnableToConstructIssuerKeyException.class, () -> factory.create(payloads));
 	}
 
 	@Test
@@ -452,14 +462,19 @@ public class VerifyMts7CardFactoryTest {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys, new IccPublicKeyFactory(empty), new Mts7CardEnricher(),
 				new CBORMapper(), new ThumbprintFactory(null));
 
-		assertThrows(NoSuchAlgorithmMts7Exception.class, () -> factory.create(readValidCard()));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertThrows(NoSuchAlgorithmMts7Exception.class, () -> factory.create(payloads));
 	}
 
 	@Test
 	public void testMalformedMobileTicketBundleIsInvalidCard() throws Exception {
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuerKeys);
 
-		Mts7ApduPayloads payloads = readValidCard();
+		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		payloads.setGetDataOutput(new byte[] { 0x01, 0x02, 0x03 });
 
 		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> factory.create(payloads));
@@ -519,12 +534,17 @@ public class VerifyMts7CardFactoryTest {
 		// the card has the private key, and its root key is unknown, but MTS1 requires alg, the algorithm of the issuer signature, and has two
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
 
-		// an algorithm which is not in MTS1, and no algorithm
-		for (Mts7CardResources.Builder certificate : Arrays.asList(resources().withAlgorithm("ES384"), resources().withoutAlgorithm())) {
-			Mts7ApduPayloads card = read(certificate);
+		// an algorithm which is not in MTS1
+		Mts7CardResources otherAlgorithm = Mts7CardResources.newBuilder(issuer).withAlgorithm("ES384").build();
+		EmulatedMts7Card otherAlgorithmCard = EmulatedMts7Card.newBuilder(otherAlgorithm).build();
+		Mts7ApduPayloads otherAlgorithmPayloads = new Mts7ApduPayloadsFactory().createCard(otherAlgorithmCard.read());
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(otherAlgorithmPayloads));
 
-			assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card));
-		}
+		// no algorithm
+		Mts7CardResources noAlgorithm = Mts7CardResources.newBuilder(issuer).withoutAlgorithm().build();
+		EmulatedMts7Card noAlgorithmCard = EmulatedMts7Card.newBuilder(noAlgorithm).build();
+		Mts7ApduPayloads noAlgorithmPayloads = new Mts7ApduPayloadsFactory().createCard(noAlgorithmCard.read());
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(noAlgorithmPayloads));
 	}
 
 }

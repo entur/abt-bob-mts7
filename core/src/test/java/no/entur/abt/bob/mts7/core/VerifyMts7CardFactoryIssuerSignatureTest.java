@@ -62,16 +62,6 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		return Arrays.copyOf(response, response.length - 2);
 	}
 
-	/**
-	 * Read a card with this certificate, which answers every command as a valid card does, into the payloads which a backend verifies.
-	 */
-
-	private static Mts7ApduPayloads read(Mts7CardResources.Builder certificate) throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(certificate.build()).build();
-
-		return new Mts7ApduPayloadsFactory().createCard(card.read());
-	}
-
 	private static void assertTrusted(ParticipantPublicKeys issuerKeys, Mts7ApduPayloads payloads) throws Exception {
 		Mts7Card card = new VerifyMts7CardFactory(issuerKeys).create(payloads);
 
@@ -115,13 +105,19 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		byte[] garbage = new byte[64];
 		Arrays.fill(garbage, (byte) 0x42);
 
-		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(garbage)));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(garbage).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, payloads);
 	}
 
 	@Test
 	public void testZeroIssuerSignatureOnSelfIssuedCardIsRejected() throws Exception {
 		// own key pair, header which names the issuer, no valid issuer signature
-		assertTrustChainNotValid("Malformed issuer signature", ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(new byte[64])));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(new byte[64]).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrustChainNotValid("Malformed issuer signature", ecIssuerKeys, payloads);
 	}
 
 	@Test
@@ -129,34 +125,48 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		// the issuer signature of a genuine certificate, on a certificate with our own token public key
 		byte[] genuineIssuerSignature = Mts7CardResources.newBuilder(ecIssuer).build().getIssuerSignature();
 
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(genuineIssuerSignature).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				read(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(genuineIssuerSignature)));
+				payloads);
 	}
 
 	@Test
 	public void testSignatureFromAnotherIssuerKeyIsRejected() throws Exception {
 		// a perfectly valid issuer signature, but not from the key we trust for this key id
-		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor())));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys, payloads);
 	}
 
 	@Test
 	public void testSignatureOverRawConcatenationIsRejected() throws Exception {
 		// the signed data is the CBOR array of the elements, not the elements joined together
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverConcatenatedElements().build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				read(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverConcatenatedElements()));
+				payloads);
 	}
 
 	@Test
 	public void testSignatureNotCoveringAllElementsIsRejected() throws Exception {
 		// signed the header only
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverHeaderOnly().build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		assertTrustChainNotValid("Issuer signature is not valid", ecIssuerKeys,
-				read(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverHeaderOnly()));
+				payloads);
 	}
 
 	@Test
 	public void testUnknownIssuerKeyIdIsRejected() throws Exception {
 		// correctly signed by the issuer, with a key id which the verifier does not have
-		Mts7ApduPayloads payloads = read(Mts7CardResources.newBuilder(ecIssuer).withKeyId("77:unknown"));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withKeyId("77:unknown").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
 				() -> new VerifyMts7CardFactory(ecIssuerKeys).create(payloads));
@@ -169,42 +179,65 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	@Test
 	public void testCardWithIndefiniteLengthBundleIsTrusted() throws Exception {
 		// MTS1 section 2.3: the issuer signs the array in the representation in which it assembles the bundle, which the verifier must detect
-		assertTrusted(ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrusted(ecIssuerKeys, payloads);
 	}
 
 	@Test
 	public void testCardWithLongerArrayLengthEncodingIsTrusted() throws Exception {
-		assertTrusted(ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)));
-		assertTrusted(ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrusted(ecIssuerKeys, payloads);
+		Mts7CardResources otherResources = Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES).build();
+		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(otherResources).build();
+		Mts7ApduPayloads otherPayloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
+		assertTrusted(ecIssuerKeys, otherPayloads);
 	}
 
 	@Test
 	public void testCardSignedByEcIssuerIsTrusted() throws Exception {
-		assertTrusted(ecIssuerKeys, read(Mts7CardResources.newBuilder(ecIssuer)));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrusted(ecIssuerKeys, payloads);
 	}
 
 	@Test
 	public void testCardSignedByRsaIssuerIsTrusted() throws Exception {
 		// the card has an EC key, but the issuer signature is RS256
-		assertTrusted(rsaIssuerKeys, read(Mts7CardResources.newBuilder(rsaIssuer)));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(rsaIssuer).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+		assertTrusted(rsaIssuerKeys, payloads);
 	}
 
 	@Test
 	public void testCardSignedByWrongRsaIssuerKeyIsRejected() throws Exception {
+		Mts7CardResources resources = Mts7CardResources.newBuilder(rsaIssuer).withSigner(rsaIssuer.impostor()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		assertTrustChainNotValid("Issuer signature is not valid", rsaIssuerKeys,
-				read(Mts7CardResources.newBuilder(rsaIssuer).withSigner(rsaIssuer.impostor())));
+				payloads);
 	}
 
 	@Test
 	public void testCardWithAlgorithmWhichDoesNotMatchTheIssuerKeyIsRejected() throws Exception {
 		// signed by the RSA issuer key, but the card says ES256
+		Mts7CardResources resources = Mts7CardResources.newBuilder(rsaIssuer).withAlgorithm("ES256").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 		assertTrustChainNotValid("Issuer signature algorithm ES256 does not match issuer public key 78:test of participant 78 (RS256)", rsaIssuerKeys,
-				read(Mts7CardResources.newBuilder(rsaIssuer).withAlgorithm("ES256")));
+				payloads);
 	}
 
 	@Test
 	public void testCardWithAlgorithmNotInTheSpecificationIsRejected() throws Exception {
-		Mts7ApduPayloads payloads = read(Mts7CardResources.newBuilder(ecIssuer).withAlgorithm("HS256"));
+		Mts7CardResources resources = Mts7CardResources.newBuilder(ecIssuer).withAlgorithm("HS256").build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		// malformed, as MTS1 does not have the algorithm: not a trust chain failure
 		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(ecIssuerKeys).create(payloads));
