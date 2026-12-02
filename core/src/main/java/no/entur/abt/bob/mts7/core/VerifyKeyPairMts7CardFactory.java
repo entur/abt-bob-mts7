@@ -88,7 +88,7 @@ public class VerifyKeyPairMts7CardFactory {
 	 * @throws UnableToConstructThumbprintKeyException    if the thumbprint of the public key of the card could not be created, although the key could (a
 	 *                                                    problem with the verifier)
 	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem
-	 *                                                    with the verifier)
+	 *                                                    on the card side)
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
 	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
@@ -111,11 +111,16 @@ public class VerifyKeyPairMts7CardFactory {
 		try {
 			mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
 		} catch (UnsupportedElementEncodingException e) {
-			// valid CBOR, which this verifier cannot reproduce the signed data of: not the card's problem
+			// valid CBOR, but the signed data cannot be reproduced. Anyone can encode a certificate like that, so the card is to blame, as for
+			// any other certificate which cannot be verified
 			throw new UnsupportedElementEncodingMts7Exception(e);
 		} catch (IOException e) {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}
+
+		// The MTB Container has the major version (v) next to the Issuer Signed Ticket Bundle (p), not inside it, so the issuer signature does not
+		// protect it: it can be changed or left out without the signature showing it, and must be checked on its own.
+		checkMajorVersion(mobileTicketBundle);
 
 		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
 		if (header == null) {
@@ -143,6 +148,29 @@ public class VerifyKeyPairMts7CardFactory {
 		result.setVerifiedPrivateKeyPresent(true);
 
 		return result;
+	}
+
+	/**
+	 * Check the major version (v) of a Mobile Ticket Bundle, which must be the one which this library verifies (MTS1 section 2.6).
+	 * <p>
+	 * The MTB Container is a map with two entries: the major version (v), and the Issuer Signed Ticket Bundle (p). The issuer signature is the last element
+	 * of p, and covers the other elements of p. So the major version is not protected by the issuer signature: whoever has the MTB can change it, or leave
+	 * it out, and the issuer signature still verifies. It is therefore checked on its own, for every card. The MTB comes from the card, so the card is to
+	 * blame.
+	 *
+	 * @param mobileTicketBundle the Mobile Ticket Bundle of the card
+	 * @throws InvalidCardMts7Exception if the major version is missing, or another one (a problem on the card side)
+	 */
+
+	public static void checkMajorVersion(MobileTicketBundle mobileTicketBundle) throws InvalidCardMts7Exception {
+		String majorVersion = mobileTicketBundle.getMajorVersion();
+		if (majorVersion == null) {
+			throw new InvalidCardMts7Exception("Missing major version (v) of the Mobile Ticket Bundle");
+		}
+		if (!MobileTicketBundle.MAJOR_VERSION.equals(majorVersion)) {
+			throw new InvalidCardMts7Exception(
+					"Major version " + majorVersion + " of the Mobile Ticket Bundle is not supported: expected " + MobileTicketBundle.MAJOR_VERSION);
+		}
 	}
 
 }

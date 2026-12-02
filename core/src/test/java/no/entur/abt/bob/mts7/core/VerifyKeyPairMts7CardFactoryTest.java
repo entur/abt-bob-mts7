@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -66,12 +67,26 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	}
 
 	@Test
-	public void testElementEncodingWhichCannotBeReproducedIsNotInvalidCard() throws Exception {
+	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
+		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
+		for (String container : new String[] { "A26176426132", "A1" }) {
+			String getNextDataResponse = GET_NEXT_DATA_RESPONSE.replace("A26176426131", container);
+			assertNotEquals(GET_NEXT_DATA_RESPONSE, getNextDataResponse);
+
+			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(card(getNextDataResponse, SIGNATURE_RESPONSE)),
+					container);
+			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
+		}
+	}
+
+	@Test
+	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> factory.create(card(UNSUPPORTED_ELEMENT_ENCODING_GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE)));
 		assertInstanceOf(UnsupportedElementEncodingException.class, e.getCause());
+		assertInstanceOf(InvalidCardMts7Exception.class, e);
 	}
 
 	@Test

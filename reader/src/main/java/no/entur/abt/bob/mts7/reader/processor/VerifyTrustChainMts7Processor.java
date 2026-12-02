@@ -12,6 +12,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -95,11 +96,16 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		try {
 			mobileTicketBundle = mobileTicketBundleParser.parse(getDataResponsePayload);
 		} catch (UnsupportedElementEncodingException e) {
-			// valid CBOR, which this verifier cannot reproduce the signed data of: not the card's problem
+			// valid CBOR, but the signed data cannot be reproduced. Anyone can encode a certificate like that, so the card is to blame, as for
+			// any other certificate which cannot be verified
 			throw new UnsupportedElementEncodingMts7Exception(e);
 		} catch (IOException e) {
 			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
 		}
+
+		// The MTB Container has the major version (v) next to the Issuer Signed Ticket Bundle (p), not inside it, so the issuer signature does not
+		// protect it: it can be changed or left out without the signature showing it, and must be checked on its own.
+		VerifyKeyPairMts7CardFactory.checkMajorVersion(mobileTicketBundle);
 
 		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
 		if (header == null) {
