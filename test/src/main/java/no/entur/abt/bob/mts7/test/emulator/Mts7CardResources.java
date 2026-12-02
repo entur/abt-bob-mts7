@@ -11,6 +11,7 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
 
+import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
@@ -33,7 +34,9 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * </ul>
  * And for what the issuer signature does not protect: another major version, or none ({@linkplain Builder#withMajorVersion(String)}), an element with a
  * longer length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
- * ({@linkplain Builder#withChangedIssuerSignature()}). For any other change after signing, have the card return other bytes than
+ * ({@linkplain Builder#withChangedIssuerSignature()}, {@linkplain Builder#withIssuerSignature(byte[])}). And for what the issuer signs: the elements joined
+ * together, or the header only, which is not what MTS1 says, or the array with another length encoding, which is
+ * ({@linkplain Builder#withArrayLengthEncoding(CborArrayLengthEncoding)}). For any other change after signing, have the card return other bytes than
  * {@linkplain #getMobileTicketBundle()}.
  */
 
@@ -64,6 +67,10 @@ public class Mts7CardResources {
 		private String majorVersion = MobileTicketBundle.MAJOR_VERSION;
 		private boolean longerElementLengthEncoding;
 		private boolean changedIssuerSignature;
+		private byte[] issuerSignature;
+		private boolean signedConcatenatedElements;
+		private boolean signedHeaderOnly;
+		private CborArrayLengthEncoding arrayLengthEncoding = CborArrayLengthEncoding.ONE_BYTE;
 		private byte[] applicationIdentifier;
 		private Integer lifecycleStatus = 0x00;
 		private String keyType;
@@ -207,6 +214,54 @@ public class Mts7CardResources {
 		}
 
 		/**
+		 * Forged: the certificate has an issuer signature which is given, for example garbage, or the issuer signature of another certificate (see
+		 * {@linkplain Mts7CardResources#getIssuerSignature()}).
+		 *
+		 * @param issuerSignature the issuer signature
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignature(byte[] issuerSignature) {
+			this.issuerSignature = issuerSignature.clone();
+			return this;
+		}
+
+		/**
+		 * The issuer signs the elements joined together, and not the CBOR array of them, which is what MTS1 says it signs.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverConcatenatedElements() {
+			this.signedConcatenatedElements = true;
+			return this;
+		}
+
+		/**
+		 * The issuer signs the header only, and not the Ticket Bundle.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverHeaderOnly() {
+			this.signedHeaderOnly = true;
+			return this;
+		}
+
+		/**
+		 * How the length of the array of the Issuer Signed Ticket Bundle is encoded. The issuer signs the array without its signature in the same
+		 * representation (MTS1 section 2.3), so the issuer signature is valid.
+		 *
+		 * @param arrayLengthEncoding the length encoding: by default in the first byte, which is the shortest
+		 * @return this builder
+		 */
+
+		public Builder withArrayLengthEncoding(CborArrayLengthEncoding arrayLengthEncoding) {
+			this.arrayLengthEncoding = arrayLengthEncoding;
+			return this;
+		}
+
+		/**
 		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
 		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
 		 * @return this builder
@@ -338,16 +393,29 @@ public class Mts7CardResources {
 
 			// an ID MTB: the header and an empty Ticket Bundle
 			byte[][] signedElements = { encodedHeader, MobileTicketBundleWriter.emptyTicketBundle() };
-			byte[] signature = signer.sign(writer.writeSignedData(signedElements));
+
+			// What the issuer signs is encoded here, and not by the library: the array of the signed elements, in the representation of the array of
+			// the Issuer Signed Ticket Bundle (MTS1 section 2.3), with the shortest encoding of each element.
+			byte[] signedData;
+			if (signedConcatenatedElements) {
+				signedData = concatenate(signedElements);
+			} else if (signedHeaderOnly) {
+				signedData = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { encodedHeader }, arrayLengthEncoding, -1);
+			} else {
+				signedData = UncheckedMobileTicketBundleWriter.writeArray(signedElements, arrayLengthEncoding, -1);
+			}
+			byte[] signature = issuerSignature != null ? issuerSignature.clone() : signer.sign(signedData);
 
 			if (changedIssuerSignature) {
 				signature[signature.length - 1] ^= 0x01;
 			}
 
-			byte[] mtb = writer.writeContainer(majorVersion, new byte[][] { signedElements[0], signedElements[1], signature },
-					longerElementLengthEncoding);
+			// the Ticket Bundle is the second element
+			byte[] array = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { signedElements[0], signedElements[1], signature },
+					arrayLengthEncoding, longerElementLengthEncoding ? 1 : -1);
+			byte[] mtb = writer.writeContainer(majorVersion, array);
 
-			return new Mts7CardResources(this, keyPair, mtb);
+			return new Mts7CardResources(this, keyPair, mtb, signature);
 		}
 	}
 
@@ -396,6 +464,7 @@ public class Mts7CardResources {
 
 	private final KeyPair keyPair;
 	private final byte[] mtb;
+	private final byte[] issuerSignature;
 	private final boolean extendedLength;
 	private final int maximumResponseLength;
 	private final byte[] applicationIdentifier;
@@ -406,9 +475,10 @@ public class Mts7CardResources {
 
 	private int signatureCounter;
 
-	protected Mts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb) {
+	protected Mts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb, byte[] issuerSignature) {
 		this.keyPair = keyPair;
 		this.mtb = mtb;
+		this.issuerSignature = issuerSignature;
 		this.extendedLength = builder.extendedLength;
 		this.maximumResponseLength = builder.maximumResponseLength;
 		this.signatureCounter = builder.signatureCounter;
@@ -511,6 +581,14 @@ public class Mts7CardResources {
 
 	public byte[] getMobileTicketBundle() {
 		return mtb.clone();
+	}
+
+	/**
+	 * @return the issuer signature of the certificate
+	 */
+
+	public byte[] getIssuerSignature() {
+		return issuerSignature.clone();
 	}
 
 	/**

@@ -5,6 +5,7 @@ import java.io.IOException;
 
 import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
 
+import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
@@ -59,30 +60,62 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 	}
 
 	/**
-	 * Encode the MTB Container: a map with the major version (v), if there is one, and the Issuer Signed Ticket Bundle (p), which is an array of the
-	 * elements, each as a byte string.
+	 * Encode a CBOR array of byte strings, by hand: the Issuer Signed Ticket Bundle (p), or what the issuer signs, which is the same array without the
+	 * issuer signature. It is not written with the library, so that what the emulated card has is not what the library would have written, but what MTS1
+	 * says.
 	 *
-	 * @param majorVersion                the major version, or null for a container without one
-	 * @param elements                    the CBOR encoded elements: the signed elements, and the issuer signature
-	 * @param longerElementLengthEncoding whether the second element (the Ticket Bundle) gets a longer length encoding than it needs: a length in a byte
-	 *                                    of its own, although it fits in the first byte. That is valid CBOR for the same content.
+	 * @param elements            the content of the byte strings
+	 * @param arrayLengthEncoding how the length of the array is encoded (MTS1 section 2.3)
+	 * @param longerLengthElement the index of an element which gets a longer length encoding than it needs (a length in a byte of its own, although it
+	 *                            fits in the first byte), which is valid CBOR for the same content, or -1 for none
+	 * @return the encoded array
+	 */
+
+	static byte[] writeArray(byte[][] elements, CborArrayLengthEncoding arrayLengthEncoding, int longerLengthElement) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		switch (arrayLengthEncoding) {
+		case ONE_BYTE:
+			if (elements.length > 23) {
+				throw new IllegalArgumentException("Expected at most 23 elements");
+			}
+			out.write(0x80 | elements.length);
+			break;
+		case TWO_BYTES:
+			out.write(0x98);
+			out.write(elements.length);
+			break;
+		case THREE_BYTES:
+			out.write(0x99);
+			out.write(elements.length >>> 8);
+			out.write(elements.length);
+			break;
+		case INDEFINITE_LENGTH:
+			out.write(0x9F);
+			break;
+		default:
+			throw new IllegalArgumentException(arrayLengthEncoding.name());
+		}
+		for (int i = 0; i < elements.length; i++) {
+			writeByteString(out, elements[i], i == longerLengthElement);
+		}
+		if (arrayLengthEncoding == CborArrayLengthEncoding.INDEFINITE_LENGTH) {
+			// break
+			out.write(0xFF);
+		}
+		return out.toByteArray();
+	}
+
+	/**
+	 * Encode the MTB Container: a map with the major version (v), if there is one, and the Issuer Signed Ticket Bundle (p).
+	 *
+	 * @param majorVersion the major version, or null for a container without one
+	 * @param array        the encoded Issuer Signed Ticket Bundle
 	 * @return the CBOR encoded MTB
 	 */
 
-	byte[] writeContainer(String majorVersion, byte[][] elements, boolean longerElementLengthEncoding) {
-		if (elements.length > 23) {
-			throw new IllegalArgumentException("Expected at most 23 elements");
-		}
-		ByteArrayOutputStream p = new ByteArrayOutputStream();
-		// an array, with its length in the first byte
-		p.write(0x80 | elements.length);
-		for (int i = 0; i < elements.length; i++) {
-			writeByteString(p, elements[i], longerElementLengthEncoding && i == 1);
-		}
-		byte[] array = p.toByteArray();
-
+	byte[] writeContainer(String majorVersion, byte[] array) {
 		return encode(generator -> {
-			generator.writeStartObject(elements, majorVersion != null ? 2 : 1);
+			generator.writeStartObject(array, majorVersion != null ? 2 : 1);
 			if (majorVersion != null) {
 				// a byte string with the CBOR encoded text, of any length
 				byte[] text = encode(version -> version.writeString(majorVersion));

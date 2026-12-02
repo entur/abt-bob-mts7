@@ -31,6 +31,7 @@ import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exc
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
@@ -539,5 +540,35 @@ public class EmulatedMts7CardTest extends AbstractExecutorTest {
 			assertTrue(verified.isVerifiedPrivateKeyPresent(), name);
 			assertNull(recording.longerThanAskedFor, name);
 		}
+	}
+
+	@Test
+	public void testArrayLengthEncoding() throws Exception {
+		// MTS1 section 2.3: the issuer signs the array in the representation of the Issuer Signed Ticket Bundle, whichever it is. The emulator encodes
+		// both itself, and the library verifies them.
+		for (CborArrayLengthEncoding encoding : new CborArrayLengthEncoding[] { CborArrayLengthEncoding.ONE_BYTE, CborArrayLengthEncoding.TWO_BYTES,
+				CborArrayLengthEncoding.THREE_BYTES, CborArrayLengthEncoding.INDEFINITE_LENGTH }) {
+			assertVerified(encoding.name(), () -> card(Mts7CardResources.newBuilder(ecIssuer).withArrayLengthEncoding(encoding)));
+			assertVerified(encoding.name() + ", RSA issuer", () -> card(Mts7CardResources.newBuilder(rsaIssuer).withArrayLengthEncoding(encoding)));
+		}
+	}
+
+	@Test
+	public void testIssuerSignatureWhichIsNotOfTheCertificate() throws Exception {
+		byte[] garbage = new byte[64];
+		Arrays.fill(garbage, (byte) 0x42);
+		assertThrown("garbage", TrustChainInvalidCardMts7Exception.class, () -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(garbage)));
+
+		// of another certificate of the same issuer
+		Mts7CardResources other = Mts7CardResources.newBuilder(ecIssuer).build();
+		assertEquals(64, other.getIssuerSignature().length);
+		assertThrown("of another certificate", TrustChainInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignature(other.getIssuerSignature())));
+
+		// what the issuer signed is not the array of the header and the Ticket Bundle
+		assertThrown("over the elements joined together", TrustChainInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverConcatenatedElements()));
+		assertThrown("over the header only", TrustChainInvalidCardMts7Exception.class,
+				() -> card(Mts7CardResources.newBuilder(ecIssuer).withIssuerSignatureOverHeaderOnly()));
 	}
 }
