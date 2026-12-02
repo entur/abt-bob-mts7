@@ -37,7 +37,7 @@ import java.security.SecureRandom;
 
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * The reader sends GET NEXT DATA with an extended Le, which saves GET RESPONSE round trips for cards which support extended length. Extended length support is
@@ -359,10 +359,10 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	public void testPaddingBeforeTheApplicationRelatedData() throws Exception {
 		// 'FF' is padding (ISO/IEC 7816-4 section 5.2.2), so the select application response has the application-related data, and the reader does not
 		// retrieve it with GET DATA, which this card would reject
-		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer)
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
 				.withParticipantId(10)
 				.build();
-		byte[] fileManagementData = Mts7CardResources.tlv(0x64, resources.getApplicationRelatedData());
+		byte[] fileManagementData = EmulatedMts7CardResources.tlv(0x64, resources.getApplicationRelatedData());
 		byte[] padded = new byte[1 + fileManagementData.length + 2];
 		padded[0] = (byte) 0xFF;
 		System.arraycopy(fileManagementData, 0, padded, 1, fileManagementData.length);

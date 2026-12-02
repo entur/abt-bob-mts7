@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.data;
 
 import no.entur.abt.bob.mts7.emulator.GetApplicationRelatedData;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * Chooses what an emulated card does when it is asked for its application-related data (6E), among the implementations of {@linkplain GetApplicationRelatedData}: what a valid card does, or a sabotage. The last choice
@@ -16,7 +16,7 @@ public class GetApplicationRelatedDataBuilder {
 		VALID, WRONG_LENGTH, INCOMPLETE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
 	private Choice choice = Choice.VALID;
 	private int statusWord;
@@ -26,7 +26,7 @@ public class GetApplicationRelatedDataBuilder {
 	private Integer partLength;
 	private GetApplicationRelatedData handler;
 
-	public GetApplicationRelatedDataBuilder(Mts7CardResources resources) {
+	public GetApplicationRelatedDataBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
 	}
 

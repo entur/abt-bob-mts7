@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.emulator.authenticate;
 import java.security.PrivateKey;
 import java.util.Arrays;
 
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -17,10 +17,10 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 
 	private static final int CHALLENGE_OFFSET = 5;
 
-	protected final Mts7CardResources resources;
+	protected final EmulatedMts7CardResources resources;
 	private final PrivateKey privateKey;
 
-	public SigningInternalAuthenticate(Mts7CardResources resources) {
+	public SigningInternalAuthenticate(EmulatedMts7CardResources resources) {
 		this(resources, resources.getPrivateKey());
 	}
 
@@ -29,7 +29,7 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 	 * @param privateKey the key to sign with, of the same type as the key pair of the card
 	 */
 
-	protected SigningInternalAuthenticate(Mts7CardResources resources, PrivateKey privateKey) {
+	protected SigningInternalAuthenticate(EmulatedMts7CardResources resources, PrivateKey privateKey) {
 		this.resources = resources;
 		this.privateKey = privateKey;
 	}

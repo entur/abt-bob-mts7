@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
@@ -9,7 +9,7 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 public class ClonedInternalAuthenticate extends SigningInternalAuthenticate {
 
-	public ClonedInternalAuthenticate(Mts7CardResources resources) {
+	public ClonedInternalAuthenticate(EmulatedMts7CardResources resources) {
 		super(resources, (resources.isEc() ? EmulatedMts7CardIssuer.generateEcKeyPair(resources.getRandom()) : EmulatedMts7CardIssuer.generateRsaKeyPair(resources.getRandom())).getPrivate());
 	}
 }

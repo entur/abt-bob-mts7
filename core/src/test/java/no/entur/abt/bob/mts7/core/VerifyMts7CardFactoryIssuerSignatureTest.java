@@ -22,7 +22,7 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -134,7 +134,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	@Test
 	public void testSwappedTokenPublicKeyIsRejected() throws Exception {
 		// the issuer signature of a genuine certificate, on a certificate with our own token public key
-		byte[] genuineIssuerSignature = Mts7CardResources.newBuilder(ecIssuer).build().getIssuerSignature();
+		byte[] genuineIssuerSignature = EmulatedMts7CardResources.newBuilder(ecIssuer).build().getIssuerSignature();
 
 		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withIssuerSignature(genuineIssuerSignature)

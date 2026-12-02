@@ -40,7 +40,7 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * {@linkplain #getMobileTicketBundle()}.
  */
 
-public class Mts7CardResources {
+public class EmulatedMts7CardResources {
 
 	private static final byte[] APPLICATION_IDENTIFIER_PREFIX = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
 
@@ -219,7 +219,7 @@ public class Mts7CardResources {
 
 		/**
 		 * Forged: the certificate has an issuer signature which is given, for example garbage, or the issuer signature of another certificate (see
-		 * {@linkplain Mts7CardResources#getIssuerSignature()}).
+		 * {@linkplain EmulatedMts7CardResources#getIssuerSignature()}).
 		 *
 		 * @param issuerSignature the issuer signature
 		 * @return this builder
@@ -369,7 +369,7 @@ public class Mts7CardResources {
 			return this;
 		}
 
-		public Mts7CardResources build() {
+		public EmulatedMts7CardResources build() {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
 
 			// the header is written as it is, also if it is not as specified
@@ -419,7 +419,7 @@ public class Mts7CardResources {
 					arrayLengthEncoding, longerElementLengthEncoding ? 1 : -1);
 			byte[] mtb = writer.writeContainer(majorVersion, array);
 
-			return new Mts7CardResources(this, keyPair, mtb, signature);
+			return new EmulatedMts7CardResources(this, keyPair, mtb, signature);
 		}
 	}
 
@@ -479,7 +479,7 @@ public class Mts7CardResources {
 
 	private int signatureCounter;
 
-	protected Mts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb, byte[] issuerSignature) {
+	protected EmulatedMts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb, byte[] issuerSignature) {
 		this.keyPair = keyPair;
 		this.mtb = mtb;
 		this.issuerSignature = issuerSignature;

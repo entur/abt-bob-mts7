@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.mtb;
 
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * Chooses what an emulated card does when it is asked for its MTB, its certificate, among the implementations of {@linkplain GetMobileTicketBundle}: what a valid card does, or a sabotage. The last choice
@@ -16,7 +16,7 @@ public class GetMobileTicketBundleBuilder {
 		VALID, VALID_OF, RETRIED, NULL_BUNDLE, WRONG_LENGTH, WRONG_LE, INCOMPLETE, ENDLESS, LOST, LOST_IN_THE_MIDDLE, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
 	private Choice choice = Choice.VALID;
 	private byte[] mtb;
@@ -31,7 +31,7 @@ public class GetMobileTicketBundleBuilder {
 	// the MTB which the card returns from the second read, or null for what it returns the first time
 	private byte[] later;
 
-	public GetMobileTicketBundleBuilder(Mts7CardResources resources) {
+	public GetMobileTicketBundleBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
 	}
 

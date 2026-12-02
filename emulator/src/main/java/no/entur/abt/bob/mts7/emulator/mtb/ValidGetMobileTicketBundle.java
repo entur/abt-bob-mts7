@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.mtb;
 
 import no.entur.abt.bob.mts7.emulator.CommandApdus;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
@@ -18,7 +18,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	private byte[] current;
 	private int offset;
 
-	public ValidGetMobileTicketBundle(Mts7CardResources resources) {
+	public ValidGetMobileTicketBundle(EmulatedMts7CardResources resources) {
 		this(resources, resources.getMobileTicketBundle());
 	}
 
@@ -29,7 +29,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	 * @param mtb       the CBOR encoded MTB to return
 	 */
 
-	public ValidGetMobileTicketBundle(Mts7CardResources resources, byte[] mtb) {
+	public ValidGetMobileTicketBundle(EmulatedMts7CardResources resources, byte[] mtb) {
 		this(mtb, resources.getMaximumResponseLength());
 	}
 

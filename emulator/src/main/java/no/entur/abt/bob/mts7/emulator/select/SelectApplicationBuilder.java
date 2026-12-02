@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.select;
 
 import no.entur.abt.bob.mts7.emulator.SelectApplication;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * Chooses what an emulated card does when the application is selected, among the implementations of {@linkplain SelectApplication}: what a valid card does, or a sabotage. The last choice
@@ -16,7 +16,7 @@ public class SelectApplicationBuilder {
 		FILE_MANAGEMENT_DATA, EMPTY, MALFORMED, WITHOUT_APPLICATION_IDENTIFIER, INCOMPLETE, WRONG_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
 	private Choice choice = Choice.FILE_MANAGEMENT_DATA;
 	private byte[] response;
@@ -26,7 +26,7 @@ public class SelectApplicationBuilder {
 	private Integer partLength;
 	private SelectApplication handler;
 
-	public SelectApplicationBuilder(Mts7CardResources resources) {
+	public SelectApplicationBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
 	}
 

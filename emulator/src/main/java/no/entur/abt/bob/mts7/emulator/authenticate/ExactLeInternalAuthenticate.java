@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 /**
@@ -9,7 +9,7 @@ import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 public class ExactLeInternalAuthenticate extends SigningInternalAuthenticate {
 
-	public ExactLeInternalAuthenticate(Mts7CardResources resources) {
+	public ExactLeInternalAuthenticate(EmulatedMts7CardResources resources) {
 		super(resources);
 	}
 

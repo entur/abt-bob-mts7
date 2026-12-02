@@ -43,7 +43,7 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.reader.AbstractTest;
 import no.entur.abt.bob.mts7.reader.EmulatedMts7CardVerifier;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -178,7 +178,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys.newBuilder().build(), null, true,
 				executor);
 
-		Mts7CardResources resources = Mts7CardResources.newBuilder(issuer)
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
 				.withSerial(0x175F96B61DL)
 				.build();
 		Mts7Card card = EmulatedMts7CardVerifier.process(factory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);

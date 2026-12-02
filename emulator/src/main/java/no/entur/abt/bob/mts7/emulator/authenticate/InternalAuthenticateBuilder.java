@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * Chooses what an emulated card does when it is asked to sign a challenge, among the implementations of {@linkplain InternalAuthenticate}: what a valid card does, or a sabotage. The last choice
@@ -16,7 +16,7 @@ public class InternalAuthenticateBuilder {
 		SIGNING, RETRIED, EXACT_LE, CLONED, REPLAYED, EMPTY, WRONG_LENGTH, WRONG_LE, ALWAYS_WRONG_LE, INCOMPLETE, INCOMPLETE_ASKING_FOR_LE, ENDLESS, LOST, STATUS_WORD, WITHOUT_STATUS_WORD, RESPONSE, HANDLER
 	}
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
 	private Choice choice = Choice.SIGNING;
 	private int statusWord;
@@ -26,7 +26,7 @@ public class InternalAuthenticateBuilder {
 	private Integer partLength;
 	private InternalAuthenticate handler;
 
-	public InternalAuthenticateBuilder(Mts7CardResources resources) {
+	public InternalAuthenticateBuilder(EmulatedMts7CardResources resources) {
 		this.resources = resources;
 	}
 

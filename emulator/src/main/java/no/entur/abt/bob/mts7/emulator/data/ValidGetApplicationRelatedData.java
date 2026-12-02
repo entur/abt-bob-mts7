@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.emulator.data;
 
-import no.entur.abt.bob.mts7.emulator.Mts7CardResources;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.GetApplicationRelatedData;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
@@ -10,9 +10,9 @@ import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 public class ValidGetApplicationRelatedData implements GetApplicationRelatedData {
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
-	public ValidGetApplicationRelatedData(Mts7CardResources resources) {
+	public ValidGetApplicationRelatedData(EmulatedMts7CardResources resources) {
 		this.resources = resources;
 	}
 

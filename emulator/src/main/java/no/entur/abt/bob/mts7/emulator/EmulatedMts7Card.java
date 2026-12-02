@@ -25,7 +25,7 @@ import no.entur.abt.bob.mts7.utils.nfc.Card;
  * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@code SimulatedCard} of the test module replays the
  * responses of a recording, and so only works for the challenge of that recording.
  * <p>
- * A card is built in one chain: first what it has (its key pair, its certificate, and so on, which are its {@linkplain Mts7CardResources resources}), then
+ * A card is built in one chain: first what it has (its key pair, its certificate, and so on, which are its {@linkplain EmulatedMts7CardResources resources}), then
  * what it does for each of the commands which a reader sends. Each command has a {@linkplain CardCommandHandler handler}, with a builder of the known
  * implementations, which is given to a consumer:
  *
@@ -67,22 +67,22 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	 * @return the builder, for choosing what the card does for each command
 	 */
 
-	public static HandlersBuilder newBuilder(Mts7CardResources resources) {
+	public static HandlersBuilder newBuilder(EmulatedMts7CardResources resources) {
 		return new HandlersBuilder(resources);
 	}
 
 	/**
 	 * The first part of building a card: its resources (its key pair, its certificate, and so on), which is what the options here are for; see
-	 * {@linkplain Mts7CardResources.Builder} for what each of them does. Choosing what the card does for a command ends this part, as a handler is created
+	 * {@linkplain EmulatedMts7CardResources.Builder} for what each of them does. Choosing what the card does for a command ends this part, as a handler is created
 	 * from the resources where it is chosen: the resources come first.
 	 */
 
 	public static class Builder {
 
-		private final Mts7CardResources.Builder resources;
+		private final EmulatedMts7CardResources.Builder resources;
 
 		Builder(EmulatedMts7CardIssuer issuer) {
-			this.resources = Mts7CardResources.newBuilder(issuer);
+			this.resources = EmulatedMts7CardResources.newBuilder(issuer);
 		}
 
 		/**
@@ -211,7 +211,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		/**
 		 * Forged: the certificate has an issuer signature which is given, for example garbage, or the issuer signature of another certificate (see
-		 * {@linkplain Mts7CardResources#getIssuerSignature()}).
+		 * {@linkplain EmulatedMts7CardResources#getIssuerSignature()}).
 		 *
 		 * @param issuerSignature the issuer signature
 		 * @return this builder
@@ -279,7 +279,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain Mts7CardResources#toTokenPublicKey(KeyPair)}). It need
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain EmulatedMts7CardResources#toTokenPublicKey(KeyPair)}). It need
 		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
 		 *
 		 * @param tokenPublicKey the token public key
@@ -412,7 +412,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	public static class HandlersBuilder {
 
-		private final Mts7CardResources resources;
+		private final EmulatedMts7CardResources resources;
 
 		private SelectApplication selectApplication;
 		private GetApplicationRelatedData getApplicationRelatedData;
@@ -422,7 +422,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		// what was chosen, so that a copy of the card can choose the same, with handlers of its own
 		private final List<Consumer<HandlersBuilder>> choices = new ArrayList<>();
 
-		HandlersBuilder(Mts7CardResources resources) {
+		HandlersBuilder(EmulatedMts7CardResources resources) {
 			this.resources = resources;
 		}
 
@@ -494,7 +494,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 	}
 
-	private final Mts7CardResources resources;
+	private final EmulatedMts7CardResources resources;
 
 	private final SelectApplication selectApplication;
 	private final GetApplicationRelatedData getApplicationRelatedData;
@@ -510,7 +510,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	// what was chosen for each command when the card was built; null for a card which was not built with a builder
 	private List<Consumer<HandlersBuilder>> choices;
 
-	protected EmulatedMts7Card(Mts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
+	protected EmulatedMts7Card(EmulatedMts7CardResources resources, SelectApplication selectApplication, GetApplicationRelatedData getApplicationRelatedData,
 			GetMobileTicketBundle getMobileTicketBundle, InternalAuthenticate internalAuthenticate) {
 		this.resources = resources;
 		this.selectApplication = selectApplication;
@@ -633,7 +633,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	 * @return what the card has, and its handlers share
 	 */
 
-	public Mts7CardResources getResources() {
+	public EmulatedMts7CardResources getResources() {
 		return resources;
 	}
 }
