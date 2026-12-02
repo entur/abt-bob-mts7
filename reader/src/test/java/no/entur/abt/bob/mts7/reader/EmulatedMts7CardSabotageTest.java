@@ -34,7 +34,7 @@ public class EmulatedMts7CardSabotageTest {
 	private static ParticipantPublicKeys keys;
 
 	// reads each card on the backend and on the device
-	private static EmulatedMts7CardVerifier verifier;
+	private static EmulatedMts7CardVerifiers verifiers;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
@@ -43,12 +43,12 @@ public class EmulatedMts7CardSabotageTest {
 				.withParticipant(issuer.toParticipantMetadata())
 				.build();
 
-		verifier = new EmulatedMts7CardVerifier(keys);
+		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}
 
 	@AfterAll
 	public static void closeVerifier() {
-		verifier.close();
+		verifiers.close();
 	}
 
 	// the certificate is checked before the signature
@@ -60,7 +60,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(TrustChainInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -70,7 +70,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	// a card which answers the reader with something else than its signature is to blame for that answer
@@ -83,7 +83,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -93,7 +93,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	// a card which stops responding
@@ -109,7 +109,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 
 	@Test
@@ -119,14 +119,14 @@ public class EmulatedMts7CardSabotageTest {
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> verifier.verifyOnBackend(onBackend)).isLost();
+		assertThatRead(() -> verifiers.verifyOnBackend(onBackend)).isLost();
 
 		// the device has verified the certificate when the card stops responding, so the card is to blame for it
 		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
 				.withCurve("P-384")
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+		assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
 				.blamesTheCardWith(NonCompliantIccKeyInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -139,7 +139,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
-		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+		assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -154,7 +154,7 @@ public class EmulatedMts7CardSabotageTest {
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
 
 	// a card which changes between reads
@@ -173,10 +173,10 @@ public class EmulatedMts7CardSabotageTest {
 				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
 				.build();
 
-		Mts7Card first = verifier.verifyOnBackend(card);
+		Mts7Card first = verifiers.verifyOnBackend(card);
 		assertThat(first).isVerified();
 
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -192,10 +192,10 @@ public class EmulatedMts7CardSabotageTest {
 				.withGetMobileTicketBundle(mtb -> mtb.changing(forged))
 				.build();
 
-		Mts7Card first = verifier.verifyOnDevice(card);
+		Mts7Card first = verifiers.verifyOnDevice(card);
 		assertThat(first).isVerified();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -212,15 +212,15 @@ public class EmulatedMts7CardSabotageTest {
 		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
 				.build();
-		assertThat(verifier.verifyOnBackend(onBackend)).isVerified();
-		assertThatRead(() -> verifier.verifyOnBackend(onBackend))
+		assertThat(verifiers.verifyOnBackend(onBackend)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnBackend(onBackend))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 
 		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.retried().changing(forged))
 				.build();
-		assertThat(verifier.verifyOnDevice(onDevice)).isVerified();
-		assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+		assertThat(verifiers.verifyOnDevice(onDevice)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 }

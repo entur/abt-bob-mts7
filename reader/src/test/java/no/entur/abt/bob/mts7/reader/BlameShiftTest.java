@@ -29,7 +29,7 @@ public class BlameShiftTest {
 	private static ParticipantPublicKeys keys;
 
 	// verifies each card while it is read, as a device does
-	private static EmulatedMts7CardVerifier verifier;
+	private static EmulatedMts7CardVerifiers verifiers;
 
 	@BeforeAll
 	public static void createIssuer() throws Exception {
@@ -38,12 +38,12 @@ public class BlameShiftTest {
 				.withParticipant(issuer.toParticipantMetadata())
 				.build();
 
-		verifier = new EmulatedMts7CardVerifier(keys);
+		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}
 
 	@AfterAll
 	public static void closeVerifier() {
-		verifier.close();
+		verifiers.close();
 	}
 
 	// a valid card, also when it asks for other lengths and then accepts them
@@ -52,7 +52,7 @@ public class BlameShiftTest {
 	public void testValidCardIsVerified() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -64,7 +64,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.retried())
 				.build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -76,7 +76,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -90,7 +90,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.nullBundle())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
 
@@ -101,7 +101,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -112,7 +112,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.incomplete(100))
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -123,7 +123,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLe())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -136,7 +136,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -147,7 +147,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -158,7 +158,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLe())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -168,7 +168,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -179,7 +179,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -192,7 +192,7 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -204,7 +204,7 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.incomplete())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -217,7 +217,7 @@ public class BlameShiftTest {
 				.withSelectApplication(select -> select.response(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
 				.build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -229,7 +229,7 @@ public class BlameShiftTest {
 				.withSelectApplication(select -> select.response(new byte[] { 0x64, 0x02, 0x6E, 0x05, (byte) 0x90, 0x00 }))
 				.build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -241,7 +241,7 @@ public class BlameShiftTest {
 				.withSelectApplication(select -> select.incomplete())
 				.build();
 
-		Mts7Card verified = verifier.verifyOnDevice(card);
+		Mts7Card verified = verifiers.verifyOnDevice(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -253,7 +253,7 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
@@ -264,7 +264,7 @@ public class BlameShiftTest {
 				.withSelectApplication(select -> select.wrongLe())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(UnableToSelectApplicationException.class);
 	}
 
@@ -276,7 +276,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card)).isLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).isLost();
 	}
 
 	@Test
@@ -285,7 +285,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card)).isLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).isLost();
 	}
 
 	@Test
@@ -296,7 +296,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -308,7 +308,7 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}

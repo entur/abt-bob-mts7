@@ -28,12 +28,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testForgedOnTheBackend() throws Exception {
-		assertThatRead(() -> verifier.verifyOnBackend(forged())).isLost();
+		assertThatRead(() -> verifiers.verifyOnBackend(forged())).isLost();
 	}
 
 	@Test
 	public void testForgedOnTheDevice() throws Exception {
-		assertThatRead(() -> verifier.verifyOnDevice(forged()))
+		assertThatRead(() -> verifiers.verifyOnDevice(forged()))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -48,12 +48,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testUnknownIssuerOnTheBackend() throws Exception {
-		assertThatRead(() -> verifier.verifyOnBackend(unknownIssuer())).isLost();
+		assertThatRead(() -> verifiers.verifyOnBackend(unknownIssuer())).isLost();
 	}
 
 	@Test
 	public void testUnknownIssuerOnTheDevice() throws Exception {
-		assertThatRead(() -> verifier.verifyOnDevice(unknownIssuer()))
+		assertThatRead(() -> verifiers.verifyOnDevice(unknownIssuer()))
 				.blamesTheCardWith(UnknownIssuerKeyInvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -68,12 +68,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheBackend() throws Exception {
-		assertThatRead(() -> verifier.verifyOnBackend(withoutApplicationIdentifier())).isLost();
+		assertThatRead(() -> verifiers.verifyOnBackend(withoutApplicationIdentifier())).isLost();
 	}
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheDevice() throws Exception {
-		assertThatRead(() -> verifier.verifyOnDevice(withoutApplicationIdentifier()))
+		assertThatRead(() -> verifiers.verifyOnDevice(withoutApplicationIdentifier()))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasSuppressedLost();
 	}
@@ -84,6 +84,6 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 }

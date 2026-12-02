@@ -24,7 +24,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.signing())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -34,7 +34,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -44,7 +44,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -55,8 +55,8 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.replayed())
 				.build();
 
-		assertThat(verifier.verifyOnBackend(card)).isVerified();
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -66,8 +66,8 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.replayed())
 				.build();
 
-		assertThat(verifier.verifyOnDevice(card)).isVerified();
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThat(verifiers.verifyOnDevice(card)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
@@ -78,7 +78,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.empty())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -88,7 +88,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLength())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -98,7 +98,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.wrongLe())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -108,7 +108,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 						.withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe())
 						.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -118,7 +118,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -128,7 +128,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 						.withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe())
 						.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -138,7 +138,7 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.endless())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -147,6 +147,6 @@ public class SabotagedInternalAuthenticateTest extends AbstractSabotagedCardTest
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 }

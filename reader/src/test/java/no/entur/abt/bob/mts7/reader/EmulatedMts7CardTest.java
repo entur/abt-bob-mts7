@@ -56,7 +56,7 @@ public class EmulatedMts7CardTest {
 	private static ParticipantPublicKeys keys;
 
 	// reads each card on the backend and on the device
-	private static EmulatedMts7CardVerifier verifier;
+	private static EmulatedMts7CardVerifiers verifiers;
 
 	// the key pair of a card with an RSA key: made once, as that takes a while
 	private static KeyPair rsaCardKeyPair;
@@ -71,12 +71,12 @@ public class EmulatedMts7CardTest {
 
 		rsaCardKeyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
 
-		verifier = new EmulatedMts7CardVerifier(keys);
+		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}
 
 	@AfterAll
 	public static void closeVerifier() {
-		verifier.close();
+		verifiers.close();
 	}
 
 	// valid cards, with an EC key or an RSA key, from an issuer which signs with ES256 or with RS256
@@ -85,7 +85,7 @@ public class EmulatedMts7CardTest {
 	public void testEcCardFromEcIssuer() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -94,14 +94,14 @@ public class EmulatedMts7CardTest {
 				.withKeyPair(rsaCardKeyPair)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testEcCardFromRsaIssuer() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -110,7 +110,7 @@ public class EmulatedMts7CardTest {
 				.withKeyPair(rsaCardKeyPair)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	// how a valid card is read
@@ -122,7 +122,7 @@ public class EmulatedMts7CardTest {
 				.withExtendedLength(false)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -133,7 +133,7 @@ public class EmulatedMts7CardTest {
 				.withMaximumResponseLength(50)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -144,7 +144,7 @@ public class EmulatedMts7CardTest {
 				.withMaximumResponseLength(100)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -154,7 +154,7 @@ public class EmulatedMts7CardTest {
 				.withSelectApplication(select -> select.empty())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -164,7 +164,7 @@ public class EmulatedMts7CardTest {
 				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -176,7 +176,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -188,7 +188,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -199,7 +199,7 @@ public class EmulatedMts7CardTest {
 				.withGetApplicationRelatedData(data -> data.inParts(4))
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -209,7 +209,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -219,7 +219,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -228,7 +228,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20))
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	// the length encoding of the array of the Issuer Signed Ticket Bundle: the issuer signs the array in the same representation (MTS1 section 2.3). The
@@ -240,7 +240,7 @@ public class EmulatedMts7CardTest {
 				.withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -249,7 +249,7 @@ public class EmulatedMts7CardTest {
 				.withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -258,7 +258,7 @@ public class EmulatedMts7CardTest {
 				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -267,7 +267,7 @@ public class EmulatedMts7CardTest {
 				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	// what a card answers instead of what the reader asked for
@@ -279,7 +279,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -289,7 +289,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -299,7 +299,7 @@ public class EmulatedMts7CardTest {
 				.withSelectApplication(select -> select.statusWord(0x6A82))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
 
 	@Test
@@ -310,7 +310,7 @@ public class EmulatedMts7CardTest {
 				.withGetApplicationRelatedData(data -> data.statusWord(0x6A88))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -320,7 +320,7 @@ public class EmulatedMts7CardTest {
 				.withSelectApplication(select -> select.withoutStatusWord())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
 
 	@Test
@@ -330,7 +330,7 @@ public class EmulatedMts7CardTest {
 				.withGetApplicationRelatedData(data -> data.withoutStatusWord())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -339,7 +339,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -348,7 +348,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -359,7 +359,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(1))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -369,7 +369,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.endless(200))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	// certificates which the other tests do not have
@@ -382,7 +382,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -391,7 +391,7 @@ public class EmulatedMts7CardTest {
 				.withIssuerId(null)
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -400,7 +400,7 @@ public class EmulatedMts7CardTest {
 				.withKeyId(null)
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -410,7 +410,7 @@ public class EmulatedMts7CardTest {
 				.withApplicationIdentifier(new byte[] { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x01 })
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	// what a verifier reads from the card
@@ -421,7 +421,7 @@ public class EmulatedMts7CardTest {
 				.withParticipantId(36)
 				.withSerial(0x0114C5C31EBBL)
 				.build();
-		Mts7Card backend = verifier.verifyOnBackend(onBackend);
+		Mts7Card backend = verifiers.verifyOnBackend(onBackend);
 		assertThat(backend).hasParticipantIdentifier(36)
 				.hasSerial(new byte[] { 0x00, 0x01, 0x14, (byte) 0xC5, (byte) 0xC3, 0x1E, (byte) 0xBB })
 				// the card says what a verifier is to find, so that a test need not have it as constants
@@ -431,7 +431,7 @@ public class EmulatedMts7CardTest {
 				.withParticipantId(36)
 				.withSerial(0x0114C5C31EBBL)
 				.build();
-		Mts7Card device = verifier.verifyOnDevice(onDevice);
+		Mts7Card device = verifiers.verifyOnDevice(onDevice);
 		assertThat(device).hasParticipantIdentifier(36)
 				.isOf(onDevice);
 	}
@@ -440,7 +440,7 @@ public class EmulatedMts7CardTest {
 	public void testThumbprintOfAnEcCard() throws Exception {
 		// the emulator works the thumbprint out on its own, and the library must find the same
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
-		Mts7Card verified = verifier.verifyOnBackend(card);
+		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertEquals(16, verified.getThumbprint().length);
 		assertThat(verified).hasThumbprint(card.getResources().getThumbprint());
@@ -451,7 +451,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.build();
-		Mts7Card verified = verifier.verifyOnBackend(card);
+		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertEquals(16, verified.getThumbprint().length);
 		assertThat(verified).hasThumbprint(card.getResources().getThumbprint());
@@ -463,7 +463,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withLifecycleStatus(0x05)
 				.build();
-		Mts7Card verified = verifier.verifyOnBackend(card);
+		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertThat(verified).hasLifecycleStatus(LifecycleStatus.OPERATIONAL);
 	}
@@ -473,7 +473,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withLifecycleStatus(null)
 				.build();
-		Mts7Card verified = verifier.verifyOnBackend(card);
+		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertThat(verified).isVerified();
 	}
@@ -488,7 +488,7 @@ public class EmulatedMts7CardTest {
 				.withKeyPair(rsaCardKeyPair)
 				.withMaximumResponseLength(1024)
 				.build();
-		assertThat(verifier.verifyOnBackend(extendedLength)).isVerified();
+		assertThat(verifiers.verifyOnBackend(extendedLength)).isVerified();
 		assertThat(extendedLength).hasResponsesWithinLengths();
 		assertEquals(1026, extendedLength.getResources().getMaximumResponseApduLength());
 
@@ -497,7 +497,7 @@ public class EmulatedMts7CardTest {
 				.withExtendedLength(false)
 				.withMaximumResponseLength(1024)
 				.build();
-		assertThat(verifier.verifyOnBackend(shortLength)).isVerified();
+		assertThat(verifiers.verifyOnBackend(shortLength)).isVerified();
 		assertThat(shortLength).hasResponsesWithinLengths();
 		// a short Le asks for at most 256 bytes
 		assertEquals(258, shortLength.getResources().getMaximumResponseApduLength());
@@ -506,7 +506,7 @@ public class EmulatedMts7CardTest {
 				.withKeyPair(rsaCardKeyPair)
 				.withMaximumResponseLength(50)
 				.build();
-		assertThat(verifier.verifyOnBackend(smallParts)).isVerified();
+		assertThat(verifiers.verifyOnBackend(smallParts)).isVerified();
 		assertThat(smallParts).hasResponsesWithinLengths();
 	}
 
@@ -521,7 +521,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(10))
 				.build();
 
-		assertThat(verifier.verifyOnBackend(card)).isVerified();
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 
 		// ten bytes of data and the status word
 		assertThat(card).hasLongestResponseOf(12);
@@ -534,7 +534,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build();
 
-		assertThat(verifier.verifyOnBackend(card)).isVerified();
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 		assertThat(card).hasResponsesWithinLengths();
 	}
 
@@ -546,7 +546,7 @@ public class EmulatedMts7CardTest {
 				.withInternalAuthenticate(authenticate -> authenticate.retried())
 				.build();
 
-		assertThat(verifier.verifyOnBackend(card)).isVerified();
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 		assertThat(card).hasResponsesWithinLengths();
 	}
 
@@ -556,7 +556,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.endless())
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(UnexpectedCardResponseException.class);
 		assertThat(card).hasStoppedTheReader();
 	}
@@ -604,7 +604,7 @@ public class EmulatedMts7CardTest {
 	public void testProcessorWhichVerifiesTheTrustChain() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		Mts7Card verified = EmulatedMts7CardVerifier.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifier.getExecutor()).create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerified();
 	}
@@ -613,7 +613,7 @@ public class EmulatedMts7CardTest {
 	public void testProcessorWhichVerifiesTheKeyPairOnly() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		Mts7Card verified = EmulatedMts7CardVerifier.process(new VerifyKeyPairMts7ProcessorFactory(verifier.getExecutor()).create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerifiedWithoutTrustChain();
 	}
@@ -624,7 +624,7 @@ public class EmulatedMts7CardTest {
 				.withSigner(ecIssuer.impostor())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardVerifier.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifier.getExecutor()).create(), card).waitForVerify(0))
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -639,7 +639,7 @@ public class EmulatedMts7CardTest {
 				.withGetMobileTicketBundle(mtb -> mtb.valid(other))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -655,7 +655,7 @@ public class EmulatedMts7CardTest {
 				.withTokenPublicKey(shortKey)
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -665,7 +665,7 @@ public class EmulatedMts7CardTest {
 				.withMajorVersion("12345678901234567890123")
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				// the verifier read the version which was written
 				.hasMessageContaining("Major version 12345678901234567890123 ");
@@ -678,7 +678,7 @@ public class EmulatedMts7CardTest {
 				.withMajorVersion("123456789012345678901234")
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasMessageContaining("Major version 123456789012345678901234 ");
 	}
@@ -689,7 +689,7 @@ public class EmulatedMts7CardTest {
 				.withMajorVersion("version with æøå, which is more bytes than characters")
 				.build();
 
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasMessageContaining("Major version version with æøå, which is more bytes than characters ");
 	}

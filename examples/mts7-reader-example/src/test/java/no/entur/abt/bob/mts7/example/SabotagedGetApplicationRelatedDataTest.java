@@ -21,7 +21,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 				.withGetApplicationRelatedData(data -> data.valid())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -32,7 +32,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 						.withGetApplicationRelatedData(data -> data.wrongLength())
 						.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -43,7 +43,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 						.withGetApplicationRelatedData(data -> data.incomplete())
 						.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -54,7 +54,7 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 						.withGetApplicationRelatedData(data -> data.endless())
 						.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -64,6 +64,6 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 				.withGetApplicationRelatedData(data -> data.lost())
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 }

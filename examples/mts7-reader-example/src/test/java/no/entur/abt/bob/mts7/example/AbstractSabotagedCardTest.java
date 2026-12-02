@@ -20,7 +20,7 @@ public abstract class AbstractSabotagedCardTest {
 	protected static ParticipantPublicKeys keys;
 
 	// reads each card on the backend, where everything is read first and then verified, and on the device, where the card is verified while it is read
-	protected static EmulatedMts7CardVerifier verifier;
+	protected static EmulatedMts7CardVerifiers verifiers;
 
 	@BeforeAll
 	public static void setUp() throws Exception {
@@ -31,11 +31,11 @@ public abstract class AbstractSabotagedCardTest {
 				.withParticipant(issuer.toParticipantMetadata())
 				.build();
 
-		verifier = new EmulatedMts7CardVerifier(keys);
+		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}
 
 	@AfterAll
 	public static void tearDown() {
-		verifier.close();
+		verifiers.close();
 	}
 }

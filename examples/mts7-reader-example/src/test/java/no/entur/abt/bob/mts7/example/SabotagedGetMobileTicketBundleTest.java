@@ -24,7 +24,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.valid())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -35,7 +35,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withMaximumResponseLength(50)
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -45,7 +45,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.retried())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -55,7 +55,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.nullBundle())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -65,7 +65,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -75,7 +75,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLe())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -85,7 +85,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.incomplete(100))
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -95,7 +95,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.endless())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnexpectedCardResponseException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
@@ -104,7 +104,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 
 	@Test
@@ -116,7 +116,7 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 
 	@Test
@@ -124,8 +124,8 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 		// its own certificate the first time it is read, and a forged one after that: each read is judged by what was read then
 		EmulatedMts7Card card = changing();
 
-		assertThat(verifier.verifyOnBackend(card)).isVerified();
-		assertThatRead(() -> verifier.verifyOnBackend(card))
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnBackend(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -133,8 +133,8 @@ public class SabotagedGetMobileTicketBundleTest extends AbstractSabotagedCardTes
 	public void testChangingOnTheDevice() throws Exception {
 		EmulatedMts7Card card = changing();
 
-		assertThat(verifier.verifyOnDevice(card)).isVerified();
-		assertThatRead(() -> verifier.verifyOnDevice(card))
+		assertThat(verifiers.verifyOnDevice(card)).isVerified();
+		assertThatRead(() -> verifiers.verifyOnDevice(card))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 

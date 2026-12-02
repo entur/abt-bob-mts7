@@ -11,28 +11,28 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.reader.InFlightMts7Card;
 import no.entur.abt.bob.mts7.reader.InFlightMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
-import no.entur.abt.bob.mts7.emulator.assertions.BothWaysMts7CardVerifier;
+import no.entur.abt.bob.mts7.emulator.assertions.Mts7CardVerifiers;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
- * For the tests: reads and verifies emulated cards in both of the ways which the library offers, with the trust chain: on the backend, where everything is read first and
+ * For the tests: all the verifiers of the library, for emulated cards, with the trust chain: on the backend, where everything is read first and
  * then verified, and on the device, where the card is verified while it is read. Each read has a challenge which is random.
  *
  * <pre>
- * EmulatedMts7CardVerifier verifier = new EmulatedMts7CardVerifier(keys);
+ * EmulatedMts7CardVerifiers verifiers = new EmulatedMts7CardVerifiers(keys);
  *
  * EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
  * 		.withInternalAuthenticate(authenticate -&gt; authenticate.cloned())
  * 		.build();
  *
- * assertThat(card).isBlamedBothWaysWith(KeyPairInvalidCardMts7Exception.class, verifier);
+ * assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
  * </pre>
  *
- * The processors of the device run on threads of the verifier, which are stopped by {@linkplain #close()}. The tests of the reader module have the same
+ * The processors of the device run on threads of these verifiers, which are stopped by {@linkplain #close()}. The tests of the reader module have the same
  * class, with more.
  */
 
-public class EmulatedMts7CardVerifier implements BothWaysMts7CardVerifier, AutoCloseable {
+public class EmulatedMts7CardVerifiers implements Mts7CardVerifiers, AutoCloseable {
 
 	private final ParticipantPublicKeys keys;
 	private final ExecutorService executor;
@@ -41,7 +41,7 @@ public class EmulatedMts7CardVerifier implements BothWaysMts7CardVerifier, AutoC
 	 * @param keys the issuer keys of the verifier
 	 */
 
-	public EmulatedMts7CardVerifier(ParticipantPublicKeys keys) {
+	public EmulatedMts7CardVerifiers(ParticipantPublicKeys keys) {
 		this.keys = keys;
 		this.executor = Executors.newCachedThreadPool(runnable -> {
 			Thread thread = new Thread(runnable, "mts7-processor");

@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
  *
  * assertThat(card).hasStoppedTheReader();
  *
- * assertThat(card).isVerifiedBothWays(verifier);
+ * assertThat(card).isVerifiedByAll(verifiers);
  * </pre>
  *
  * That a card is verified is not among them: what a verifier returns is not known here.

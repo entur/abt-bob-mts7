@@ -12,8 +12,8 @@ import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
- * Assertions on an {@linkplain EmulatedMts7Card}: what it got from the reader and what it returned, after it was read, and how it is judged when it is read
- * and verified in both of the ways which the library offers.
+ * Assertions on an {@linkplain EmulatedMts7Card}: what it got from the reader and what it returned, after it was read, and how it is judged by all the verifiers of
+ * the library.
  */
 
 public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAssert, EmulatedMts7Card> {
@@ -150,22 +150,22 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	 * The card is verified, with its trust chain, on the backend and on the device. The card is read on the backend, and a {@linkplain EmulatedMts7Card#copy()
 	 * copy} of it on the device, so that both reads find the card as it was built. Each time, the reader must stop asking, whatever the card answers.
 	 *
-	 * @param verifier reads and verifies the card in each way
+	 * @param verifiers the verifiers on the backend and on the device
 	 * @return this
 	 */
 
-	public EmulatedMts7CardAssert isVerifiedBothWays(BothWaysMts7CardVerifier verifier) {
+	public EmulatedMts7CardAssert isVerifiedByAll(Mts7CardVerifiers verifiers) {
 		isNotNull();
 		EmulatedMts7Card onDevice = actual.copy();
 
 		int commands = actual.getCommands().size();
-		Mts7Card backend = verify("backend", () -> verifier.verifyOnBackend(actual));
+		Mts7Card backend = verify("backend", () -> verifiers.verifyOnBackend(actual));
 		hasStoppedTheReader("backend", actual, commands);
 		Mts7CardAssertions.assertThat(backend)
 				.as("on the backend")
 				.isVerified();
 
-		Mts7Card device = verify("device", () -> verifier.verifyOnDevice(onDevice));
+		Mts7Card device = verify("device", () -> verifiers.verifyOnDevice(onDevice));
 		hasStoppedTheReader("device", onDevice, 0);
 		Mts7CardAssertions.assertThat(device)
 				.as("on the device")
@@ -178,21 +178,21 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	 * {@linkplain EmulatedMts7Card#copy() copy} of it on the device. Each time, the reader must stop asking, whatever the card answers.
 	 *
 	 * @param expected the problem on the card side
-	 * @param verifier reads and verifies the card in each way
+	 * @param verifiers the verifiers on the backend and on the device
 	 * @return this
 	 */
 
-	public EmulatedMts7CardAssert isBlamedBothWaysWith(Class<? extends InvalidCardMts7Exception> expected, BothWaysMts7CardVerifier verifier) {
+	public EmulatedMts7CardAssert isBlamedByAllWith(Class<? extends InvalidCardMts7Exception> expected, Mts7CardVerifiers verifiers) {
 		isNotNull();
 		EmulatedMts7Card onDevice = actual.copy();
 
 		int commands = actual.getCommands().size();
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnBackend(actual))
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual))
 				.as("on the backend")
 				.blamesTheCardWith(expected);
 		hasStoppedTheReader("backend", actual, commands);
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
 				.as("on the device")
 				.blamesTheCardWith(expected);
 		hasStoppedTheReader("device", onDevice, 0);
@@ -203,19 +203,19 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	 * The card stops responding, on the backend and on the device: the reader cannot tell it from a card which was taken away, so nobody is to blame. The card
 	 * is read on the backend, and a {@linkplain EmulatedMts7Card#copy() copy} of it on the device.
 	 *
-	 * @param verifier reads and verifies the card in each way
+	 * @param verifiers the verifiers on the backend and on the device
 	 * @return this
 	 */
 
-	public EmulatedMts7CardAssert isLostBothWays(BothWaysMts7CardVerifier verifier) {
+	public EmulatedMts7CardAssert isLostToAll(Mts7CardVerifiers verifiers) {
 		isNotNull();
 		EmulatedMts7Card onDevice = actual.copy();
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnBackend(actual))
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual))
 				.as("on the backend")
 				.isLost();
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifier.verifyOnDevice(onDevice))
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
 				.as("on the device")
 				.isLost();
 		return this;

@@ -20,7 +20,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 	public void testValid() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -30,7 +30,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withSigner(issuer.impostor())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(TrustChainInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -40,7 +40,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withChangedIssuerSignature()
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(TrustChainInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -51,7 +51,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withLongerElementLengthEncoding()
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnsupportedElementEncodingMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnsupportedElementEncodingMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -62,7 +62,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withMajorVersion("2")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -71,7 +71,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withMajorVersion(null)
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -81,7 +81,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withKeyId("10:2")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -91,7 +91,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withIssuerId("12")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -101,7 +101,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withAlgorithm("HS256")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -110,7 +110,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withoutAlgorithm()
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -119,7 +119,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withIssuerId("1x")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -129,7 +129,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withCurve("P-384")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -139,7 +139,7 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withKeyType("XX")
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -149,6 +149,6 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 				.withoutTokenPublicKey()
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 }

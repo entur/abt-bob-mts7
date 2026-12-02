@@ -4,12 +4,12 @@ import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
- * Reads and verifies a card in both of the ways which the library offers: on the backend, where everything is read first and then verified, and on the
- * device, where the card is verified while it is read. The test gives it to the assertions which read a card both ways, as reading needs the verifiers of
- * core and reader, which this artifact cannot depend on.
+ * All the verifiers of the library: on the backend, where everything is read first and then verified, and on the device, where the card is verified while
+ * it is read. The test gives them to the assertions which verify a card with all of them, as reading needs core and reader, which this artifact cannot
+ * depend on.
  */
 
-public interface BothWaysMts7CardVerifier {
+public interface Mts7CardVerifiers {
 
 	/**
 	 * Read everything of a card, as a reader does, then verify it, as a backend does.

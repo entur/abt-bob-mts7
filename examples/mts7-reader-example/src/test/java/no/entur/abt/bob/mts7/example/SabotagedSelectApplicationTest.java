@@ -20,7 +20,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.fileManagementData())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -30,7 +30,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.empty())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -40,7 +40,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.malformed())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -50,7 +50,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.incomplete())
 				.build();
 
-		assertThat(card).isVerifiedBothWays(verifier);
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
@@ -60,7 +60,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.withoutApplicationIdentifier())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(InvalidCardMts7Exception.class, verifier);
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -70,7 +70,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.wrongLe())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
 
 	@Test
@@ -80,7 +80,7 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.endless())
 				.build();
 
-		assertThat(card).isBlamedBothWaysWith(UnableToSelectApplicationException.class, verifier);
+		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
 
 	@Test
@@ -89,6 +89,6 @@ public class SabotagedSelectApplicationTest extends AbstractSabotagedCardTest {
 				.withSelectApplication(select -> select.lost())
 				.build();
 
-		assertThat(card).isLostBothWays(verifier);
+		assertThat(card).isLostToAll(verifiers);
 	}
 }
