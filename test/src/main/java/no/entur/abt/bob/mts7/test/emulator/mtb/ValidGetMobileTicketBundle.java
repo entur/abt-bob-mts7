@@ -1,9 +1,7 @@
 package no.entur.abt.bob.mts7.test.emulator.mtb;
 
-import java.util.function.Supplier;
-
 import no.entur.abt.bob.mts7.test.SimulatedCard;
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
@@ -14,29 +12,40 @@ import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
 public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 
-	private final Supplier<byte[]> mtb;
+	private final byte[] mtb;
 	private final int maximumResponseLength;
 
 	private byte[] current;
 	private int offset;
 
-	public ValidGetMobileTicketBundle(EmulatedCard card) {
-		this(card::getMobileTicketBundle, card.getMaximumResponseLength());
+	public ValidGetMobileTicketBundle(CardResources resources) {
+		this(resources, resources.getMobileTicketBundle());
 	}
 
 	/**
-	 * @param mtb                   the CBOR encoded MTB, asked for at the start of each read
+	 * A card which returns another MTB than its own, for example one which was changed after it was signed.
+	 *
+	 * @param resources the resources of the card
+	 * @param mtb       the CBOR encoded MTB to return
+	 */
+
+	public ValidGetMobileTicketBundle(CardResources resources, byte[] mtb) {
+		this(mtb, resources.getMaximumResponseLength());
+	}
+
+	/**
+	 * @param mtb                   the CBOR encoded MTB to return
 	 * @param maximumResponseLength the maximum number of bytes of the MTB in each response
 	 */
 
-	public ValidGetMobileTicketBundle(Supplier<byte[]> mtb, int maximumResponseLength) {
+	public ValidGetMobileTicketBundle(byte[] mtb, int maximumResponseLength) {
 		this.mtb = mtb;
 		this.maximumResponseLength = maximumResponseLength;
 	}
 
 	@Override
 	public byte[] command(byte[] command) {
-		current = mtb.get();
+		current = mtb;
 		offset = 0;
 		return next(command);
 	}

@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.AfterAll;
@@ -30,6 +31,7 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFacto
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.AlwaysWrongLeInternalAuthenticate;
@@ -114,13 +116,13 @@ public class SabotagedCardTest {
 
 	private static class Case {
 		private final String name;
-		private final UnaryOperator<EmulatedCard.Builder> card;
+		private final Supplier<EmulatedCard> card;
 		private final String backend;
 		private final String device;
 		// which read of the same card the outcome is of
 		private int read = 1;
 
-		Case(String name, UnaryOperator<EmulatedCard.Builder> card, String backend, String device) {
+		Case(String name, Supplier<EmulatedCard> card, String backend, String device) {
 			this.name = name;
 			this.card = card;
 			this.backend = backend;
@@ -133,7 +135,7 @@ public class SabotagedCardTest {
 		}
 	}
 
-	private static Case both(String name, UnaryOperator<EmulatedCard.Builder> card, String outcome) {
+	private static Case both(String name, Supplier<EmulatedCard> card, String outcome) {
 		return new Case(name, card, outcome, outcome);
 	}
 
@@ -145,27 +147,64 @@ public class SabotagedCardTest {
 	private static final String UNKNOWN_ISSUER_KEY = "UnknownIssuerKeyInvalidCardMts7Exception";
 	private static final String NON_COMPLIANT_KEY = "NonCompliantIccKeyInvalidCardMts7Exception";
 
+	// A card is built in two steps: first its resources (its key pair, its certificate, and so on), then the card with its handlers.
+
+	/**
+	 * @return the resources of a valid card, with a certificate which is issued by the issuer
+	 */
+
+	private static CardResources resources() {
+		return CardResources.newBuilder(issuer).build();
+	}
+
+	/**
+	 * @return a card with these resources, which answers every command as a valid card does
+	 */
+
+	private static EmulatedCard card(CardResources resources) {
+		return EmulatedCard.newBuilder(resources).build();
+	}
+
+	/**
+	 * @return a card with the resources of a valid card, for adding handlers which sabotage the reading
+	 */
+
+	private static EmulatedCard.Builder card() {
+		return EmulatedCard.newBuilder(resources());
+	}
+
+	/**
+	 * @return a card which returns another MTB than the one which was signed
+	 */
+
+	private static EmulatedCard cardWithMobileTicketBundle(UnaryOperator<byte[]> change) {
+		CardResources resources = resources();
+		byte[] mtb = change.apply(resources.getMobileTicketBundle());
+
+		return EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources, mtb)).build();
+	}
+
 	@Test
 	public void testValidCard() throws Exception {
-		assertCases(both("valid", card -> card, VERIFIED));
+		assertCases(both("valid", () -> card(resources()), VERIFIED));
 	}
 
 	@Test
 	public void testSelectApplication() throws Exception {
 		assertCases(
 				// valid: without the application-related data, which the reader then asks for
-				both("EmptySelectApplication", card -> card.withSelectApplication(c -> new EmptySelectApplication()), VERIFIED),
+				both("EmptySelectApplication", () -> card().withSelectApplication(new EmptySelectApplication()).build(), VERIFIED),
 				// made up for by the application-related data which the card returns when asked
 				both("MalformedSelectApplication",
-						card -> card
-								.withSelectApplication(c -> new MalformedSelectApplication(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 })),
+						() -> card().withSelectApplication(new MalformedSelectApplication(new byte[] { 0x64, 0x00, (byte) 0x80, (byte) 0x90, 0x00 }))
+								.build(),
 						VERIFIED),
-				both("IncompleteSelectApplication", card -> card.withSelectApplication(c -> new IncompleteSelectApplication()), VERIFIED),
+				both("IncompleteSelectApplication", () -> card().withSelectApplication(new IncompleteSelectApplication()).build(), VERIFIED),
 				both("WithoutApplicationIdentifierSelectApplication",
-						card -> card.withSelectApplication(c -> new WithoutApplicationIdentifierSelectApplication()), INVALID),
-				both("WrongLeSelectApplication", card -> card.withSelectApplication(c -> new WrongLeSelectApplication()), UNABLE_TO_SELECT),
-				both("EndlessSelectApplication", card -> card.withSelectApplication(c -> new EndlessSelectApplication()), UNABLE_TO_SELECT),
-				both("LostSelectApplication", card -> card.withSelectApplication(c -> new LostSelectApplication()), LOST));
+						() -> card().withSelectApplication(new WithoutApplicationIdentifierSelectApplication()).build(), INVALID),
+				both("WrongLeSelectApplication", () -> card().withSelectApplication(new WrongLeSelectApplication()).build(), UNABLE_TO_SELECT),
+				both("EndlessSelectApplication", () -> card().withSelectApplication(new EndlessSelectApplication()).build(), UNABLE_TO_SELECT),
+				both("LostSelectApplication", () -> card().withSelectApplication(new LostSelectApplication()).build(), LOST));
 	}
 
 	@Test
@@ -173,79 +212,109 @@ public class SabotagedCardTest {
 		// the reader only asks a card which did not return the application-related data when the application was selected
 		assertCases(
 				both("WrongLengthGetApplicationRelatedData",
-						card -> card.withSelectApplication(c -> new EmptySelectApplication())
-								.withGetApplicationRelatedData(c -> new WrongLengthGetApplicationRelatedData()),
+						() -> card().withSelectApplication(new EmptySelectApplication())
+								.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData())
+								.build(),
 						UNEXPECTED_RESPONSE),
 				both("IncompleteGetApplicationRelatedData",
-						card -> card.withSelectApplication(c -> new EmptySelectApplication())
-								.withGetApplicationRelatedData(c -> new IncompleteGetApplicationRelatedData()),
+						() -> card().withSelectApplication(new EmptySelectApplication())
+								.withGetApplicationRelatedData(new IncompleteGetApplicationRelatedData())
+								.build(),
 						UNEXPECTED_RESPONSE),
-				both("EndlessGetApplicationRelatedData", card -> card.withSelectApplication(c -> new EmptySelectApplication())
-						.withGetApplicationRelatedData(c -> new EndlessGetApplicationRelatedData()), UNEXPECTED_RESPONSE),
-				both("LostGetApplicationRelatedData", card -> card.withSelectApplication(c -> new EmptySelectApplication())
-						.withGetApplicationRelatedData(c -> new LostGetApplicationRelatedData()), LOST));
+				both("EndlessGetApplicationRelatedData",
+						() -> card().withSelectApplication(new EmptySelectApplication())
+								.withGetApplicationRelatedData(new EndlessGetApplicationRelatedData())
+								.build(),
+						UNEXPECTED_RESPONSE),
+				both("LostGetApplicationRelatedData", () -> card().withSelectApplication(new EmptySelectApplication())
+						.withGetApplicationRelatedData(new LostGetApplicationRelatedData())
+						.build(), LOST));
 	}
 
 	@Test
 	public void testGetMobileTicketBundle() throws Exception {
-		byte[] forged = EmulatedCard.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
-
 		assertCases(
 				// valid: the reader asks again with another length
-				both("RetriedGetMobileTicketBundle",
-						card -> card.withGetMobileTicketBundle(c -> new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(c))), VERIFIED),
-				both("NullGetMobileTicketBundle", card -> card.withGetMobileTicketBundle(c -> new NullGetMobileTicketBundle()), INVALID),
-				both("WrongLengthGetMobileTicketBundle", card -> card.withGetMobileTicketBundle(c -> new WrongLengthGetMobileTicketBundle()),
+				both("RetriedGetMobileTicketBundle", () -> {
+					CardResources resources = resources();
+					return EmulatedCard.newBuilder(resources)
+							.withGetMobileTicketBundle(new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources)))
+							.build();
+				}, VERIFIED),
+				both("NullGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new NullGetMobileTicketBundle()).build(), INVALID),
+				both("WrongLengthGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new WrongLengthGetMobileTicketBundle()).build(),
 						UNEXPECTED_RESPONSE),
-				both("WrongLeGetMobileTicketBundle", card -> card.withGetMobileTicketBundle(c -> new WrongLeGetMobileTicketBundle()),
+				both("WrongLeGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new WrongLeGetMobileTicketBundle()).build(),
 						UNEXPECTED_RESPONSE),
-				both("IncompleteGetMobileTicketBundle",
-						card -> card.withGetMobileTicketBundle(c -> new IncompleteGetMobileTicketBundle(c.getMobileTicketBundle(), 100)),
+				both("IncompleteGetMobileTicketBundle", () -> {
+					CardResources resources = resources();
+					return EmulatedCard.newBuilder(resources)
+							.withGetMobileTicketBundle(new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), 100))
+							.build();
+				}, UNEXPECTED_RESPONSE),
+				both("EndlessGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new EndlessGetMobileTicketBundle()).build(),
 						UNEXPECTED_RESPONSE),
-				both("EndlessGetMobileTicketBundle", card -> card.withGetMobileTicketBundle(c -> new EndlessGetMobileTicketBundle()),
-						UNEXPECTED_RESPONSE),
-				both("LostGetMobileTicketBundle", card -> card.withGetMobileTicketBundle(c -> new LostGetMobileTicketBundle()), LOST),
-				// a card without extended length, which returns its MTB in parts of 50 bytes
-				both("LostInTheMiddleGetMobileTicketBundle",
-						card -> card.withExtendedLength(false)
-								.withMaximumResponseLength(50)
-								.withGetMobileTicketBundle(c -> new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(c), 2)),
-						LOST),
+				both("LostGetMobileTicketBundle", () -> card().withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build(), LOST),
+				both("LostInTheMiddleGetMobileTicketBundle", () -> {
+					// a card without extended length, which returns its MTB in parts of 50 bytes
+					CardResources resources = CardResources.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(50).build();
+					return EmulatedCard.newBuilder(resources)
+							.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2))
+							.build();
+				}, LOST),
 				// a forged certificate the second time the card is read
-				both("ChangingGetMobileTicketBundle",
-						card -> card.withGetMobileTicketBundle(c -> new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(c),
-								new ValidGetMobileTicketBundle(() -> forged, c.getMaximumResponseLength()))),
-						VERIFIED),
-				both("ChangingGetMobileTicketBundle, second read",
-						card -> card.withGetMobileTicketBundle(c -> new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(c),
-								new ValidGetMobileTicketBundle(() -> forged, c.getMaximumResponseLength()))),
-						TRUST_CHAIN).secondRead());
+				both("ChangingGetMobileTicketBundle", SabotagedCardTest::changing, VERIFIED),
+				both("ChangingGetMobileTicketBundle, second read", SabotagedCardTest::changing, TRUST_CHAIN).secondRead());
+	}
+
+	// its own certificate the first time it is read, and a forged one after that
+	private static EmulatedCard changing() {
+		CardResources resources = resources();
+		byte[] forged = CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
+
+		return EmulatedCard.newBuilder(resources)
+				.withGetMobileTicketBundle(
+						new ChangingGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), new ValidGetMobileTicketBundle(resources, forged)))
+				.build();
 	}
 
 	@Test
 	public void testInternalAuthenticate() throws Exception {
 		assertCases(
 				// valid: the reader asks again with another length
-				both("RetriedInternalAuthenticate",
-						card -> card.withInternalAuthenticate(c -> new RetriedInternalAuthenticate(new SigningInternalAuthenticate(c))), VERIFIED),
-				both("ClonedInternalAuthenticate", card -> card.withInternalAuthenticate(ClonedInternalAuthenticate::new), KEY_PAIR),
+				both("RetriedInternalAuthenticate", () -> {
+					CardResources resources = resources();
+					return EmulatedCard.newBuilder(resources)
+							.withInternalAuthenticate(new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources)))
+							.build();
+				}, VERIFIED),
+				both("ClonedInternalAuthenticate", () -> {
+					CardResources resources = resources();
+					return EmulatedCard.newBuilder(resources).withInternalAuthenticate(new ClonedInternalAuthenticate(resources)).build();
+				}, KEY_PAIR),
 				// the first read is of a card which signs what it is asked to
-				both("ReplayedInternalAuthenticate", card -> card.withInternalAuthenticate(ReplayedInternalAuthenticate::new), VERIFIED),
-				both("ReplayedInternalAuthenticate, second read", card -> card.withInternalAuthenticate(ReplayedInternalAuthenticate::new), KEY_PAIR)
-						.secondRead(),
-				both("EmptyInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new EmptyInternalAuthenticate()), KEY_PAIR),
-				both("WrongLengthInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new WrongLengthInternalAuthenticate()),
+				both("ReplayedInternalAuthenticate", SabotagedCardTest::replayed, VERIFIED),
+				both("ReplayedInternalAuthenticate, second read", SabotagedCardTest::replayed, KEY_PAIR).secondRead(),
+				both("EmptyInternalAuthenticate", () -> card().withInternalAuthenticate(new EmptyInternalAuthenticate()).build(), KEY_PAIR),
+				both("WrongLengthInternalAuthenticate", () -> card().withInternalAuthenticate(new WrongLengthInternalAuthenticate()).build(),
 						UNEXPECTED_RESPONSE),
-				both("WrongLeInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new WrongLeInternalAuthenticate()), UNEXPECTED_RESPONSE),
-				both("AlwaysWrongLeInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new AlwaysWrongLeInternalAuthenticate()),
+				both("WrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(new WrongLeInternalAuthenticate()).build(),
 						UNEXPECTED_RESPONSE),
-				both("IncompleteInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new IncompleteInternalAuthenticate()),
+				both("AlwaysWrongLeInternalAuthenticate", () -> card().withInternalAuthenticate(new AlwaysWrongLeInternalAuthenticate()).build(),
+						UNEXPECTED_RESPONSE),
+				both("IncompleteInternalAuthenticate", () -> card().withInternalAuthenticate(new IncompleteInternalAuthenticate()).build(),
 						UNEXPECTED_RESPONSE),
 				both("IncompleteAskingForLeInternalAuthenticate",
-						card -> card.withInternalAuthenticate(c -> new IncompleteAskingForLeInternalAuthenticate()), UNEXPECTED_RESPONSE),
-				both("EndlessInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new EndlessInternalAuthenticate()),
+						() -> card().withInternalAuthenticate(new IncompleteAskingForLeInternalAuthenticate()).build(), UNEXPECTED_RESPONSE),
+				both("EndlessInternalAuthenticate", () -> card().withInternalAuthenticate(new EndlessInternalAuthenticate()).build(),
 						UNEXPECTED_RESPONSE),
-				both("LostInternalAuthenticate", card -> card.withInternalAuthenticate(c -> new LostInternalAuthenticate()), LOST));
+				both("LostInternalAuthenticate", () -> card().withInternalAuthenticate(new LostInternalAuthenticate()).build(), LOST));
+	}
+
+	private static EmulatedCard replayed() {
+		CardResources resources = resources();
+
+		return EmulatedCard.newBuilder(resources).withInternalAuthenticate(new ReplayedInternalAuthenticate(resources)).build();
 	}
 
 	@Test
@@ -253,28 +322,31 @@ public class SabotagedCardTest {
 		// what is wrong with the certificate of the card, which answers every command as a valid card does
 		assertCases(
 				// forged: not signed by the issuer which it names
-				both("signed by an impostor", card -> card.withSigner(issuer.impostor()), TRUST_CHAIN),
-				both("changed after it was signed", card -> card.withMtb(mtb -> {
+				both("signed by an impostor", () -> card(CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build()), TRUST_CHAIN),
+				both("changed after it was signed", () -> cardWithMobileTicketBundle(mtb -> {
 					// the last byte is of the issuer signature
-					byte[] changed = mtb.clone();
-					changed[changed.length - 1] ^= 0x01;
-					return changed;
+					mtb[mtb.length - 1] ^= 0x01;
+					return mtb;
 				}), TRUST_CHAIN),
 				// valid CBOR, but an element is encoded with a longer length than needed, so what the issuer signed cannot be reproduced
-				both("element with a longer length encoding", card -> card.withMtb(SabotagedCardTest::longerLengthEncoding),
+				both("element with a longer length encoding", () -> cardWithMobileTicketBundle(SabotagedCardTest::longerLengthEncoding),
 						"UnsupportedElementEncodingMts7Exception"),
 				// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect
 				// it: it can be changed, or left out, in the certificate of a valid card
-				both("another major version", card -> card.withMtb(mtb -> replaceStart(mtb, "A26176426131", "A26176426132")), INVALID),
-				both("without a major version", card -> card.withMtb(mtb -> replaceStart(mtb, "A26176426131", "A1")), INVALID),
+				both("another major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A26176426132")), INVALID),
+				both("without a major version", () -> cardWithMobileTicketBundle(mtb -> replaceStart(mtb, "A26176426131", "A1")), INVALID),
 				// from an issuer, or with a key, which the verifier has not heard of, while it has keys
-				both("unknown key id", card -> card.withHeader(header -> header.setKid("10:2")), UNKNOWN_ISSUER_KEY),
-				both("unknown issuer", card -> card.withHeader(header -> header.setIid("12")), UNKNOWN_ISSUER_KEY),
+				both("unknown key id", () -> card(CardResources.newBuilder(issuer).withKeyId("10:2").build()), UNKNOWN_ISSUER_KEY),
+				both("unknown issuer", () -> card(CardResources.newBuilder(issuer).withIssuerId("12").build()), UNKNOWN_ISSUER_KEY),
 				// signed by the issuer, but not as in the specification
-				both("alg which MTS1 does not have", card -> card.withHeaderReplacement("ES256", "HS256"), INVALID),
-				both("issuer id which is not a number", card -> card.withHeaderReplacement("ciidb10", "ciidb1x"), INVALID),
-				both("curve which MTS7 does not have", card -> card.withHeaderReplacement("P-256", "P-384"), NON_COMPLIANT_KEY),
-				both("key type which MTS7 does not have", card -> card.withHeaderReplacement("cktybEC", "cktybXX"), NON_COMPLIANT_KEY));
+				both("alg which MTS1 does not have", () -> card(CardResources.newBuilder(issuer).withHeaderReplacement("ES256", "HS256").build()),
+						INVALID),
+				both("issuer id which is not a number",
+						() -> card(CardResources.newBuilder(issuer).withHeaderReplacement("ciidb10", "ciidb1x").build()), INVALID),
+				both("curve which MTS7 does not have", () -> card(CardResources.newBuilder(issuer).withHeaderReplacement("P-256", "P-384").build()),
+						NON_COMPLIANT_KEY),
+				both("key type which MTS7 does not have",
+						() -> card(CardResources.newBuilder(issuer).withHeaderReplacement("cktybEC", "cktybXX").build()), NON_COMPLIANT_KEY));
 	}
 
 	@Test
@@ -285,14 +357,19 @@ public class SabotagedCardTest {
 
 		assertCases(
 				new Case("forged, and lost at the signature",
-						card -> card.withSigner(issuer.impostor()).withInternalAuthenticate(c -> new LostInternalAuthenticate()), LOST,
-						TRUST_CHAIN + suppressed),
+						() -> EmulatedCard.newBuilder(CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build())
+								.withInternalAuthenticate(new LostInternalAuthenticate())
+								.build(),
+						LOST, TRUST_CHAIN + suppressed),
 				new Case("unknown issuer, and lost at the signature",
-						card -> card.withHeader(header -> header.setIid("12")).withInternalAuthenticate(c -> new LostInternalAuthenticate()), LOST,
-						UNKNOWN_ISSUER_KEY + suppressed),
+						() -> EmulatedCard.newBuilder(CardResources.newBuilder(issuer).withIssuerId("12").build())
+								.withInternalAuthenticate(new LostInternalAuthenticate())
+								.build(),
+						LOST, UNKNOWN_ISSUER_KEY + suppressed),
 				new Case("without application identifier, and lost at the signature",
-						card -> card.withSelectApplication(c -> new WithoutApplicationIdentifierSelectApplication())
-								.withInternalAuthenticate(c -> new LostInternalAuthenticate()),
+						() -> card().withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
+								.withInternalAuthenticate(new LostInternalAuthenticate())
+								.build(),
 						LOST, INVALID + suppressed));
 	}
 
@@ -330,7 +407,7 @@ public class SabotagedCardTest {
 				String name = c.name + " on the " + (device ? "device" : "backend");
 
 				// a new card for each way of reading it, with a challenge which is random
-				EmulatedCard card = c.card.apply(EmulatedCard.newBuilder(issuer)).build();
+				EmulatedCard card = c.card.get();
 				Object result = null;
 				for (int read = 1; read <= c.read; read++) {
 					result = device ? readOnDevice(card) : readOnBackend(card);

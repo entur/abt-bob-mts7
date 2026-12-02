@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.security.SecureRandom;
-import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -14,6 +12,7 @@ import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.emulator.CardCommandHandler;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.ClonedInternalAuthenticate;
@@ -54,63 +53,137 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 	}
 
 	/**
-	 * What is wrong with the card itself.
+	 * What is wrong with the card itself: with its certificate, which is among its resources, or with how it signs, which is a handler.
 	 */
 
 	private enum Kind {
-		VALID(null, VERIFIED, () -> EmulatedCard.newBuilder(issuer)),
+		VALID(null, VERIFIED),
 		/** the certificate of a valid card, without its private key: only its signature shows it */
-		CLONED(null, "KeyPairInvalidCardMts7Exception",
-				() -> EmulatedCard.newBuilder(issuer).withInternalAuthenticate(ClonedInternalAuthenticate::new)),
-		FORGED("TrustChainInvalidCardMts7Exception", () -> EmulatedCard.newBuilder(issuer).withSigner(issuer.impostor())),
-		UNKNOWN_ISSUER("UnknownIssuerKeyInvalidCardMts7Exception", () -> EmulatedCard.newBuilder(TestIssuer.ec(12, "12:1"))),
-		NOT_AS_SPECIFIED("NonCompliantIccKeyInvalidCardMts7Exception",
-				() -> EmulatedCard.newBuilder(issuer).withHeaderReplacement("P-256", "P-384"));
+		CLONED(null, "KeyPairInvalidCardMts7Exception") {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withInternalAuthenticate(new ClonedInternalAuthenticate(resources));
+			}
+		},
+		FORGED("TrustChainInvalidCardMts7Exception") {
+			@Override
+			void resources(CardResources.Builder resources) {
+				resources.withSigner(issuer.impostor());
+			}
+		},
+		UNKNOWN_ISSUER("UnknownIssuerKeyInvalidCardMts7Exception") {
+			@Override
+			void resources(CardResources.Builder resources) {
+				resources.withIssuerId("12");
+			}
+		},
+		NOT_AS_SPECIFIED("NonCompliantIccKeyInvalidCardMts7Exception") {
+			@Override
+			void resources(CardResources.Builder resources) {
+				resources.withHeaderReplacement("P-256", "P-384");
+			}
+		};
 
 		/** what the certificate alone shows, or null if it is valid */
 		private final String certificate;
 		/** what happens when the card is read without sabotage */
 		private final String outcome;
-		private final Supplier<EmulatedCard.Builder> builder;
 
-		Kind(String certificate, Supplier<EmulatedCard.Builder> builder) {
-			this(certificate, certificate, builder);
+		Kind(String certificate) {
+			this(certificate, certificate);
 		}
 
-		Kind(String certificate, String outcome, Supplier<EmulatedCard.Builder> builder) {
+		Kind(String certificate, String outcome) {
 			this.certificate = certificate;
 			this.outcome = outcome;
-			this.builder = builder;
+		}
+
+		void resources(CardResources.Builder resources) {
+		}
+
+		void handlers(EmulatedCard.Builder card, CardResources resources) {
 		}
 	}
 
 	/**
-	 * How the card sabotages the reading: with another implementation of a handler than that of a valid card. A sabotage of the signing takes the place of how
-	 * the card would have signed, so a cloned card which sabotages the signing does not show that it is cloned.
+	 * How the card sabotages the reading: with another handler than that of a valid card. A sabotage of the signing takes the place of how the card would
+	 * have signed, so a cloned card which sabotages the signing does not show that it is cloned.
 	 */
 
 	private enum Sabotage {
-		NONE(builder -> builder),
+		NONE,
 		/** before the certificate was read */
-		LOST_AT_APPLICATION_RELATED_DATA(builder -> builder.withSelectApplication(card -> new EmptySelectApplication())
-				.withGetApplicationRelatedData(card -> new LostGetApplicationRelatedData())),
-		LOST_IN_THE_MIDDLE_OF_THE_MTB(builder -> builder.withExtendedLength(false)
-				.withMaximumResponseLength(50)
-				.withGetMobileTicketBundle(card -> new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(card), 2))),
+		LOST_AT_APPLICATION_RELATED_DATA {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withSelectApplication(new EmptySelectApplication()).withGetApplicationRelatedData(new LostGetApplicationRelatedData());
+			}
+		},
+		LOST_IN_THE_MIDDLE_OF_THE_MTB {
+			@Override
+			void resources(CardResources.Builder resources) {
+				// the MTB in parts of 50 bytes
+				resources.withExtendedLength(false).withMaximumResponseLength(50);
+			}
+
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withGetMobileTicketBundle(new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), 2));
+			}
+		},
 		/** after the certificate was read */
-		LOST_AT_SIGNATURE(builder -> builder.withInternalAuthenticate(card -> new LostInternalAuthenticate())),
-		INVALID_APPLICATION_RELATED_DATA_AND_LOST_AT_SIGNATURE(
-				builder -> builder.withSelectApplication(card -> new WithoutApplicationIdentifierSelectApplication())
-						.withInternalAuthenticate(card -> new LostInternalAuthenticate())),
-		WRONG_LENGTH_TO_SIGNATURE(builder -> builder.withInternalAuthenticate(card -> new WrongLengthInternalAuthenticate())),
-		SIGNATURE_NEVER_COMES(builder -> builder.withInternalAuthenticate(card -> new IncompleteInternalAuthenticate())),
-		EMPTY_SIGNATURE(builder -> builder.withInternalAuthenticate(card -> new EmptyInternalAuthenticate()));
+		LOST_AT_SIGNATURE {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withInternalAuthenticate(new LostInternalAuthenticate());
+			}
+		},
+		INVALID_APPLICATION_RELATED_DATA_AND_LOST_AT_SIGNATURE {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withSelectApplication(new WithoutApplicationIdentifierSelectApplication()).withInternalAuthenticate(new LostInternalAuthenticate());
+			}
+		},
+		WRONG_LENGTH_TO_SIGNATURE {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withInternalAuthenticate(new WrongLengthInternalAuthenticate());
+			}
+		},
+		SIGNATURE_NEVER_COMES {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withInternalAuthenticate(new IncompleteInternalAuthenticate());
+			}
+		},
+		EMPTY_SIGNATURE {
+			@Override
+			void handlers(EmulatedCard.Builder card, CardResources resources) {
+				card.withInternalAuthenticate(new EmptyInternalAuthenticate());
+			}
+		};
 
-		private final UnaryOperator<EmulatedCard.Builder> sabotage;
-
-		Sabotage(UnaryOperator<EmulatedCard.Builder> sabotage) {
-			this.sabotage = sabotage;
+		void resources(CardResources.Builder resources) {
 		}
+
+		void handlers(EmulatedCard.Builder card, CardResources resources) {
+		}
+	}
+
+	/**
+	 * Build a card: first its resources, then its handlers, which the sabotage has the last word on.
+	 */
+
+	private static EmulatedCard card(Kind kind, Sabotage sabotage) {
+		CardResources.Builder resourcesBuilder = CardResources.newBuilder(issuer);
+		kind.resources(resourcesBuilder);
+		sabotage.resources(resourcesBuilder);
+		CardResources resources = resourcesBuilder.build();
+
+		EmulatedCard.Builder card = EmulatedCard.newBuilder(resources);
+		kind.handlers(card, resources);
+		sabotage.handlers(card, resources);
+		return card.build();
 	}
 
 	private static String expected(Kind kind, Sabotage sabotage, boolean device) {
@@ -144,7 +217,7 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 
 	private Object read(Kind kind, Sabotage sabotage, boolean device) {
 		// a new card for each read, with a challenge which is random
-		DefaultMts7Card card = new DefaultMts7Card(sabotage.sabotage.apply(kind.builder.get()).build());
+		DefaultMts7Card card = new DefaultMts7Card(card(kind, sabotage));
 		if (device) {
 			return EmulatedCardReader.readOnDevice(card, keys, new SecureRandom(), executor);
 		}
@@ -175,16 +248,17 @@ public class EmulatedCardSabotageTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWithAnotherCertificateTheSecondTime() throws Exception {
 		// the certificate of a valid card the first time it is asked for, and a forged one after that: each read is judged by what was read then
-		byte[] forgedMtb = EmulatedCard.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
+		byte[] forgedMtb = CardResources.newBuilder(issuer).withSigner(issuer.impostor()).build().getMobileTicketBundle();
 
 		// also when the card first rejects the length of the command: asking again with another length is not another read
 		for (boolean retried : new boolean[] { false, true }) {
 			for (boolean device : new boolean[] { false, true }) {
-				EmulatedCard card = EmulatedCard.newBuilder(issuer).withGetMobileTicketBundle(c -> {
-					CardCommandHandler first = new ValidGetMobileTicketBundle(c);
-					return new ChangingGetMobileTicketBundle(retried ? new RetriedGetMobileTicketBundle(first) : first,
-							new ValidGetMobileTicketBundle(() -> forgedMtb, c.getMaximumResponseLength()));
-				}).build();
+				CardResources resources = CardResources.newBuilder(issuer).build();
+				CardCommandHandler first = new ValidGetMobileTicketBundle(resources);
+				EmulatedCard card = EmulatedCard.newBuilder(resources)
+						.withGetMobileTicketBundle(new ChangingGetMobileTicketBundle(retried ? new RetriedGetMobileTicketBundle(first) : first,
+								new ValidGetMobileTicketBundle(resources, forgedMtb)))
+						.build();
 
 				for (int read = 1; read <= 2; read++) {
 					Object result = device ? EmulatedCardReader.readOnDevice(new DefaultMts7Card(card), keys, new SecureRandom(), executor)

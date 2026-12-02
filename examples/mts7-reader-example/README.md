@@ -9,13 +9,23 @@ The tests here are examples of how to read and verify a card: `SabotagedCardTest
 
 The card is an `EmulatedCard` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
 
-The card has a handler for each command which a reader sends. A sabotage is another implementation of that handler, which is set on the builder:
+A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, with a handler for each command which a reader sends. A handler which is not given does what a valid card does; a sabotage is another implementation of that handler. A handler which needs something of the card, such as its key, gets the resources when it is created:
 
 ```java
-EmulatedCard card = EmulatedCard.newBuilder(issuer)
-        .withInternalAuthenticate(c -> new LostInternalAuthenticate())
+CardResources resources = CardResources.newBuilder(issuer).build();
+
+// a card which stops responding when it is asked to sign
+EmulatedCard lost = EmulatedCard.newBuilder(resources)
+        .withInternalAuthenticate(new LostInternalAuthenticate())
+        .build();
+
+// a card which signs with another private key than the one for its certificate
+EmulatedCard cloned = EmulatedCard.newBuilder(resources)
+        .withInternalAuthenticate(new ClonedInternalAuthenticate(resources))
         .build();
 ```
+
+A handler may keep track of what it has been asked, so a handler is for one card.
 
 Each card is read in both of the ways which the library offers: on the backend, where everything is read first and then verified (`VerifyMts7CardFactory`), and on the device, where the card is verified while it is read (`InFlightMts7CardFactory`). The outcome is the same on both, unless the table says otherwise.
 
@@ -86,16 +96,16 @@ The card signs the challenge of the reader.
 
 ### The certificate
 
-What is wrong with the certificate is not a handler, but an option of the builder. These cards answer every command as a valid card does.
+What is wrong with the certificate is not a handler, but among the resources: an option of `CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. A certificate which was changed after it was signed is made by giving the handler which returns the MTB other bytes: `new ValidGetMobileTicketBundle(resources, mtb)`.
 
-| Builder option | The certificate | Outcome |
+| How | The certificate | Outcome |
 | --- | --- | --- |
 | `withSigner(issuer.impostor())` | Signed by someone else than the issuer which it names | `TrustChainInvalidCardMts7Exception` |
-| `withMtb(..)` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
-| `withMtb(..)` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
-| `withMtb(..)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
-| `withHeader(header -> header.setKid(..))` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
-| `withHeader(header -> header.setIid(..))` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
+| `new ValidGetMobileTicketBundle(resources, mtb)` | Changed after it was signed | `TrustChainInvalidCardMts7Exception` |
+| `new ValidGetMobileTicketBundle(resources, mtb)` | An element encoded with a longer length than needed: valid CBOR, but what the issuer signed cannot be reproduced. Anyone can encode a certificate like that | `UnsupportedElementEncodingMts7Exception` |
+| `new ValidGetMobileTicketBundle(resources, mtb)` | Another major version (`v`) than 1, or none. The issuer signature does not cover `v`, so it can be changed in the certificate of a valid card | `InvalidCardMts7Exception` |
+| `withKeyId(..)` | Names a key which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
+| `withIssuerId(..)` | Names an issuer which the verifier has not heard of | `UnknownIssuerKeyInvalidCardMts7Exception` |
 | `withHeaderReplacement("ES256", "HS256")` | Signed by the issuer, with an `alg` which MTS1 does not have | `InvalidCardMts7Exception` |
 | `withHeaderReplacement("ciidb10", "ciidb1x")` | Signed by the issuer, with an issuer id which is not a number | `InvalidCardMts7Exception` |
 | `withHeaderReplacement("P-256", "P-384")` | Signed by the issuer, with a curve which MTS7 does not have | `NonCompliantIccKeyInvalidCardMts7Exception` |

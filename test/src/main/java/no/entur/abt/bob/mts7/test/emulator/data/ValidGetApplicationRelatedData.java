@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.test.emulator.data;
 
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.GetApplicationRelatedData;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
@@ -10,14 +10,14 @@ import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 
 public class ValidGetApplicationRelatedData implements GetApplicationRelatedData {
 
-	private final EmulatedCard card;
+	private final CardResources resources;
 
-	public ValidGetApplicationRelatedData(EmulatedCard card) {
-		this.card = card;
+	public ValidGetApplicationRelatedData(CardResources resources) {
+		this.resources = resources;
 	}
 
 	@Override
 	public byte[] command(byte[] command) {
-		return StatusWords.success(card.getApplicationRelatedData());
+		return StatusWords.success(resources.getApplicationRelatedData());
 	}
 }

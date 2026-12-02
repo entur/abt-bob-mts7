@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.test.emulator.authenticate;
 import java.security.PrivateKey;
 import java.util.Arrays;
 
-import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.test.emulator.StatusWords;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
@@ -17,20 +17,20 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 
 	private static final int CHALLENGE_OFFSET = 5;
 
-	protected final EmulatedCard card;
+	protected final CardResources resources;
 	private final PrivateKey privateKey;
 
-	public SigningInternalAuthenticate(EmulatedCard card) {
-		this(card, card.getPrivateKey());
+	public SigningInternalAuthenticate(CardResources resources) {
+		this(resources, resources.getPrivateKey());
 	}
 
 	/**
-	 * @param card       the card
+	 * @param resources  the resources of the card
 	 * @param privateKey the key to sign with, of the same type as the key pair of the card
 	 */
 
-	protected SigningInternalAuthenticate(EmulatedCard card, PrivateKey privateKey) {
-		this.card = card;
+	protected SigningInternalAuthenticate(CardResources resources, PrivateKey privateKey) {
+		this.resources = resources;
 		this.privateKey = privateKey;
 	}
 
@@ -44,7 +44,7 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 		int length = command.length > 4 ? Math.min(command[4] & 0xFF, command.length - from) : 0;
 		byte[] challenge = Arrays.copyOfRange(command, from, from + length);
 
-		card.countSignature();
-		return TestIssuer.sign(card.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge);
+		resources.countSignature();
+		return TestIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge);
 	}
 }

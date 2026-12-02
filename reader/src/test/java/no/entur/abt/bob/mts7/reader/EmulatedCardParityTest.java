@@ -9,13 +9,14 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
+import no.entur.abt.bob.mts7.test.emulator.CardResources;
 import no.entur.abt.bob.mts7.test.emulator.EmulatedCard;
 import no.entur.abt.bob.mts7.test.emulator.TestIssuer;
 import no.entur.abt.bob.mts7.test.emulator.authenticate.AlwaysWrongLeInternalAuthenticate;
@@ -84,18 +85,18 @@ public class EmulatedCardParityTest extends AbstractTest {
 	}
 
 	/**
-	 * What a card does: the script for the recorded card, and the handlers for the emulated card.
+	 * What a card does: the script for the recorded card, and the emulated card with its handlers, built from its resources.
 	 */
 
 	private static class Scenario {
 		private final String name;
 		private final Script script;
-		private final UnaryOperator<EmulatedCard.Builder> handlers;
+		private final Function<CardResources, EmulatedCard> card;
 
-		Scenario(String name, Script script, UnaryOperator<EmulatedCard.Builder> handlers) {
+		Scenario(String name, Script script, Function<CardResources, EmulatedCard> card) {
 			this.name = name;
 			this.script = script;
-			this.handlers = handlers;
+			this.card = card;
 		}
 	}
 
@@ -169,85 +170,85 @@ public class EmulatedCardParityTest extends AbstractTest {
 	private static List<Scenario> scenarios() {
 		List<Scenario> scenarios = new ArrayList<>();
 
-		scenarios.add(new Scenario("valid", (kind, count) -> null, builder -> builder));
+		scenarios.add(new Scenario("valid", (kind, count) -> null, resources -> EmulatedCard.newBuilder(resources).build()));
 		scenarios.add(new Scenario("MTB: wrong length, then accepts", (kind, count) -> kind == Command.GET_MTB && count == 1 ? WRONG_LENGTH : null,
-				builder -> builder.withGetMobileTicketBundle(card -> new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(card)))));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new RetriedGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources))).build()));
 		scenarios.add(new Scenario("signature: wrong Le, then accepts",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE && count == 1 ? WRONG_LE : null,
-				builder -> builder.withInternalAuthenticate(card -> new RetriedInternalAuthenticate(new SigningInternalAuthenticate(card)))));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new RetriedInternalAuthenticate(new SigningInternalAuthenticate(resources))).build()));
 
 		scenarios.add(new Scenario("MTB: CBOR null", (kind, count) -> answer(kind, Command.GET_MTB, new byte[] { (byte) 0xF6, (byte) 0x90, 0x00 }),
-				builder -> builder.withGetMobileTicketBundle(card -> new NullGetMobileTicketBundle())));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new NullGetMobileTicketBundle()).build()));
 		scenarios.add(new Scenario("MTB: wrong length to every length", (kind, count) -> answer(kind, Command.GET_MTB, WRONG_LENGTH),
-				builder -> builder.withGetMobileTicketBundle(card -> new WrongLengthGetMobileTicketBundle())));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new WrongLengthGetMobileTicketBundle()).build()));
 		byte[] part = Arrays.copyOf(MTB, 102);
 		part[100] = 0x61;
 		part[101] = 0x00;
 		scenarios.add(new Scenario("MTB: more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.GET_MTB ? part : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				builder -> builder.withGetMobileTicketBundle(card -> new IncompleteGetMobileTicketBundle(card.getMobileTicketBundle(), 100))));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new IncompleteGetMobileTicketBundle(resources.getMobileTicketBundle(), 100)).build()));
 		scenarios.add(new Scenario("MTB: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.GET_MTB ? (count == 1 ? WRONG_LE : WRONG_LENGTH) : null,
-				builder -> builder.withGetMobileTicketBundle(card -> new WrongLeGetMobileTicketBundle())));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new WrongLeGetMobileTicketBundle()).build()));
 
 		scenarios.add(new Scenario("signature: more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? MORE : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				builder -> builder.withInternalAuthenticate(card -> new IncompleteInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new IncompleteInternalAuthenticate()).build()));
 		scenarios.add(new Scenario("signature: more, GET RESPONSE asks for a Le, then wrong length",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? MORE
 						: kind == Command.GET_RESPONSE ? (count == 1 ? new byte[] { 0x6C, 0x10 } : WRONG_LENGTH) : null,
-				builder -> builder.withInternalAuthenticate(card -> new IncompleteAskingForLeInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new IncompleteAskingForLeInternalAuthenticate()).build()));
 		scenarios.add(new Scenario("signature: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.INTERNAL_AUTHENTICATE ? (count == 1 ? WRONG_LE : WRONG_LENGTH) : null,
-				builder -> builder.withInternalAuthenticate(card -> new WrongLeInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new WrongLeInternalAuthenticate()).build()));
 		scenarios.add(new Scenario("signature: wrong Le every time", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, WRONG_LE),
-				builder -> builder.withInternalAuthenticate(card -> new AlwaysWrongLeInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new AlwaysWrongLeInternalAuthenticate()).build()));
 		scenarios.add(new Scenario("signature: empty", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, SUCCESS),
-				builder -> builder.withInternalAuthenticate(card -> new EmptyInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new EmptyInternalAuthenticate()).build()));
 
 		scenarios.add(new Scenario("6E: not in SELECT, wrong length to GET DATA",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? SUCCESS : answer(kind, Command.GET_APPLICATION_RELATED_DATA, WRONG_LENGTH),
-				builder -> builder.withSelectApplication(card -> new EmptySelectApplication())
-						.withGetApplicationRelatedData(card -> new WrongLengthGetApplicationRelatedData())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new EmptySelectApplication())
+						.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData()).build()));
 		scenarios.add(new Scenario("6E: not in SELECT, more, but not with any GET RESPONSE",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? SUCCESS
 						: kind == Command.GET_APPLICATION_RELATED_DATA ? MORE : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				builder -> builder.withSelectApplication(card -> new EmptySelectApplication())
-						.withGetApplicationRelatedData(card -> new IncompleteGetApplicationRelatedData())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new EmptySelectApplication())
+						.withGetApplicationRelatedData(new IncompleteGetApplicationRelatedData()).build()));
 
 		for (String select : new String[] { "6400809000", "64026E059000" }) {
 			scenarios.add(new Scenario("SELECT: malformed (" + select + "), made up for by GET DATA",
 					(kind, count) -> answer(kind, Command.SELECT_APPLICATION, hex(select)),
-					builder -> builder.withSelectApplication(card -> new MalformedSelectApplication(hex(select)))));
+					resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new MalformedSelectApplication(hex(select))).build()));
 		}
 
 		scenarios.add(new Scenario("6E without application identifier, then lost at the MTB",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? hex("6E038A01009000") : answer(kind, Command.GET_MTB, LOST),
-				builder -> builder.withSelectApplication(card -> new WithoutApplicationIdentifierSelectApplication())
-						.withGetMobileTicketBundle(card -> new LostGetMobileTicketBundle())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
+						.withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build()));
 		scenarios.add(new Scenario("6E without application identifier, then lost at the signature",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? hex("6E038A01009000") : answer(kind, Command.INTERNAL_AUTHENTICATE, LOST),
-				builder -> builder.withSelectApplication(card -> new WithoutApplicationIdentifierSelectApplication())
-						.withInternalAuthenticate(card -> new LostInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new WithoutApplicationIdentifierSelectApplication())
+						.withInternalAuthenticate(new LostInternalAuthenticate()).build()));
 		scenarios.add(new Scenario("valid, then lost at the MTB", (kind, count) -> answer(kind, Command.GET_MTB, LOST),
-				builder -> builder.withGetMobileTicketBundle(card -> new LostGetMobileTicketBundle())));
+				resources -> EmulatedCard.newBuilder(resources).withGetMobileTicketBundle(new LostGetMobileTicketBundle()).build()));
 		scenarios.add(new Scenario("valid, then lost at the signature", (kind, count) -> answer(kind, Command.INTERNAL_AUTHENTICATE, LOST),
-				builder -> builder.withInternalAuthenticate(card -> new LostInternalAuthenticate())));
+				resources -> EmulatedCard.newBuilder(resources).withInternalAuthenticate(new LostInternalAuthenticate()).build()));
 
 		byte[] selectPart = new byte[18];
 		selectPart[16] = 0x61;
 		selectPart[17] = 0x10;
 		scenarios.add(new Scenario("SELECT: more, but not with any GET RESPONSE; 6E from GET DATA",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? selectPart : answer(kind, Command.GET_RESPONSE, WRONG_LENGTH),
-				builder -> builder.withSelectApplication(card -> new IncompleteSelectApplication())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new IncompleteSelectApplication()).build()));
 		scenarios.add(new Scenario("SELECT: more, but not with any GET RESPONSE; 6E not from GET DATA either",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? selectPart
 						: kind == Command.GET_RESPONSE || kind == Command.GET_APPLICATION_RELATED_DATA ? WRONG_LENGTH : null,
-				builder -> builder.withSelectApplication(card -> new IncompleteSelectApplication())
-						.withGetApplicationRelatedData(card -> new WrongLengthGetApplicationRelatedData())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new IncompleteSelectApplication())
+						.withGetApplicationRelatedData(new WrongLengthGetApplicationRelatedData()).build()));
 		scenarios.add(new Scenario("SELECT: wrong length to the Le asked for",
 				(kind, count) -> kind == Command.SELECT_APPLICATION ? (count == 1 ? new byte[] { 0x6C, 0x10 } : WRONG_LENGTH) : null,
-				builder -> builder.withSelectApplication(card -> new WrongLeSelectApplication())));
+				resources -> EmulatedCard.newBuilder(resources).withSelectApplication(new WrongLeSelectApplication()).build()));
 
 		return scenarios;
 	}
@@ -268,7 +269,7 @@ public class EmulatedCardParityTest extends AbstractTest {
 		for (Scenario scenario : scenarios()) {
 			for (boolean device : new boolean[] { false, true }) {
 				String recorded = EmulatedCardReader.describe(readRecorded(scenario.script, device));
-				String emulated = EmulatedCardReader.describe(readEmulated(scenario.handlers, device));
+				String emulated = EmulatedCardReader.describe(readEmulated(scenario.card, device));
 
 				String row = String.format("%-70s | %-7s | %-70s | %-70s | %s", scenario.name, device ? "device" : "backend", recorded, emulated,
 						recorded.equals(emulated) ? "same" : "DIFFERENT");
@@ -291,8 +292,9 @@ public class EmulatedCardParityTest extends AbstractTest {
 		return EmulatedCardReader.readOnBackend(card, participantPublicKeys, MockRandomFactory.newInstance(new byte[32]));
 	}
 
-	private Object readEmulated(UnaryOperator<EmulatedCard.Builder> handlers, boolean device) {
-		DefaultMts7Card card = new DefaultMts7Card(handlers.apply(EmulatedCard.newBuilder(issuer)).build());
+	private Object readEmulated(Function<CardResources, EmulatedCard> emulated, boolean device) {
+		// the resources of a valid card, and then the card with its handlers
+		DefaultMts7Card card = new DefaultMts7Card(emulated.apply(CardResources.newBuilder(issuer).build()));
 		if (device) {
 			return EmulatedCardReader.readOnDevice(card, issuerKeys, new SecureRandom(), executor);
 		}

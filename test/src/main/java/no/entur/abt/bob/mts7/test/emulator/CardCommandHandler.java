@@ -7,7 +7,8 @@ import java.io.IOException;
  * handler for each command, which either does what a valid card does, or is a sabotage. See the interface of each command for its implementations:
  * {@linkplain SelectApplication}, {@linkplain GetApplicationRelatedData}, {@linkplain GetMobileTicketBundle} and {@linkplain InternalAuthenticate}.
  * <p>
- * A handler belongs to one card, and may keep track of what it has been asked.
+ * A handler which needs something of the card, such as its key or its certificate, gets the {@linkplain CardResources} when it is created. A handler belongs to
+ * one card, and may keep track of what it has been asked.
  */
 
 public interface CardCommandHandler {
