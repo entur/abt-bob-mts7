@@ -6,21 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
-import java.security.spec.ECGenParameterSpec;
 
 import org.junit.jupiter.api.Test;
-
-import com.nimbusds.jose.crypto.impl.ECDSA;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 
-public class IssuerSignatureFactoryTest extends AbstractTest {
+public class IssuerSignatureFactoryTest extends AbstractKeyPairTest {
 
 	private static final byte[] DATA = "the data which was signed".getBytes(StandardCharsets.UTF_8);
 
@@ -31,10 +25,7 @@ public class IssuerSignatureFactoryTest extends AbstractTest {
 
 	@Test
 	public void testEcKey() throws Exception {
-		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-		generator.initialize(new ECGenParameterSpec("secp256r1"));
-		KeyPair keyPair = generator.generateKeyPair();
-		ECPublicKey publicKey = (ECPublicKey) keyPair.getPublic();
+		ECPublicKey publicKey = (ECPublicKey) EC_KEY_PAIR.getPublic();
 
 		// no alg, as in the participant metadata
 		MtbJwkPublic jwk = new MtbJwkPublic().kty("EC")
@@ -48,19 +39,12 @@ public class IssuerSignatureFactoryTest extends AbstractTest {
 		assertEquals(10, issuerPublicKey.getPid());
 		assertEquals("10:ec", issuerPublicKey.getKid());
 
-		Signature signature = Signature.getInstance("SHA256withECDSA");
-		signature.initSign(keyPair.getPrivate());
-		signature.update(DATA);
-
-		assertDoesNotThrow(() -> issuerPublicKey.verify(DATA, ECDSA.transcodeSignatureToConcat(signature.sign(), 64)));
+		assertDoesNotThrow(() -> issuerPublicKey.verify(DATA, signAsIssuer(EC_KEY_PAIR.getPrivate(), DATA)));
 	}
 
 	@Test
 	public void testRsaKey() throws Exception {
-		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-		generator.initialize(2048);
-		KeyPair keyPair = generator.generateKeyPair();
-		RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
+		RSAPublicKey publicKey = (RSAPublicKey) RSA_KEY_PAIR.getPublic();
 
 		MtbJwkPublic jwk = new MtbJwkPublic().kty("RSA")
 				.kid("11:rsa")
@@ -72,11 +56,7 @@ public class IssuerSignatureFactoryTest extends AbstractTest {
 		assertEquals(11, issuerPublicKey.getPid());
 		assertEquals("11:rsa", issuerPublicKey.getKid());
 
-		Signature signature = Signature.getInstance("SHA256withRSA");
-		signature.initSign(keyPair.getPrivate());
-		signature.update(DATA);
-
-		assertDoesNotThrow(() -> issuerPublicKey.verify(DATA, signature.sign()));
+		assertDoesNotThrow(() -> issuerPublicKey.verify(DATA, signAsIssuer(RSA_KEY_PAIR.getPrivate(), DATA)));
 	}
 
 	@Test
