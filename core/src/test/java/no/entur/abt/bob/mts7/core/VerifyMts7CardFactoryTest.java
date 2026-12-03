@@ -289,7 +289,7 @@ public class VerifyMts7CardFactoryTest {
 
 		assertTrue(factory.isTrustUnknownRootKeys());
 		assertThat(verified).isVerifiedWithoutTrustChain();
-		assertTrue(verified.hasThumprint());
+		assertTrue(verified.hasThumbprint());
 		assertArrayEquals(card.getResources().getThumbprint(), verified.getThumbprint());
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(verified.getSerial()));
 	}

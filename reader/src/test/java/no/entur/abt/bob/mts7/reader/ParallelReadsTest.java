@@ -68,7 +68,7 @@ public class ParallelReadsTest extends AbstractTest {
 				assertEquals(trustChain, card.isVerifiedTrustChain(), "trust chain");
 
 				assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
-				assertTrue(card.hasThumprint(), "thumbprint");
+				assertTrue(card.hasThumbprint(), "thumbprint");
 			}
 		});
 

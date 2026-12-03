@@ -569,7 +569,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		LOGGER.info("{}: participant {}, serial {}, thumbprint {}, private key verified {}, trust chain verified {}, signature counter {}, status {}", way,
 				card.getParticipantIdentifier(), serial != null ? new BigInteger(1, serial) : null,
 				thumbprint != null ? Base64.getEncoder().encodeToString(thumbprint) : null, card.isVerifiedPrivateKeyPresent(), card.isVerifiedTrustChain(),
-				card.getSignatureCounter(), card.getLifeCycleStatus());
+				card.getSignatureCounter(), card.getLifecycleStatus());
 	}
 
 	private static class CardExchange implements Mts7Exchange {

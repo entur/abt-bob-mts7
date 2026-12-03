@@ -13,12 +13,12 @@ public class Mts7Card {
 	private byte[] serial;
 
 	private Integer signatureCounter;
-	private LifecycleStatus lifeCycleStatus;
+	private LifecycleStatus lifecycleStatus;
 
 	private int maximumCommandApduLength = -1;
 	private int maximumResponseApduLength = -1;
 
-	public byte[] thumbprint;
+	private byte[] thumbprint;
 
 	public Mts7Card() {
 	}
@@ -37,7 +37,7 @@ public class Mts7Card {
 		this.version = other.version;
 		this.serial = other.serial != null ? other.serial.clone() : null;
 		this.signatureCounter = other.signatureCounter;
-		this.lifeCycleStatus = other.lifeCycleStatus;
+		this.lifecycleStatus = other.lifecycleStatus;
 		this.maximumCommandApduLength = other.maximumCommandApduLength;
 		this.maximumResponseApduLength = other.maximumResponseApduLength;
 		this.thumbprint = other.thumbprint != null ? other.thumbprint.clone() : null;
@@ -67,15 +67,15 @@ public class Mts7Card {
 		this.signatureCounter = signatureCounter;
 	}
 
-	public LifecycleStatus getLifeCycleStatus() {
-		return lifeCycleStatus;
+	public LifecycleStatus getLifecycleStatus() {
+		return lifecycleStatus;
 	}
 
-	public void setLifeCycleStatus(LifecycleStatus lifeCycleStatus) {
-		this.lifeCycleStatus = lifeCycleStatus;
+	public void setLifecycleStatus(LifecycleStatus lifecycleStatus) {
+		this.lifecycleStatus = lifecycleStatus;
 	}
 
-	public Integer getMaximumCommandApduLength() {
+	public int getMaximumCommandApduLength() {
 		return maximumCommandApduLength;
 	}
 
@@ -123,7 +123,7 @@ public class Mts7Card {
 		this.thumbprint = thumbprint;
 	}
 
-	public boolean hasThumprint() {
+	public boolean hasThumbprint() {
 		return thumbprint != null;
 	}
 
@@ -145,7 +145,7 @@ public class Mts7Card {
 		int result = 1;
 		result = prime * result + Arrays.hashCode(serial);
 		result = prime * result + Arrays.hashCode(thumbprint);
-		result = prime * result + Objects.hash(lifeCycleStatus, maximumCommandApduLength, maximumResponseApduLength, participantIdentifier, signatureCounter,
+		result = prime * result + Objects.hash(lifecycleStatus, maximumCommandApduLength, maximumResponseApduLength, participantIdentifier, signatureCounter,
 				verifiedPrivateKeyPresent, verifiedTrustChain, version);
 		return result;
 	}
@@ -159,7 +159,7 @@ public class Mts7Card {
 		if (getClass() != obj.getClass())
 			return false;
 		Mts7Card other = (Mts7Card) obj;
-		return lifeCycleStatus == other.lifeCycleStatus && maximumCommandApduLength == other.maximumCommandApduLength
+		return lifecycleStatus == other.lifecycleStatus && maximumCommandApduLength == other.maximumCommandApduLength
 				&& maximumResponseApduLength == other.maximumResponseApduLength && Objects.equals(participantIdentifier, other.participantIdentifier)
 				&& Arrays.equals(serial, other.serial) && Objects.equals(signatureCounter, other.signatureCounter)
 				&& Arrays.equals(thumbprint, other.thumbprint) && verifiedPrivateKeyPresent == other.verifiedPrivateKeyPresent

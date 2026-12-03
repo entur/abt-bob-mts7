@@ -62,7 +62,7 @@ public class Mts7CardEnricherTest {
 		assertEquals(0x1, card.getVersion());
 
 		assertEquals(0x24, card.getSignatureCounter());
-		assertEquals(LifecycleStatus.NO_INFORMATION_GIVEN, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.NO_INFORMATION_GIVEN, card.getLifecycleStatus());
 
 		assertEquals(0x0105, card.getMaximumCommandApduLength());
 		assertEquals(0x0102, card.getMaximumResponseApduLength());
@@ -85,7 +85,7 @@ public class Mts7CardEnricherTest {
 		Mts7Card card = new Mts7Card();
 		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
-		assertEquals(LifecycleStatus.NO_INFORMATION_GIVEN, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.NO_INFORMATION_GIVEN, card.getLifecycleStatus());
 	}
 
 	@Test
@@ -105,7 +105,7 @@ public class Mts7CardEnricherTest {
 		Mts7Card card = new Mts7Card();
 		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
-		assertEquals(LifecycleStatus.INITIALIZATION, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.INITIALIZATION, card.getLifecycleStatus());
 	}
 
 	@Test
@@ -125,7 +125,7 @@ public class Mts7CardEnricherTest {
 		Mts7Card card = new Mts7Card();
 		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
-		assertEquals(LifecycleStatus.OPERATIONAL, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.OPERATIONAL, card.getLifecycleStatus());
 	}
 
 	@Test
@@ -145,7 +145,7 @@ public class Mts7CardEnricherTest {
 		Mts7Card card = new Mts7Card();
 		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
-		assertEquals(LifecycleStatus.TERMINATION, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.TERMINATION, card.getLifecycleStatus());
 	}
 
 	@Test
@@ -165,7 +165,7 @@ public class Mts7CardEnricherTest {
 		Mts7Card card = new Mts7Card();
 		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
-		assertNull(card.getLifeCycleStatus());
+		assertNull(card.getLifecycleStatus());
 	}
 
 	@Test
@@ -292,7 +292,7 @@ public class Mts7CardEnricherTest {
 
 		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
 		assertNull(card.getSerial());
-		assertEquals(LifecycleStatus.OPERATIONAL, card.getLifeCycleStatus());
+		assertEquals(LifecycleStatus.OPERATIONAL, card.getLifecycleStatus());
 	}
 
 	@Test
@@ -306,7 +306,7 @@ public class Mts7CardEnricherTest {
 				() -> new Mts7CardEnricher().enrichSelectApplicationResponsePayload(card, payload));
 
 		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
-		assertNull(card.getLifeCycleStatus());
+		assertNull(card.getLifecycleStatus());
 	}
 
 	@Test
@@ -712,7 +712,7 @@ public class Mts7CardEnricherTest {
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 		assertEquals(0x000A, card.getParticipantIdentifier());
-		assertNull(card.getLifeCycleStatus());
+		assertNull(card.getLifecycleStatus());
 	}
 
 }

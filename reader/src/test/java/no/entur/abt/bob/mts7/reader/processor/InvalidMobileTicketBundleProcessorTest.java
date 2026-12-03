@@ -67,7 +67,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 				Mts7Card card = process(factory.create(), c);
 
 				assertThat(card).isVerified();
-				assertTrue(card.hasThumprint());
+				assertTrue(card.hasThumbprint());
 			} else {
 				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.trustChain);
 			}
@@ -83,7 +83,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 				Mts7Card card = process(factory.create(), c);
 
 				assertThat(card).isVerifiedWithoutTrustChain();
-				assertTrue(card.hasThumprint());
+				assertTrue(card.hasThumbprint());
 			} else {
 				assertThatRead(() -> process(factory.create(), c)).blamesTheCardOrTheReaderWith(c.keyPair);
 			}

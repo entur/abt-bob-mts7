@@ -136,8 +136,8 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 
 	public Mts7CardAssert hasLifecycleStatus(LifecycleStatus lifecycleStatus) {
 		isNotNull();
-		if (actual.getLifeCycleStatus() != lifecycleStatus) {
-			failWithMessage("Expected lifecycle status %s, but it was %s", lifecycleStatus, actual.getLifeCycleStatus());
+		if (actual.getLifecycleStatus() != lifecycleStatus) {
+			failWithMessage("Expected lifecycle status %s, but it was %s", lifecycleStatus, actual.getLifecycleStatus());
 		}
 		return this;
 	}

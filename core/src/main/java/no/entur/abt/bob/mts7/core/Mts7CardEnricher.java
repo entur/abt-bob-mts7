@@ -365,7 +365,7 @@ public class Mts7CardEnricher {
 					// there is no status byte
 					break;
 				}
-				card.setLifeCycleStatus(LifecycleStatus.parse(data[value] & 0xFF));
+				card.setLifecycleStatus(LifecycleStatus.parse(data[value] & 0xFF));
 				break;
 			}
 			case EXTENDED_LENGTH_INFORMATION: {
