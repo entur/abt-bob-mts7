@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
@@ -529,7 +530,14 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	}
 
 	private byte[] respond(byte[] command) throws IOException {
-		if (CommandApdus.isExtendedLength(command) && !resources.isExtendedLength()) {
+		CommandAPDU apdu;
+		try {
+			apdu = new CommandAPDU(command);
+		} catch (IllegalArgumentException e) {
+			// shorter than a header, or with lengths which do not add up
+			return StatusWords.WRONG_LENGTH;
+		}
+		if (apdu.isExtendedLength() && !resources.isExtendedLength()) {
 			return StatusWords.WRONG_LENGTH;
 		}
 

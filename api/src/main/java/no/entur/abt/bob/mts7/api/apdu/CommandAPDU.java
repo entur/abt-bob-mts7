@@ -495,6 +495,16 @@ public final class CommandAPDU implements java.io.Serializable {
 	}
 
 	/**
+	 * Returns whether the Lc and the Le of this APDU are of the extended form: the byte after the header is 0, and more bytes follow it. It is the encoding
+	 * which counts, not whether Nc or Ne need the extended form: an extended Le of 0x0040 is extended.
+	 *
+	 * @return whether the lengths are of the extended form
+	 */
+	public boolean isExtendedLength() {
+		return apdu.length > 5 && apdu[4] == 0;
+	}
+
+	/**
 	 * Returns a copy of the bytes in this APDU.
 	 *
 	 * @return a copy of the bytes in this APDU.

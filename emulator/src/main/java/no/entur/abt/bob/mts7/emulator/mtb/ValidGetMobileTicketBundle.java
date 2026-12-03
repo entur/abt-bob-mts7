@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.emulator.mtb;
 
-import no.entur.abt.bob.mts7.emulator.CommandApdus;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
@@ -56,7 +56,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	}
 
 	private byte[] next(byte[] command) {
-		int length = Math.min(Math.min(maximumResponseLength, CommandApdus.getNe(command)), current.length - offset);
+		int length = Math.min(Math.min(maximumResponseLength, new CommandAPDU(command).getNe()), current.length - offset);
 		int remaining = current.length - offset - length;
 
 		byte[] part = new byte[length];

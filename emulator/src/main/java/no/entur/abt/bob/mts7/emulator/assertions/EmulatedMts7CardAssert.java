@@ -5,8 +5,8 @@ import java.util.Arrays;
 import org.assertj.core.api.AbstractAssert;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.emulator.CommandApdus;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
@@ -114,9 +114,13 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 			byte[] command = actual.getCommands().get(i);
 			byte[] response = actual.getResponses().get(i);
 
-			// Le is the last byte of a short command, where 0 is 256
-			int ne = CommandApdus.isExtendedLength(command) ? CommandApdus.getNe(command)
-					: (command[command.length - 1] == 0 ? 256 : command[command.length - 1] & 0xFF);
+			int ne;
+			try {
+				ne = new CommandAPDU(command).getNe();
+			} catch (IllegalArgumentException e) {
+				// a malformed command, which the card rejected without data
+				ne = 0;
+			}
 			int data = response.length - StatusWords.SUCCESS.length;
 
 			if (data > ne) {
