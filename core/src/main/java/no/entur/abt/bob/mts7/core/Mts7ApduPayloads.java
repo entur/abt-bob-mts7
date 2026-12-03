@@ -104,28 +104,28 @@ public class Mts7ApduPayloads {
 		return getDataOutput != null;
 	}
 
-	public void setGetDataOutput(byte[] mtb) {
-		this.getDataOutput = mtb;
+	public void setGetDataOutput(byte[] getDataOutput) {
+		this.getDataOutput = getDataOutput;
 	}
 
 	public boolean hasInternalAuthenticateOutput() {
 		return internalAuthenticateOutput != null;
 	}
 
-	public void setInternalAuthenticateOutput(byte[] challengeInput) {
-		this.internalAuthenticateOutput = challengeInput;
+	public void setInternalAuthenticateOutput(byte[] internalAuthenticateOutput) {
+		this.internalAuthenticateOutput = internalAuthenticateOutput;
 	}
 
 	public byte[] getInternalAuthenticateInput() {
 		return internalAuthenticateInput;
 	}
 
-	public void setInternalAuthenticateInput(byte[] challengeOutput) {
-		this.internalAuthenticateInput = challengeOutput;
+	public void setInternalAuthenticateInput(byte[] internalAuthenticateInput) {
+		this.internalAuthenticateInput = internalAuthenticateInput;
 	}
 
-	public void setSelectApplicationOutput(byte[] selectApplicationResponse) {
-		this.selectApplicationOutput = selectApplicationResponse;
+	public void setSelectApplicationOutput(byte[] selectApplicationOutput) {
+		this.selectApplicationOutput = selectApplicationOutput;
 	}
 
 	public byte[] getSelectApplicationOutput() {
