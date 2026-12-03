@@ -236,4 +236,72 @@ public final class ResponseAPDU implements java.io.Serializable {
 	public static boolean isSuccess(byte[] response) {
 		return response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x90 && (response[response.length - 1] & 0xFF) == 0x00;
 	}
+
+	/**
+	 * @return a builder of a response, without data
+	 */
+
+	public static Builder newBuilder() {
+		return new Builder();
+	}
+
+	/**
+	 * Builds a response APDU from its data and its status word.
+	 */
+
+	public static class Builder {
+
+		private byte[] data = new byte[0];
+		private Integer sw1;
+		private Integer sw2;
+
+		private Builder() {
+		}
+
+		/**
+		 * @param data the data of the response, without the status word
+		 * @return this builder
+		 */
+
+		public Builder withData(byte[] data) {
+			this.data = data.clone();
+			return this;
+		}
+
+		/**
+		 * @param sw the status word of two bytes, for example 0x9000
+		 * @return this builder
+		 */
+
+		public Builder withStatusWord(int sw) {
+			return withStatusWord(sw >>> 8, sw & 0xFF);
+		}
+
+		/**
+		 * @param sw1 the first byte of the status word, for example 0x61 (there is more)
+		 * @param sw2 the second byte of the status word, for example how many more bytes there are
+		 * @return this builder
+		 */
+
+		public Builder withStatusWord(int sw1, int sw2) {
+			if (sw1 < 0 || sw1 > 0xFF || sw2 < 0 || sw2 > 0xFF) {
+				throw new IllegalArgumentException("Expected a status word of two bytes, not " + sw1 + " and " + sw2);
+			}
+			this.sw1 = sw1;
+			this.sw2 = sw2;
+			return this;
+		}
+
+		/**
+		 * @return the response APDU
+		 * @throws IllegalStateException if no status word was given
+		 */
+
+		public ResponseAPDU build() {
+			if (sw1 == null) {
+				throw new IllegalStateException("Expected a status word");
+			}
+			return new ResponseAPDU(data, sw1, sw2);
+		}
+	}
 }

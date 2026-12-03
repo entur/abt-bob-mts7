@@ -13,15 +13,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SlowListResponseCard;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.emulator.CommandApduBuilder;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
  * The factory for a card which is verified while it is read, on a device.
@@ -38,9 +38,10 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	private InFlightMts7CardFactory factory;
 
 	// the challenge is all zeroes, see setup()
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandApduBuilder.internalAuthenticate(new byte[32])
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(new byte[32])
 			.withLe(0x00)
-			.build();
+			.build()
+			.getBytes();
 
 	@BeforeAll
 	public static void createIssuer() {

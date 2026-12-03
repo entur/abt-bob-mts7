@@ -1,7 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.api.LifecycleStatus;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,11 +12,13 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.emulator.ApplicationRelatedDataBuilder;
-import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7CardEnricherTest {
@@ -39,7 +39,11 @@ public class Mts7CardEnricherTest {
 				.withLifecycleStatus(0x00)
 				.withExtendedLengthInformation(0x0105, 0x0102)
 				.buildFileManagementData();
-		byte[] response = StatusWords.success(fileManagementData);
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(fileManagementData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 
 		enricher.enrichSelectApplicationResponseApdu(card, response);
 
@@ -65,7 +69,11 @@ public class Mts7CardEnricherTest {
 				.withLifecycleStatus(lifecycleStatus)
 				.withExtendedLengthInformation(0x0105, 0x0102)
 				.buildFileManagementData();
-		byte[] response = StatusWords.success(fileManagementData);
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(fileManagementData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 
 		enricher.enrichSelectApplicationResponseApdu(card, response);
 
@@ -210,7 +218,11 @@ public class Mts7CardEnricherTest {
 		byte[] fileManagementData = new ApplicationRelatedDataBuilder()
 				.withLifecycleStatus(0x00)
 				.buildFileManagementData();
-		byte[] response = StatusWords.success(fileManagementData);
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(fileManagementData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 
 		Mts7Card card = new Mts7Card();
 		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
@@ -227,7 +239,11 @@ public class Mts7CardEnricherTest {
 		byte[] fileManagementData = new ApplicationRelatedDataBuilder()
 				.withApplicationIdentifier(Arrays.copyOf(APPLICATION_IDENTIFIER, 7))
 				.buildFileManagementData();
-		byte[] response = StatusWords.success(fileManagementData);
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(fileManagementData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 
 		Mts7Card card = new Mts7Card();
 		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
@@ -318,8 +334,14 @@ public class Mts7CardEnricherTest {
 				.withApplicationIdentifier(APPLICATION_IDENTIFIER)
 				.build();
 
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(applicationRelatedData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
+
 		Mts7Card card = new Mts7Card();
-		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, StatusWords.success(applicationRelatedData));
+		new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
 
 		assertNotNull(card.getSerial());
 	}
@@ -391,7 +413,11 @@ public class Mts7CardEnricherTest {
 				.withLifecycleStatus(0x00)
 				.withExtendedLengthInformation(0x0105, 0x0102)
 				.buildFileManagementData();
-		byte[] response = StatusWords.success(completeFileManagementData);
+		byte[] response = ResponseAPDU.newBuilder()
+				.withData(completeFileManagementData)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 
 		assertThrows(ArrayIndexOutOfBoundsException.class, () -> enricher.enrichSelectApplicationResponseApdu(new Mts7Card(), response));
 

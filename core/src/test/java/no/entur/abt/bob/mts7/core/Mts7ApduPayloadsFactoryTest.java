@@ -8,12 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
-import no.entur.abt.bob.mts7.emulator.CommandApduBuilder;
-import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -100,9 +99,10 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testSelectOfTheFullApplicationIdentifier() throws Exception {
 		// it starts with the part which MTS7 selects
-		byte[] select = CommandApduBuilder.select(APPLICATION_IDENTIFIER)
+		byte[] select = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, SELECT_APPLICATION_RESPONSE)
@@ -116,7 +116,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testGetDataWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] getDataWithoutLe = CommandApduBuilder.getData(0x7F21).build();
+		byte[] getDataWithoutLe = CommandAPDU.newGetDataBuilder(0x7F21).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -130,7 +130,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testGetResponseWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] getResponseWithoutLe = CommandApduBuilder.getResponse().build();
+		byte[] getResponseWithoutLe = CommandAPDU.newGetResponseBuilder().build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -145,7 +145,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testInternalAuthenticateWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] internalAuthenticateWithoutLe = CommandApduBuilder.internalAuthenticate(CHALLENGE).build();
+		byte[] internalAuthenticateWithoutLe = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -204,7 +204,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	public void testApplicationRelatedDataFromGetData() throws Exception {
 		// the card need not return it in the select application response (MTS7 section 4.1.1)
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
-				.withExchange(SELECT_BOB_COMMAND, StatusWords.SUCCESS)
+				.withExchange(SELECT_BOB_COMMAND, SUCCESS)
 				.withExchange(GET_APPLICATION_RELATED_DATA_COMMAND, APPLICATION_RELATED_DATA_RESPONSE)
 				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
@@ -221,7 +221,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	public void testApplicationRelatedDataNotFoundIsCardProblem() {
 		// the card must have it, when it does not return it in the select application response
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
-				.withExchange(SELECT_BOB_COMMAND, StatusWords.SUCCESS)
+				.withExchange(SELECT_BOB_COMMAND, SUCCESS)
 				.withExchange(GET_APPLICATION_RELATED_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
 				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)

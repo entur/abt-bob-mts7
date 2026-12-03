@@ -25,6 +25,7 @@
 
 package no.entur.abt.bob.mts7.api.apdu;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -545,4 +546,157 @@ public final class CommandAPDU implements java.io.Serializable {
 		parse();
 	}
 
+	/**
+	 * @param cla the class byte CLA
+	 * @param ins the instruction byte INS
+	 * @param p1  the parameter byte P1
+	 * @param p2  the parameter byte P2
+	 * @return a builder of a command with this header, without data and without Le
+	 */
+
+	public static Builder newBuilder(int cla, int ins, int p1, int p2) {
+		return new Builder(cla, ins, p1, p2);
+	}
+
+	/**
+	 * @param applicationIdentifier the application identifier, or the first part of it
+	 * @return a builder of SELECT by application identifier (00 A4 04 00), without Le
+	 */
+
+	public static Builder newSelectBuilder(byte[] applicationIdentifier) {
+		return newBuilder(0x00, 0xA4, 0x04, 0x00).withData(applicationIdentifier);
+	}
+
+	/**
+	 * @param tag the tag of the data object, of one or two bytes, for example 0x7F21 or 0x6E
+	 * @return a builder of GET DATA (00 CA) of the data object, without Le
+	 */
+
+	public static Builder newGetDataBuilder(int tag) {
+		return newBuilder(0x00, 0xCA, tag >>> 8, tag & 0xFF);
+	}
+
+	/**
+	 * @param tag the tag of the data object, of one or two bytes, for example 0x7F21
+	 * @return a builder of GET NEXT DATA (00 CC) of the data object, without Le
+	 */
+
+	public static Builder newGetNextDataBuilder(int tag) {
+		return newBuilder(0x00, 0xCC, tag >>> 8, tag & 0xFF);
+	}
+
+	/**
+	 * @return a builder of GET RESPONSE (00 C0 00 00), without Le
+	 */
+
+	public static Builder newGetResponseBuilder() {
+		return newBuilder(0x00, 0xC0, 0x00, 0x00);
+	}
+
+	/**
+	 * @param challenge the challenge, which MTS7 says is 32 bytes
+	 * @return a builder of INTERNAL AUTHENTICATE (00 88 00 00) with the challenge, without Le
+	 */
+
+	public static Builder newInternalAuthenticateBuilder(byte[] challenge) {
+		return newBuilder(0x00, 0x88, 0x00, 0x00).withData(challenge);
+	}
+
+	/**
+	 * Builds a command APDU from its header, its data and its Le, with the Lc worked out from the data, and the lengths encoded short or extended as asked
+	 * for. Unlike the constructors, which take Ne and choose the extended form only when Ne or Nc need it, the builder takes the Le as it is encoded, and
+	 * uses the extended form when it is asked to.
+	 */
+
+	public static class Builder {
+
+		private final int cla;
+		private final int ins;
+		private final int p1;
+		private final int p2;
+
+		private byte[] data = new byte[0];
+		private Integer le;
+		private boolean extendedLength;
+
+		private Builder(int cla, int ins, int p1, int p2) {
+			this.cla = cla;
+			this.ins = ins;
+			this.p1 = p1;
+			this.p2 = p2;
+		}
+
+		/**
+		 * @param data the data of the command, whose length is the Lc. The command has no Lc if the data is empty, as it is when it is not given.
+		 * @return this builder
+		 */
+
+		public Builder withData(byte[] data) {
+			this.data = data.clone();
+			return this;
+		}
+
+		/**
+		 * The Le as it is encoded, not Ne: one byte, or two with {@linkplain #withExtendedLength()}. Zero asks for as much as there can be: 0x00 for Ne 256,
+		 * and 0x0000 for Ne 65536. Without an Le, Ne is 0.
+		 *
+		 * @param le the Le
+		 * @return this builder
+		 */
+
+		public Builder withLe(int le) {
+			this.le = le;
+			return this;
+		}
+
+		/**
+		 * The Lc and the Le are of extended length: the Lc is 00 and two bytes, and the Le is two bytes, after a 00 if there is no Lc.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withExtendedLength() {
+			this.extendedLength = true;
+			return this;
+		}
+
+		/**
+		 * @return the command APDU
+		 * @throws IllegalStateException if the data or the Le is too long for the length encoding
+		 */
+
+		public CommandAPDU build() {
+			int maximum = extendedLength ? 0xFFFF : 0xFF;
+			if (data.length > maximum) {
+				throw new IllegalStateException("Expected at most " + maximum + " bytes of data, not " + data.length);
+			}
+			if (le != null && (le < 0 || le > maximum)) {
+				throw new IllegalStateException("Expected an Le of at most " + maximum + ", not " + le);
+			}
+
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			out.write(cla);
+			out.write(ins);
+			out.write(p1);
+			out.write(p2);
+			if (data.length > 0) {
+				if (extendedLength) {
+					out.write(0x00);
+					out.write(data.length >>> 8);
+				}
+				out.write(data.length);
+				out.write(data, 0, data.length);
+			}
+			if (le != null) {
+				if (extendedLength) {
+					if (data.length == 0) {
+						out.write(0x00);
+					}
+					out.write(le >>> 8);
+				}
+				out.write(le);
+			}
+			return new CommandAPDU(out.toByteArray());
+		}
+	}
 }

@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
-import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
@@ -96,7 +96,7 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 		// 61xx means that there is more, also with no data in this part of the response
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
-				.withExchange(GET_NEXT_DATA_COMMAND, StatusWords.more(0x00))
+				.withExchange(GET_NEXT_DATA_COMMAND, MORE)
 				.withExchange(GET_RESPONSE_COMMAND, GET_DATA_RESPONSE)
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
 				.build();
@@ -279,10 +279,15 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 	@Test
 	public void testEachMissingResponseHasItsOwnReaderProblem() throws Exception {
 		// neither the rest of the select application response nor the signature was retrieved
+		byte[] wrongLe = ResponseAPDU.newBuilder()
+				.withStatusWord(0x6C, 0x40)
+				.build()
+				.getBytes();
+
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE_FIRST_PART)
 				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
-				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, StatusWords.wrongLe(0x40))
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, wrongLe)
 				.build();
 
 		Mts7ApduPayloads payloads = factory.createCard(exchanges);
@@ -300,9 +305,9 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 		// as many GET RESPONSE commands as the readers in this library send, after which the card is to blame
 		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
-				.withExchange(GET_NEXT_DATA_COMMAND, StatusWords.more(0x00));
+				.withExchange(GET_NEXT_DATA_COMMAND, MORE);
 		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS; i++) {
-			builder.withExchange(GET_RESPONSE_COMMAND, StatusWords.more(0x00));
+			builder.withExchange(GET_RESPONSE_COMMAND, MORE);
 		}
 		Mts7ApduExchanges exchanges = builder
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
@@ -316,9 +321,9 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 		// one GET RESPONSE less than the readers in this library send, so the reader stopped too early
 		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
-				.withExchange(GET_NEXT_DATA_COMMAND, StatusWords.more(0x00));
+				.withExchange(GET_NEXT_DATA_COMMAND, MORE);
 		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
-			builder.withExchange(GET_RESPONSE_COMMAND, StatusWords.more(0x00));
+			builder.withExchange(GET_RESPONSE_COMMAND, MORE);
 		}
 		Mts7ApduExchanges exchanges = builder
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)

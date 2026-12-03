@@ -6,12 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
-import no.entur.abt.bob.mts7.emulator.CommandApduBuilder;
-import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -138,9 +137,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testInternalAuthenticateWithoutChallengeIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[0])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[0])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -155,9 +155,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf16BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[16])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[16])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -172,9 +173,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf31BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[31])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[31])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -189,9 +191,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf33BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[33])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[33])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -206,9 +209,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf64BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[64])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[64])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -223,14 +227,15 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeIsCheckedBeforeTheResponse() {
 		// the card rejects a challenge of the wrong length (wrong length), but that is the fault of the reader
-		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[16])
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[16])
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
 				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
-				.withExchange(command, StatusWords.WRONG_LENGTH)
+				.withExchange(command, WRONG_LENGTH)
 				.build();
 
 		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
@@ -238,7 +243,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 
 	@Test
 	public void testSelectOfAnotherApplicationIsReaderProblem() {
-		byte[] selectOther = CommandApduBuilder.select(ByteArrayHexStringConverter.hexStringToByteArray("A0000000041010")).build();
+		byte[] selectOther = CommandAPDU.newSelectBuilder(ByteArrayHexStringConverter.hexStringToByteArray("A0000000041010")).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(selectOther, FILE_NOT_FOUND)
@@ -252,9 +257,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testRejectedSelectOfTheFullApplicationIdentifierIsReaderProblem() {
 		// only the 6 bytes of the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
-		byte[] select = CommandApduBuilder.select(APPLICATION_IDENTIFIER)
+		byte[] select = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
 				.withLe(0x00)
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, FILE_NOT_FOUND)
@@ -269,12 +275,12 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testInternalAuthenticateWithoutLeIsReaderProblem() {
 		// the card would rightly not return the signature
-		byte[] command = CommandApduBuilder.internalAuthenticate(CHALLENGE).build();
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
 				.withExchange(GET_DATA_COMMAND, GET_DATA_RESPONSE)
-				.withExchange(command, StatusWords.SUCCESS)
+				.withExchange(command, SUCCESS)
 				.build();
 
 		MalformedCardCommandException e = assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
@@ -284,11 +290,11 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testGetDataWithoutLeIsReaderProblem() {
 		// the card would rightly not return the MTB
-		byte[] getDataWithoutLe = CommandApduBuilder.getData(0x7F21).build();
+		byte[] getDataWithoutLe = CommandAPDU.newGetDataBuilder(0x7F21).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
-				.withExchange(getDataWithoutLe, StatusWords.SUCCESS)
+				.withExchange(getDataWithoutLe, SUCCESS)
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
 				.build();
 
@@ -297,9 +303,10 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 
 	@Test
 	public void testGetDataWithDataIsReaderProblem() {
-		byte[] getDataWithData = CommandApduBuilder.getData(0x7F21)
+		byte[] getDataWithData = CommandAPDU.newGetDataBuilder(0x7F21)
 				.withData(new byte[] { 0x01 })
-				.build();
+				.build()
+				.getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -313,12 +320,12 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testGetResponseWithoutLeIsReaderProblem() {
 		// the card says that there was no more, so the rest of the MTB is missing because of the reader, not the card
-		byte[] getResponseWithoutLe = CommandApduBuilder.getResponse().build();
+		byte[] getResponseWithoutLe = CommandAPDU.newGetResponseBuilder().build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
 				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE_FIRST_PART)
-				.withExchange(getResponseWithoutLe, StatusWords.SUCCESS)
+				.withExchange(getResponseWithoutLe, SUCCESS)
 				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
 				.build();
 
