@@ -6,8 +6,8 @@ import org.assertj.core.api.AbstractAssert;
 
 import no.entur.abt.bob.mts7.api.LifecycleStatus;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Assertions on a card which a verifier returned.

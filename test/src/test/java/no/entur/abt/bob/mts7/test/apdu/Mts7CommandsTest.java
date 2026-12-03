@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
  * The builders of the commands of MTS7 give the bytes which tests had written out as hex.

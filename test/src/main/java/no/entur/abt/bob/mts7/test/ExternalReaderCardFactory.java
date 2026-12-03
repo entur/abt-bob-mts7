@@ -12,7 +12,7 @@ import javax.smartcardio.TerminalFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 public class ExternalReaderCardFactory {
 

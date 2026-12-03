@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Test that a single instance of each card factory can be used by several threads at the same time, so that expensive objects can be reused.

@@ -3,10 +3,10 @@ package no.entur.abt.bob.mts7.test.record.bob;
 import java.io.IOException;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.record.AbstractCardRecordingAnalyzer;
 import no.entur.abt.bob.mts7.test.record.CardInvocation;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7CardRecordingAnalyzer extends AbstractCardRecordingAnalyzer {
 

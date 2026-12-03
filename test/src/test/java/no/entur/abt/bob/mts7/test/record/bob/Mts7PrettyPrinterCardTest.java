@@ -8,8 +8,8 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.ListResponseCard;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7PrettyPrinterCardTest {
 

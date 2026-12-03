@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
  * Whether a command is of the extended form, for each of the cases of ISO/IEC 7816-3 section 12.1.3.

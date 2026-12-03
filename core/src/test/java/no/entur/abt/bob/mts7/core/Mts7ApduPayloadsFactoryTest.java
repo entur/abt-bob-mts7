@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Valid reads, which MTB is kept, and the application-related data. Responses in parts, lengths and problems of the reader each have a test class of their

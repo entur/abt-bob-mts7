@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
  * The builder of {@linkplain CommandAPDU} gives the bytes of a command with the encoding which the constructor chooses.

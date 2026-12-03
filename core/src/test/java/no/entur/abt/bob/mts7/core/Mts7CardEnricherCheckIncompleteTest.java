@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.emulator.ApplicationRelatedDataBuilder;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * What {@linkplain Mts7CardEnricher#checkIncomplete(byte[], byte[], boolean)} finds of a card which was not completely read, from the select application

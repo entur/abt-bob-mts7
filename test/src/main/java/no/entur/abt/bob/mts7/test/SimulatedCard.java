@@ -4,10 +4,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.nfc.Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * A simulated MTS7 card which returns the MTB in responses of at most <code>maximumResponseLength</code> bytes (or Ne, if less), and the rest using response

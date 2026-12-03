@@ -1,12 +1,10 @@
-package no.entur.abt.mts7.utils;
+package no.entur.abt.bob.mts7.api.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class ByteArrayHexStringConverterTest {
 

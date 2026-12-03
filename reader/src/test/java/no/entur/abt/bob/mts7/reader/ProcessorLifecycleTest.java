@@ -29,9 +29,11 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
+import no.entur.abt.bob.mts7.api.nfc.Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -44,8 +46,6 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * Tests that the processor threads are not left behind (waiting forever for input which will never arrive), and that the processors fail with the declared

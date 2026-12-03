@@ -16,15 +16,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Test that the issuer signature (i.e. the trust chain) is actually verified: a card is only trusted if its token public key is vouched for by an issuer key we

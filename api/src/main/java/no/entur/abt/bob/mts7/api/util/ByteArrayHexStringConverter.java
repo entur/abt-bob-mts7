@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.utils;
+package no.entur.abt.bob.mts7.api.util;
 
 public class ByteArrayHexStringConverter {
 

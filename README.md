@@ -32,7 +32,7 @@ Select between three approaches:
    * `simple-reader` for online only. It only depends on `api` and `simple-api`, so there is no parsing or crypto in the client.
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
    * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways. See the [example](examples/mts7-reader-example/README.md).
- * On Android, the artifacts need Android 8 (API level 26) or later, and no core library desugaring. The build checks this with Animal Sniffer for `api`, `utils`, `mtb`, `simple-api`, `simple-reader`, `core` and `reader`.
+ * On Android, the artifacts need Android 8 (API level 26) or later, and no core library desugaring. The build checks this with Animal Sniffer for `api`, `mtb`, `simple-api`, `simple-reader`, `core` and `reader`.
  * Implement your own class of type `Mts7Exchange` for talking to the card (`getTagId()` and `transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
 

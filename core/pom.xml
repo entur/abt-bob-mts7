@@ -19,10 +19,6 @@
         </dependency>
         <dependency>
             <groupId>no.entur.abt.bob.mts7</groupId>
-            <artifactId>utils</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>mtb</artifactId>
         </dependency>
         <dependency>

@@ -10,16 +10,16 @@ import java.util.function.Consumer;
 
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
+import no.entur.abt.bob.mts7.api.nfc.Card;
+import no.entur.abt.bob.mts7.emulator.authenticate.InternalAuthenticateBuilder;
+import no.entur.abt.bob.mts7.emulator.data.GetApplicationRelatedDataBuilder;
+import no.entur.abt.bob.mts7.emulator.mtb.GetMobileTicketBundleBuilder;
+import no.entur.abt.bob.mts7.emulator.select.SelectApplicationBuilder;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-import no.entur.abt.bob.mts7.emulator.authenticate.InternalAuthenticateBuilder;
-import no.entur.abt.bob.mts7.emulator.data.GetApplicationRelatedDataBuilder;
-import no.entur.abt.bob.mts7.emulator.mtb.GetMobileTicketBundleBuilder;
-import no.entur.abt.bob.mts7.emulator.select.SelectApplicationBuilder;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain EmulatedMts7CardIssuer}, and it signs the challenge which it gets with its private

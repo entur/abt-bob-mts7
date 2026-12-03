@@ -15,9 +15,10 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.nfc.Card;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -27,7 +28,6 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCard;
 import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 public class ExternalReaderCardFactoryIntegrationTest {
 

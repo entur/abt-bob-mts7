@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.reader;
 
 import java.io.IOException;
 
+import no.entur.abt.bob.mts7.api.nfc.Card;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 public class DefaultMts7Card implements Mts7Exchange {
 

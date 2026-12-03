@@ -3,8 +3,8 @@ package no.entur.abt.bob.mts7.core;
 import java.util.Arrays;
 
 import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * What the tests of {@linkplain Mts7ApduPayloadsFactory} have in common: the commands of a reader, the responses of a card which was recorded, the same

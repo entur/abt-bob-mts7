@@ -43,11 +43,12 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.nfc.Card;
 import no.entur.abt.bob.mts7.core.DefaultVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
@@ -77,7 +78,6 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCard;
 import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * The full suite for a real MTS7 card in a card reader (PC/SC, with javax.smartcardio). It reads the card in every way the library offers, and verifies it with

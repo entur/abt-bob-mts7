@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import no.entur.abt.bob.mts7.utils.nfc.Card;
+import no.entur.abt.bob.mts7.api.nfc.Card;
 
 public class SlowListResponseCard implements Card {
 

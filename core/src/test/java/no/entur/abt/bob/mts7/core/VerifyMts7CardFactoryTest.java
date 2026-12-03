@@ -31,6 +31,7 @@ import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
@@ -48,12 +49,11 @@ import no.entur.abt.bob.mts7.core.pki.jws.ParticipantMetadataJwsParser;
 import no.entur.abt.bob.mts7.core.pki.jws.ParticipantMetadataJwsVerifier;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadataFactory;
-import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
-import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.emulator.ApplicationRelatedDataBuilder;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
  * The card factory which verifies the trust chain (door 2) and the key pair (door 3) of a card.

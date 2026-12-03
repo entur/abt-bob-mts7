@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
@@ -26,7 +27,6 @@ import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Read the Mobile Ticket Bundle from recorded cards (see {@linkplain CardRecordingIntegrationTest}), and check and print the parsed fields.

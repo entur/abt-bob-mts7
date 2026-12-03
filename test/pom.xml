@@ -18,8 +18,12 @@
             <artifactId>api</artifactId>
         </dependency>
         <dependency>
-            <groupId>no.entur.abt.bob.mts7</groupId>
-            <artifactId>utils</artifactId>
+            <groupId>no.entur.tlv</groupId>
+            <artifactId>parser</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>no.entur.tlv</groupId>
+            <artifactId>utilities</artifactId>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

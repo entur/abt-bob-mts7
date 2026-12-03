@@ -84,11 +84,6 @@
             </dependency>
             <dependency>
                 <groupId>no.entur.abt.bob.mts7</groupId>
-                <artifactId>utils</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>no.entur.abt.bob.mts7</groupId>
                 <artifactId>mtb</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -426,7 +421,6 @@
 
     <modules>
         <module>api</module>
-        <module>utils</module>
         <module>mtb</module>
         <module>test</module>
         <module>emulator</module>

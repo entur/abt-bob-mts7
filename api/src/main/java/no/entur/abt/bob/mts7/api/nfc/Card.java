@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.utils.nfc;
+package no.entur.abt.bob.mts7.api.nfc;
 
 import java.io.IOException;
 
