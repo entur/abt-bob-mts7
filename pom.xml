@@ -54,7 +54,7 @@
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <mockito.version>5.25.0</mockito.version>
         <assertj.version>3.27.7</assertj.version>
-        <animal-sniffer-maven-plugin.version>1.28</animal-sniffer-maven-plugin.version>
+        <animal-sniffer-maven-plugin.version>1.29.2</animal-sniffer-maven-plugin.version>
         <gummy-bears.version>0.16.0</gummy-bears.version>
         <nimbus-jose-jwt.version>10.10</nimbus-jose-jwt.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
