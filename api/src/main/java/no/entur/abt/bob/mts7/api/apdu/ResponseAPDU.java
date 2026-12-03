@@ -185,10 +185,6 @@ public final class ResponseAPDU implements java.io.Serializable {
 		return getSW1() == 0x90 && getSW2() == 0x00;
 	}
 
-	public boolean isFailure() {
-		return !isSuccess();
-	}
-
 	public static boolean isSuccess(byte[] response) {
 		return response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x90 && (response[response.length - 1] & 0xFF) == 0x00;
 	}

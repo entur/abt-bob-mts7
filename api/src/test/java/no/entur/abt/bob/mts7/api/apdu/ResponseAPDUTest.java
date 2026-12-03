@@ -22,7 +22,6 @@ public class ResponseAPDUTest {
 				.build();
 
 		assertThat(response.isSuccess()).isTrue();
-		assertThat(response.isFailure()).isFalse();
 	}
 
 	@Test
@@ -32,7 +31,6 @@ public class ResponseAPDUTest {
 				.build();
 
 		assertThat(response.isSuccess()).isTrue();
-		assertThat(response.isFailure()).isFalse();
 	}
 
 	@Test
@@ -47,13 +45,12 @@ public class ResponseAPDUTest {
 	}
 
 	@Test
-	public void testWrongLengthIsFailure() {
+	public void testWrongLengthIsNotSuccess() {
 		ResponseAPDU response = ResponseAPDU.newBuilder()
 				.withStatusWord(0x6700)
 				.build();
 
 		assertThat(response.isSuccess()).isFalse();
-		assertThat(response.isFailure()).isTrue();
 	}
 
 	@Test
