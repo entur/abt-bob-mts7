@@ -8,12 +8,12 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import java.util.Collections;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
-import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 
 /**
  * Deliberately invalid Mobile Ticket Bundles (GET DATA responses), mostly with a field missing from the Issuer Signature Protected Header, and deliberately
@@ -33,6 +33,25 @@ public class InvalidMobileTicketBundles {
 	 */
 
 	public static final String VERIFIED = "VERIFIED";
+
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
+			.withNe(65536)
+			.build()
+			.getBytes();
 
 	/**
 	 * The issuer key (as in the participant metadata) which signed the bundles.
@@ -155,20 +174,17 @@ public class InvalidMobileTicketBundles {
 
 	public Mts7ApduExchanges exchanges(Case c) {
 		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
-		exchanges.add(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, selectApplicationResponseApdu(c));
+		exchanges.add(SELECT_BOB_COMMAND, selectApplicationResponseApdu(c));
 		if (c.applicationRelatedDataResponse != null) {
 			// before the MTB, as the reader sends it
-			exchanges.add(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, c.applicationRelatedDataResponseApdu());
+			exchanges.add(GET_APPLICATION_RELATED_DATA_COMMAND, c.applicationRelatedDataResponseApdu());
 		}
-		exchanges.add(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND, c.getDataResponseApdu());
+		exchanges.add(GET_NEXT_DATA_COMMAND, c.getDataResponseApdu());
 
-		byte[] challenge = challengeBytes();
-		byte[] prefix = Mts7ApduExchangesFactory.INTERNAL_AUTHENTICATE_COMMAND_PREFIX;
-		byte[] postfix = Mts7ApduExchangesFactory.INTERNAL_AUTHENTICATE_COMMAND_POSTFIX;
-		byte[] internalAuthenticate = new byte[prefix.length + challenge.length + postfix.length];
-		System.arraycopy(prefix, 0, internalAuthenticate, 0, prefix.length);
-		System.arraycopy(challenge, 0, internalAuthenticate, prefix.length, challenge.length);
-		System.arraycopy(postfix, 0, internalAuthenticate, prefix.length + challenge.length, postfix.length);
+		byte[] internalAuthenticate = Mts7Commands.newInternalAuthenticateBuilder(challengeBytes())
+				.withNe(256)
+				.build()
+				.getBytes();
 		exchanges.add(internalAuthenticate, internalAuthenticateResponseApdu());
 
 		return exchanges;

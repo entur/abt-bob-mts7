@@ -18,7 +18,6 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
-import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SlowListResponseCard;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
@@ -36,6 +35,25 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	private VerifyKeyPairMts7ProcessorFactory processorFactory;
 
 	private InFlightMts7CardFactory factory;
+
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
+			.withNe(65536)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder()
+			.withNe(65536)
+			.build()
+			.getBytes();
 
 	// the challenge is all zeroes, see setup()
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(new byte[32])
@@ -112,8 +130,8 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 			List<Mts7ApduExchange> exchanges = inflightCard.getMts7ApduExchanges().getExchanges();
 			assertEquals(3, exchanges.size());
 
-			assertArrayEquals(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
-			assertArrayEquals(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
+			assertArrayEquals(SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
+			assertArrayEquals(GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
 			assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND, exchanges.get(2).getCommand());
 
 			// what the card got, and what it returned
@@ -133,7 +151,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		// the application has been selected before the card is handed over, for example to tell an MTS7 card from other cards
-		byte[] selectApplicationResponse = card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
+		byte[] selectApplicationResponse = card.transceive(SELECT_BOB_COMMAND);
 
 		InFlightMts7Card inflightCard = factory.create(card, selectApplicationResponse);
 		try {
@@ -143,9 +161,9 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 			assertEquals(3, exchanges.size());
 			assertThat(card).hasReceivedCommands(3);
 
-			assertArrayEquals(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
+			assertArrayEquals(SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
 			assertArrayEquals(selectApplicationResponse, exchanges.get(0).getResponse());
-			assertArrayEquals(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
+			assertArrayEquals(GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
 			assertArrayEquals(card.getResponses().get(1), exchanges.get(1).getResponse());
 			assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND, exchanges.get(2).getCommand());
 			assertArrayEquals(card.getResponses().get(2), exchanges.get(2).getResponse());
@@ -171,9 +189,9 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 			List<Mts7ApduExchange> exchanges = inflightCard.getMts7ApduExchanges().getExchanges();
 			assertEquals(4, exchanges.size());
 
-			assertArrayEquals(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
-			assertArrayEquals(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
-			assertArrayEquals(Mts7ApduExchangesFactory.GET_RESPONSE_COMMAND, exchanges.get(2).getCommand());
+			assertArrayEquals(SELECT_BOB_COMMAND, exchanges.get(0).getCommand());
+			assertArrayEquals(GET_NEXT_DATA_COMMAND, exchanges.get(1).getCommand());
+			assertArrayEquals(GET_RESPONSE_COMMAND, exchanges.get(2).getCommand());
 			assertArrayEquals(INTERNAL_AUTHENTICATE_COMMAND, exchanges.get(3).getCommand());
 
 			for (int i = 0; i < exchanges.size(); i++) {

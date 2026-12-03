@@ -44,6 +44,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.DefaultVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
@@ -75,6 +76,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.ExternalReaderCard;
 import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
@@ -117,6 +119,15 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static final long CONNECT_PAUSE = 200;
 
 	private static final ExternalReaderCardFactory READER = new ExternalReaderCardFactory();
+
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
 
 	// the root keys from the participant metadata signed by Samtrafiken, verified with its keys
 	private static List<ParticipantMetadata> signedParticipants;
@@ -386,7 +397,7 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	@Test
 	public void selectApplicationSentFirst() throws Exception {
-		Mts7ApduPayloads payloads = read(card -> readAll(card, card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND)));
+		Mts7ApduPayloads payloads = read(card -> readAll(card, card.transceive(SELECT_BOB_COMMAND)));
 		assertVerified("backend, select sent first", new VerifyMts7CardFactory(signedKeys).create(payloads), true);
 
 		assertVerified("device, select sent first", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor), true), true);
@@ -484,7 +495,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory);
 
 		return read(card -> {
-			InFlightMts7Card inFlight = factory.create(card, selectFirst ? card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND) : null);
+			InFlightMts7Card inFlight = factory.create(card, selectFirst ? card.transceive(SELECT_BOB_COMMAND) : null);
 			try {
 				return inFlight.getMts7Card(TIMEOUT);
 			} finally {

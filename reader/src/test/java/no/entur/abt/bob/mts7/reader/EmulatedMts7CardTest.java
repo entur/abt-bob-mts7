@@ -17,27 +17,28 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.reader.DefaultMts7Exchange;
-import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 
 /**
@@ -49,6 +50,25 @@ import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
  */
 
 public class EmulatedMts7CardTest {
+
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
+			.withNe(65536)
+			.build()
+			.getBytes();
 
 	// an issuer which signs with ES256, and one which signs with RS256; the verifier has the keys of both
 	private static EmulatedMts7CardIssuer ecIssuer;
@@ -705,8 +725,8 @@ public class EmulatedMts7CardTest {
 				.build();
 
 		DefaultMts7Exchange exchanges = new DefaultMts7Exchange(card);
-		exchanges.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
-		exchanges.transceive(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND);
+		exchanges.transceive(SELECT_BOB_COMMAND);
+		exchanges.transceive(GET_NEXT_DATA_COMMAND);
 		assertEquals(2, exchanges.getExchanges().size());
 
 		assertThrows(ReaderMts7Exception.class, () -> new Mts7ApduPayloadsFactory().createCard(exchanges));
@@ -721,9 +741,9 @@ public class EmulatedMts7CardTest {
 				.build();
 
 		DefaultMts7Exchange exchanges = new DefaultMts7Exchange(card);
-		exchanges.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND);
-		exchanges.transceive(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND);
-		exchanges.transceive(Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND);
+		exchanges.transceive(SELECT_BOB_COMMAND);
+		exchanges.transceive(GET_APPLICATION_RELATED_DATA_COMMAND);
+		exchanges.transceive(GET_NEXT_DATA_COMMAND);
 		assertEquals(3, exchanges.getExchanges().size());
 
 		assertThrows(ReaderMts7Exception.class, () -> new Mts7ApduPayloadsFactory().createCard(exchanges));
