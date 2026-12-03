@@ -96,15 +96,18 @@ public class InvalidMobileTicketBundleProcessorTest {
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
 		InvalidMobileTicketBundles.Case valid = bundles.getCase("valid");
 
-		ExecutionException trustChain = assertThrows(ExecutionException.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers,
-				new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), valid));
+		VerifyTrustChainMts7ProcessorFactory trustChainFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withExecutor(executor)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
+				new CBORMapper(), thumbprintFactory, executor);
+
+		ExecutionException trustChain = assertThrows(ExecutionException.class, () -> process(trustChainFactory.create(), valid));
 		assertInstanceOf(UnableToConstructThumbprintKeyException.class, trustChain.getCause());
 
-		ExecutionException keyPair = assertThrows(ExecutionException.class,
-				() -> process(
-						new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor)
-								.create(),
-						valid));
+		ExecutionException keyPair = assertThrows(ExecutionException.class, () -> process(keyPairFactory.create(), valid));
 		assertInstanceOf(UnableToConstructThumbprintKeyException.class, keyPair.getCause());
 	}
 
@@ -115,13 +118,16 @@ public class InvalidMobileTicketBundleProcessorTest {
 		ThumbprintFactory thumbprintFactory = cardSideFailingThumbprintFactory();
 		InvalidMobileTicketBundles.Case valid = bundles.getCase("valid");
 
-		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers,
-				new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), valid));
-		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class,
-				() -> process(
-						new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor)
-								.create(),
-						valid));
+		VerifyTrustChainMts7ProcessorFactory trustChainFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withExecutor(executor)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
+				new CBORMapper(), thumbprintFactory, executor);
+
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(trustChainFactory.create(), valid));
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(keyPairFactory.create(), valid));
 	}
 
 	@Test
@@ -130,13 +136,16 @@ public class InvalidMobileTicketBundleProcessorTest {
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
 		InvalidMobileTicketBundles.Case noTpk = bundles.getCase("no tpk");
 
-		assertThrows(InvalidCardMts7Exception.class, () -> process(new VerifyTrustChainMts7ProcessorFactory(issuers, new IccPublicKeyFactory(),
-				new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor).create(), noTpk));
-		assertThrows(InvalidCardMts7Exception.class,
-				() -> process(
-						new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory, executor)
-								.create(),
-						noTpk));
+		VerifyTrustChainMts7ProcessorFactory trustChainFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withExecutor(executor)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
+				new CBORMapper(), thumbprintFactory, executor);
+
+		assertThrows(InvalidCardMts7Exception.class, () -> process(trustChainFactory.create(), noTpk));
+		assertThrows(InvalidCardMts7Exception.class, () -> process(keyPairFactory.create(), noTpk));
 	}
 
 	/**

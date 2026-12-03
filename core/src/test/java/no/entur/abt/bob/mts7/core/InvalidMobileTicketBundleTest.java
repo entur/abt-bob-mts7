@@ -116,12 +116,15 @@ public class InvalidMobileTicketBundleTest {
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
 		Mts7ApduExchanges exchanges = bundles.exchanges(bundles.getCase("valid"));
 
-		assertThrows(UnableToConstructThumbprintKeyException.class,
-				() -> new VerifyMts7CardFactory(issuers, new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
-		assertThrows(UnableToConstructThumbprintKeyException.class,
-				() -> new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
+		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
+				thumbprintFactory);
+
+		assertThrows(UnableToConstructThumbprintKeyException.class, () -> trustChain.create(exchanges));
+		assertThrows(UnableToConstructThumbprintKeyException.class, () -> keyPair.create(exchanges));
 	}
 
 	@Test
@@ -131,12 +134,15 @@ public class InvalidMobileTicketBundleTest {
 		ThumbprintFactory thumbprintFactory = cardSideFailingThumbprintFactory();
 		Mts7ApduExchanges exchanges = bundles.exchanges(bundles.getCase("valid"));
 
-		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(issuers, new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
-		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class,
-				() -> new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
+		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
+				thumbprintFactory);
+
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> trustChain.create(exchanges));
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> keyPair.create(exchanges));
 	}
 
 	@Test
@@ -145,12 +151,15 @@ public class InvalidMobileTicketBundleTest {
 		ThumbprintFactory thumbprintFactory = failingThumbprintFactory();
 		Mts7ApduExchanges exchanges = bundles.exchanges(bundles.getCase("no tpk"));
 
-		assertThrows(InvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(issuers, new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
-		assertThrows(InvalidCardMts7Exception.class,
-				() -> new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(), thumbprintFactory)
-						.create(exchanges));
+		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(issuers)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
+				thumbprintFactory);
+
+		assertThrows(InvalidCardMts7Exception.class, () -> trustChain.create(exchanges));
+		assertThrows(InvalidCardMts7Exception.class, () -> keyPair.create(exchanges));
 	}
 
 	// fails as with a problem with the verifier (the digest algorithm is checked when the factory is created, so this is not expected to happen)

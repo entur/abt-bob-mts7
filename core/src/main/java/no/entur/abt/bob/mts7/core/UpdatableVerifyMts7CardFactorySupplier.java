@@ -359,7 +359,12 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 					.build();
 			// never trust unknown root keys, not even before a set has been loaded. Until then there are no keys, which is not the fault of the card
 			UnknownIssuerKeyPolicy policy = participants != null ? unknownIssuerKeyPolicy : UnknownIssuerKeyPolicy.blameKeys();
-			return new Current(participants, keys, new VerifyMts7CardFactory(keys, provider, policy));
+			VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+					.withParticipantPublicKeys(keys)
+					.withProvider(provider)
+					.withUnknownIssuerKeyPolicy(policy)
+					.build();
+			return new Current(participants, keys, factory);
 		} catch (Exception e) {
 			throw new IllegalStateException("Unable to create issuer keys", e);
 		}

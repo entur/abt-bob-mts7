@@ -233,9 +233,13 @@ public class CardReadingFullSuiteIntegrationTest {
 	public void backendWithoutRootKeys() throws Exception {
 		// only that the card has the private key for the public key in its certificate (door 3), not who issued it
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
+		VerifyMts7CardFactory trusting = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withTrustUnknownRootKeys(true)
+				.build();
 
 		assertVerified("backend, key pair only", new VerifyKeyPairMts7CardFactory().create(payloads), false);
-		assertVerified("backend, trusting unknown root keys", new VerifyMts7CardFactory(noKeys, null, true).create(payloads), false);
+		assertVerified("backend, trusting unknown root keys", trusting.create(payloads), false);
 	}
 
 	@Test
@@ -249,8 +253,11 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertEquals(header.getKid(), keys.getKeyId());
 
 		// the card, for a verifier which is sure of its keys
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(noKeys, null, UnknownIssuerKeyPolicy.blameCard()).create(payloads));
+		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.build();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(payloads));
 	}
 
 	@Test
@@ -265,8 +272,11 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertEquals(Long.parseLong(header.getIid()), card.getIssuerId());
 		assertEquals(header.getKid(), card.getKeyId());
 
-		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class,
-				() -> new VerifyMts7CardFactory(keysOfOthers, null, UnknownIssuerKeyPolicy.blameKeys()).create(payloads));
+		VerifyMts7CardFactory unsure = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keysOfOthers)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.build();
+		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class, () -> unsure.create(payloads));
 		assertEquals(header.getKid(), keys.getKeyId());
 	}
 
@@ -326,9 +336,14 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	@Test
 	public void deviceWithoutRootKeys() throws Exception {
+		VerifyTrustChainMts7ProcessorFactory trusting = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withExecutor(executor)
+				.withTrustUnknownRootKeys(true)
+				.build();
+
 		assertVerified("device, key pair only", readOnDevice(new VerifyKeyPairMts7ProcessorFactory(executor), false), false);
-		assertVerified("device, trusting unknown root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, null, true, executor), false),
-				false);
+		assertVerified("device, trusting unknown root keys", readOnDevice(trusting, false), false);
 	}
 
 	@Test
@@ -337,8 +352,12 @@ public class CardReadingFullSuiteIntegrationTest {
 		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, executor), false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, null, UnknownIssuerKeyPolicy.blameCard(), executor), false));
+		VerifyTrustChainMts7ProcessorFactory sure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withExecutor(executor)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.build();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(sure, false));
 	}
 
 	@Test
@@ -348,8 +367,12 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
 				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, executor), false));
 
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, null, UnknownIssuerKeyPolicy.blameKeys(), executor), false));
+		VerifyTrustChainMts7ProcessorFactory unsure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keysOfOthers)
+				.withExecutor(executor)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.build();
+		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(unsure, false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 	}
 

@@ -58,7 +58,7 @@ A bug, not to be reported as the problem of any side: a `RuntimeException`, such
 
 ## Unknown issuer keys
 
-A card whose issuer key is not among the public keys may be forged, or genuine while the issuer keys are out of date, for example because the participant metadata could not be updated after the issuer started to use a new key. The card alone does not tell, so who is to blame is decided by an `UnknownIssuerKeyPolicy`, which is given to `VerifyMts7CardFactory`, `VerifyTrustChainMts7ProcessorFactory` or `UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(..)`:
+A card whose issuer key is not among the public keys may be forged, or genuine while the issuer keys are out of date, for example because the participant metadata could not be updated after the issuer started to use a new key. The card alone does not tell, so who is to blame is decided by an `UnknownIssuerKeyPolicy`, which is given with `withUnknownIssuerKeyPolicy(..)` to the builder (`newBuilder()`) of `VerifyMts7CardFactory`, `VerifyTrustChainMts7ProcessorFactory` or `UpdatableVerifyMts7CardFactorySupplier`:
 
  * `UnknownIssuerKeyPolicy.blameCardIfKeysLoaded()` (the default): `UnknownIssuerKeyInvalidCardMts7Exception`, unless no issuer keys are loaded at all (`ParticipantPublicKeys.isEmpty()`). A verifier without any keys cannot tell anything about any card, so that is `OutdatedIssuerKeysException`, a problem with the verifier.
  * `UnknownIssuerKeyPolicy.blameCard()`: `UnknownIssuerKeyInvalidCardMts7Exception`, also when no issuer keys are loaded.
@@ -177,7 +177,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | `tpk` is as MTS7 specifies it, but the security provider does not accept it | `UnableToConstructIccKeyException` | | | ✅ |
 | The thumbprint of `tpk` cannot be created, although the key can | `UnableToConstructThumbprintKeyException` | | | ✅ |
 
-With `trustUnknownRootKeys`, a card whose issuer key is not among the issuer keys skips door 2, and the policy is not asked.
+With `withTrustUnknownRootKeys(true)`, a card whose issuer key is not among the issuer keys skips door 2, and the policy is not asked.
 
 Not a problem of any side:
 

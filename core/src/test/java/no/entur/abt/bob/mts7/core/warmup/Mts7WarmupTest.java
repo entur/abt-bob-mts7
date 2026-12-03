@@ -471,8 +471,11 @@ public class Mts7WarmupTest {
 	public void testTheFactoriesWhichAreGivenAreTheOnesWhichAreWarmedUp() throws Exception {
 		CountingEnricher enricher = new CountingEnricher();
 
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), new IccPublicKeyFactory(), enricher,
-				new CBORMapper(), new ThumbprintFactory(null));
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
+				.withEnricher(enricher)
+				.withThumbprintFactory(new ThumbprintFactory(null))
+				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withVerifyFactory(factory).withIterations(4).build().warmUp();
 

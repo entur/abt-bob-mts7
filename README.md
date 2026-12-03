@@ -154,7 +154,7 @@ Implementation:
  * add `reader` artifact
  * Implement your own class of type `Mts7Exchange` for talking to the card
  * Create a `Mts7ProcessorFactory`, which needs an `Executor` for its processors (yours: the library creates no threads, and you shut it down when the application stops):
-   * Most secure: `VerifyTrustChainMts7ProcessorFactory` (requires the public keys of the issuers via `ParticipantPublicKeys`, which you build from the participant metadata, see [signed participant metadata](#signed-participant-metadata); with `trustUnknownRootKeys`, a card whose issuer key is not among them is only checked for the private key, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)) or
+   * Most secure: `VerifyTrustChainMts7ProcessorFactory` (requires the public keys of the issuers via `ParticipantPublicKeys`, which you build from the participant metadata, see [signed participant metadata](#signed-participant-metadata); built with `newBuilder().withTrustUnknownRootKeys(true)`, a card whose issuer key is not among them is only checked for the private key, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)) or
    * Less secure: `VerifyKeyPairMts7ProcessorFactory` (only checks that the card has the private key, not who issued it)
  * Create `InFlightMts7CardFactory` 
  * Create `InFlightMts7Card` from `InFlightMts7CardFactory.create(..)` which contains the `Mts7ApduExchanges`. It is `Closeable`: close it when done (try-with-resources), or the processor keeps waiting for the card (for at most a minute).
@@ -165,7 +165,7 @@ Implementation:
 `getMts7Card(..)` tells whose problem it is when a card is not verified: the card's, the reader's or the verifier's (see [Who is to blame](docs/WHO_IS_TO_BLAME.md) for every problem).
 
  * `InvalidCardMts7Exception` if the card cannot be trusted (a problem on the card side). For the details of such a card, use `LenientMts7CardFactory` (see below).
-   * `TrustChainInvalidCardMts7Exception` (trust chain only) if the card certificate was not signed by a known issuer: the issuer signature is not valid or malformed, its algorithm (`alg` in the header) does not match the issuer key, or the issuer key is not among the public keys (unless the factory was created with `trustUnknownRootKeys`).
+   * `TrustChainInvalidCardMts7Exception` (trust chain only) if the card certificate was not signed by a known issuer: the issuer signature is not valid or malformed, its algorithm (`alg` in the header) does not match the issuer key, or the issuer key is not among the public keys (unless the factory was built with `withTrustUnknownRootKeys(true)`).
      * `UnknownIssuerKeyInvalidCardMts7Exception` (a subclass) if the issuer key is not among the public keys, with `getIssuerId()` and `getKeyId()`, and the `UnknownIssuerKeyPolicy` blames the card (see [Unknown issuer keys](docs/WHO_IS_TO_BLAME.md#unknown-issuer-keys)).
    * `KeyPairInvalidCardMts7Exception` if the card did not prove that it has the private key, as for a cloned card, or its signature is malformed.
    * `NonCompliantIccKeyInvalidCardMts7Exception` if the public key of the card (`tpk` in its certificate) is not as MTS7 specifies it: missing, of a type which is not in MTS7 (EC with P-256, or RSA with a modulus of 2048 bits), or malformed.
@@ -250,7 +250,7 @@ To store the participant metadata, keep the JWS and verify it again when it is l
 ### Offline
 
  * Like above, just don't post anything to the server.
- * Or read the card first and process it afterwards: `Mts7ApduPayloadsFactory` sorts out the responses of the exchanges, and `VerifyMts7CardFactory` verifies the card (`VerifyKeyPairMts7CardFactory` if there are no public keys; with `trustUnknownRootKeys`, a card whose issuer key is not among the public keys is verified like that, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)). For the details of a card which cannot be verified, `LenientMts7ApduPayloadsFactory` and `LenientMts7CardFactory` extract as much as they can, also from a partial read, instead of rejecting it; nothing which they return can be trusted.
+ * Or read the card first and process it afterwards: `Mts7ApduPayloadsFactory` sorts out the responses of the exchanges, and `VerifyMts7CardFactory` verifies the card (`VerifyKeyPairMts7CardFactory` if there are no public keys; built with `newBuilder().withTrustUnknownRootKeys(true)`, a card whose issuer key is not among the public keys is verified like that, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)). For the details of a card which cannot be verified, `LenientMts7ApduPayloadsFactory` and `LenientMts7CardFactory` extract as much as they can, also from a partial read, instead of rejecting it; nothing which they return can be trusted.
 
 <details>
   <summary>Code example</summary>

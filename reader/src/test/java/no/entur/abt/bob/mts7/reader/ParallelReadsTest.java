@@ -98,8 +98,14 @@ public class ParallelReadsTest extends AbstractTest {
 		CBORMapper cborMapper = new CBORMapper();
 		ThumbprintFactory thumbprintFactory = new ThumbprintFactory(null);
 
-		VerifyTrustChainMts7ProcessorFactory processorFactory = new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, iccPublicKeyFactory, enricher,
-				cborMapper, thumbprintFactory, executor);
+		VerifyTrustChainMts7ProcessorFactory processorFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(participantPublicKeys)
+				.withExecutor(executor)
+				.withIccPublicKeyFactory(iccPublicKeyFactory)
+				.withEnricher(enricher)
+				.withCborMapper(cborMapper)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()
 				.withHelpers(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory)

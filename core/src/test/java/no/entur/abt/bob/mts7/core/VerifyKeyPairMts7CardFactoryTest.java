@@ -225,7 +225,10 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	private static Factory[] factories() throws Exception {
 		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory();
 		// the root key of the card is not known, so only door 3 is checked
-		VerifyMts7CardFactory trustChain = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), null, true);
+		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
+				.withTrustUnknownRootKeys(true)
+				.build();
 		return new Factory[] { keyPair::create, trustChain::create };
 	}
 
