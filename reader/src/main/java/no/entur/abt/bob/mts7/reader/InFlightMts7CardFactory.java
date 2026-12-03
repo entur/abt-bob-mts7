@@ -25,11 +25,11 @@ public class InFlightMts7CardFactory {
 	protected final ProcessorMts7ApduExchangesFactory mts7CardInvocationsFactory;
 	protected final Mts7ProcessorFactory processorFactory;
 
-	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory) throws Exception {
+	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory) {
 		this(processorFactory, new SecureRandom());
 	}
 
-	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory, Random random) throws Exception {
+	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory, Random random) {
 		this.processorFactory = processorFactory;
 
 		this.mts7CardInvocationsFactory = new ProcessorMts7ApduExchangesFactory(random);
