@@ -26,8 +26,6 @@ package no.entur.abt.bob.mts7.api.apdu;
  */
 
 import java.util.Arrays;
-import java.util.LinkedList;
-import java.util.List;
 
 /**
  * A response APDU as defined in ISO/IEC 7816-4. It consists of a conditional body and a two byte trailer. This class does not attempt to verify that the APDU
@@ -43,44 +41,6 @@ import java.util.List;
  * @author JSR 268 Expert Group
  */
 public final class ResponseAPDU implements java.io.Serializable {
-
-	// as returned by getSW1() and getSW2(), i.e. unsigned
-	public final static int ADDITIONAL_FRAME = 0xAF;
-	public final static int OK = 0x90;
-
-	public static List<ResponseAPDU> getResponses(byte[] payload, int maxLength, int status) {
-		if (maxLength <= 7) {
-			throw new IllegalArgumentException("Max length must be greater than 7, got " + maxLength);
-		}
-		int chunkLength = maxLength - 7;
-
-		List<ResponseAPDU> results = new LinkedList<>();
-		if (payload.length == 0) {
-			// still one response, with only the status
-			results.add(new ResponseAPDU(payload, 0, 0, status, 0x00));
-			return results;
-		}
-		for (int offset = 0; offset < payload.length; offset += chunkLength) {
-			int limit = Math.min(payload.length, offset + chunkLength);
-			boolean last = limit == payload.length;
-
-			results.add(new ResponseAPDU(payload, offset, limit - offset, status, last ? 0x00 : ADDITIONAL_FRAME));
-		}
-		return results;
-	}
-
-	/**
-	 *
-	 * Split a long payload into multiple responses
-	 *
-	 * @param payload   payload
-	 * @param maxLength max transieve length
-	 * @return list of responses
-	 */
-
-	public static List<ResponseAPDU> getResponses(byte[] payload, int maxLength) {
-		return getResponses(payload, maxLength, OK);
-	}
 
 	private static final long serialVersionUID = 6962744978375594225L;
 
@@ -223,10 +183,6 @@ public final class ResponseAPDU implements java.io.Serializable {
 
 	public boolean isSuccess() {
 		return getSW1() == 0x90 && getSW2() == 0x00;
-	}
-
-	public boolean isContinue() {
-		return getSW1() == 0x90 && getSW2() == 0xAF;
 	}
 
 	public boolean isFailure() {
