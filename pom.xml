@@ -37,7 +37,7 @@
     </scm>
 
     <properties>
-        <bob.openapi.version>3.1.0</bob.openapi.version>
+        <bob.openapi.version>3.2.0</bob.openapi.version>
         <jackson.version>2.23.0</jackson.version>
         <jreleaser-maven-plugin.version>1.27.0</jreleaser-maven-plugin.version>
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
@@ -192,13 +192,6 @@
                 <groupId>no.entur.abt.bob.api</groupId>
                 <artifactId>participant-metadata-model</artifactId>
                 <version>${bob.openapi.version}</version>
-                <exclusions>
-                    <!-- the model classes do not use it, and it is a lot to put on a device -->
-                    <exclusion>
-                        <groupId>org.apache.httpcomponents.client5</groupId>
-                        <artifactId>httpclient5</artifactId>
-                    </exclusion>
-                </exclusions>
             </dependency>
             <dependency>
                 <groupId>no.entur.abt.bob.api</groupId>
