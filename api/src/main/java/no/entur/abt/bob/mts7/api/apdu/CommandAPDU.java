@@ -568,50 +568,6 @@ public final class CommandAPDU implements java.io.Serializable {
 	}
 
 	/**
-	 * @param applicationIdentifier the application identifier, or the first part of it
-	 * @return a builder of SELECT by application identifier (00 A4 04 00), with Ne 0
-	 */
-
-	public static Builder newSelectBuilder(byte[] applicationIdentifier) {
-		return newBuilder(0x00, 0xA4, 0x04, 0x00).withData(applicationIdentifier);
-	}
-
-	/**
-	 * @param tag the tag of the data object, of one or two bytes, for example 0x7F21 or 0x6E
-	 * @return a builder of GET DATA (00 CA) of the data object, with Ne 0
-	 */
-
-	public static Builder newGetDataBuilder(int tag) {
-		return newBuilder(0x00, 0xCA, tag >>> 8, tag & 0xFF);
-	}
-
-	/**
-	 * @param tag the tag of the data object, of one or two bytes, for example 0x7F21
-	 * @return a builder of GET NEXT DATA (00 CC) of the data object, with Ne 0
-	 */
-
-	public static Builder newGetNextDataBuilder(int tag) {
-		return newBuilder(0x00, 0xCC, tag >>> 8, tag & 0xFF);
-	}
-
-	/**
-	 * @return a builder of GET RESPONSE (00 C0 00 00), with Ne 0
-	 */
-
-	public static Builder newGetResponseBuilder() {
-		return newBuilder(0x00, 0xC0, 0x00, 0x00);
-	}
-
-	/**
-	 * @param challenge the challenge, which MTS7 says is 32 bytes
-	 * @return a builder of INTERNAL AUTHENTICATE (00 88 00 00) with the challenge, with Ne 0
-	 */
-
-	public static Builder newInternalAuthenticateBuilder(byte[] challenge) {
-		return newBuilder(0x00, 0x88, 0x00, 0x00).withData(challenge);
-	}
-
-	/**
 	 * Builds a command APDU from its header, its data and Ne, with {@linkplain CommandAPDU#CommandAPDU(int, int, int, int, byte[], int) the constructor},
 	 * which works out the Lc and the Le, and uses the extended form only when Nc is more than 255 or Ne more than 256.
 	 */

@@ -8,12 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
@@ -99,7 +99,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testSelectOfTheFullApplicationIdentifier() throws Exception {
 		// it starts with the part which MTS7 selects
-		byte[] select = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
+		byte[] select = Mts7Commands.newSelectBuilder(APPLICATION_IDENTIFIER)
 				.withNe(256)
 				.build()
 				.getBytes();
@@ -116,7 +116,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testGetDataWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] getDataWithoutLe = CommandAPDU.newGetDataBuilder(0x7F21).build().getBytes();
+		byte[] getDataWithoutLe = Mts7Commands.newGetDataBuilder(0x7F21).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -130,7 +130,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testGetResponseWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] getResponseWithoutLe = CommandAPDU.newGetResponseBuilder().build().getBytes();
+		byte[] getResponseWithoutLe = Mts7Commands.newGetResponseBuilder().build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -145,7 +145,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testInternalAuthenticateWithoutLeWhichTheCardReturnedDataToIsAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] internalAuthenticateWithoutLe = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE).build().getBytes();
+		byte[] internalAuthenticateWithoutLe = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)

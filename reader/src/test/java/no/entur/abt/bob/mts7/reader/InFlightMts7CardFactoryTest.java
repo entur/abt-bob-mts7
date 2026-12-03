@@ -13,13 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SlowListResponseCard;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
@@ -38,7 +38,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	private InFlightMts7CardFactory factory;
 
 	// the challenge is all zeroes, see setup()
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(new byte[32])
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(new byte[32])
 			.withNe(256)
 			.build()
 			.getBytes();

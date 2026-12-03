@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.core;
 
 import java.util.Arrays;
 
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
@@ -22,35 +22,35 @@ public abstract class AbstractMts7ApduPayloadsFactoryTest {
 	protected static final byte[] CHALLENGE = new byte[32];
 
 	// select application without Le, as in MTS7 appendix A
-	protected static final byte[] SELECT_BOB_COMMAND = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).build().getBytes();
+	protected static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).build().getBytes();
 
-	protected static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = CommandAPDU.newGetDataBuilder(0x6E)
+	protected static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
 			.withNe(256)
 			.build()
 			.getBytes();
 
-	protected static final byte[] GET_DATA_COMMAND = CommandAPDU.newGetDataBuilder(0x7F21)
+	protected static final byte[] GET_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x7F21)
 			.withNe(65536)
 			.build()
 			.getBytes();
 
-	protected static final byte[] GET_NEXT_DATA_COMMAND = CommandAPDU.newGetNextDataBuilder(0x7F21)
+	protected static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
 			.withNe(65536)
 			.build()
 			.getBytes();
 
-	protected static final byte[] GET_RESPONSE_COMMAND = CommandAPDU.newGetResponseBuilder()
+	protected static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder()
 			.withNe(65536)
 			.build()
 			.getBytes();
 
-	protected static final byte[] GET_RESPONSE_SHORT_COMMAND = CommandAPDU.newGetResponseBuilder()
+	protected static final byte[] GET_RESPONSE_SHORT_COMMAND = Mts7Commands.newGetResponseBuilder()
 			.withNe(256)
 			.build()
 			.getBytes();
 
 	// internal authenticate command with an all-zeroes challenge
-	protected static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
+	protected static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE)
 			.withNe(256)
 			.build()
 			.getBytes();
