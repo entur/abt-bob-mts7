@@ -1,14 +1,16 @@
 package no.entur.abt.bob.mts7.emulator;
 
+import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
+
 /**
- * The status words which the emulated cards respond with.
+ * The status words which the emulated cards respond with, as responses built with {@linkplain ResponseAPDU#newBuilder()}.
  */
 
 public final class StatusWords {
 
-	public static final byte[] SUCCESS = { (byte) 0x90, 0x00 };
-	public static final byte[] WRONG_LENGTH = { 0x67, 0x00 };
-	public static final byte[] INSTRUCTION_NOT_SUPPORTED = { 0x6D, 0x00 };
+	public static final byte[] SUCCESS = statusWord(0x9000);
+	public static final byte[] WRONG_LENGTH = statusWord(0x6700);
+	public static final byte[] INSTRUCTION_NOT_SUPPORTED = statusWord(0x6D00);
 
 	/**
 	 * @param count the number of bytes which there is more of (61xx), or zero for not saying how many
@@ -16,16 +18,22 @@ public final class StatusWords {
 	 */
 
 	public static byte[] more(int count) {
-		return new byte[] { 0x61, (byte) Math.min(count, 0xFF) };
+		return ResponseAPDU.newBuilder()
+				.withStatusWord(0x61, Math.min(count, 0xFF))
+				.build()
+				.getBytes();
 	}
 
 	/**
-	 * @param le the Le which the card asks for (6Cxx)
+	 * @param le the Le which the card asks for (6Cxx), where 256 is 00
 	 * @return the status word
 	 */
 
 	public static byte[] wrongLe(int le) {
-		return new byte[] { 0x6C, (byte) le };
+		return ResponseAPDU.newBuilder()
+				.withStatusWord(0x6C, le & 0xFF)
+				.build()
+				.getBytes();
 	}
 
 	/**
@@ -70,14 +78,35 @@ public final class StatusWords {
 	 */
 
 	public static byte[] success(byte[] data) {
-		return append(data, SUCCESS);
+		return ResponseAPDU.newBuilder()
+				.withData(data)
+				.withStatusWord(0x9000)
+				.build()
+				.getBytes();
 	}
 
+	/**
+	 * @param data       response data
+	 * @param statusWord the status word, of two bytes
+	 * @return the response APDU: the data, and the status word
+	 */
+
 	public static byte[] append(byte[] data, byte[] statusWord) {
-		byte[] result = new byte[data.length + statusWord.length];
-		System.arraycopy(data, 0, result, 0, data.length);
-		System.arraycopy(statusWord, 0, result, data.length, statusWord.length);
-		return result;
+		if (statusWord.length != 2) {
+			throw new IllegalArgumentException("Expected a status word of two bytes, not " + statusWord.length);
+		}
+		return ResponseAPDU.newBuilder()
+				.withData(data)
+				.withStatusWord(statusWord[0] & 0xFF, statusWord[1] & 0xFF)
+				.build()
+				.getBytes();
+	}
+
+	private static byte[] statusWord(int statusWord) {
+		return ResponseAPDU.newBuilder()
+				.withStatusWord(statusWord)
+				.build()
+				.getBytes();
 	}
 
 	private StatusWords() {
