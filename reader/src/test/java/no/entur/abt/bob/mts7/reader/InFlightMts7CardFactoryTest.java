@@ -19,6 +19,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SlowListResponseCard;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.emulator.CommandApduBuilder;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
@@ -37,8 +38,9 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	private InFlightMts7CardFactory factory;
 
 	// the challenge is all zeroes, see setup()
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = ByteArrayHexStringConverter
-			.hexStringToByteArray("0088000020" + "0000000000000000000000000000000000000000000000000000000000000000" + "00");
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandApduBuilder.internalAuthenticate(new byte[32])
+			.withLe(0x00)
+			.build();
 
 	@BeforeAll
 	public static void createIssuer() {

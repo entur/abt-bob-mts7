@@ -9,8 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
@@ -23,22 +21,34 @@ import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
+import no.entur.abt.bob.mts7.emulator.CommandApduBuilder;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7ApduPayloadsFactoryTest {
 
-	public static final byte[] SELECT_BOB_COMMAND = new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00, 0x06, (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
 
-	public static final byte[] GET_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCA, 0x7F, 0x21, 0x00, 0x00, 0x00 };
+	// the whole application identifier of the recorded card
+	private static final byte[] APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A0000007810101000A0000175F96B61D");
 
-	public static final byte[] GET_NEXT_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00, 0x00, 0x00 };
+	public static final byte[] SELECT_BOB_COMMAND = CommandApduBuilder.select(SELECTED_APPLICATION_IDENTIFIER).build();
 
-	public static final byte[] GET_RESPONSE_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00 };
+	public static final byte[] GET_DATA_COMMAND = CommandApduBuilder.getData(0x7F21)
+			.withExtendedLength()
+			.withLe(0x0000)
+			.build();
 
-	public static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
+	public static final byte[] GET_NEXT_DATA_COMMAND = CommandApduBuilder.getNextData(0x7F21)
+			.withExtendedLength()
+			.withLe(0x0000)
+			.build();
 
-	public static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
+	public static final byte[] GET_RESPONSE_COMMAND = CommandApduBuilder.getResponse()
+			.withExtendedLength()
+			.withLe(0x0000)
+			.build();
 
 	private Mts7ApduPayloadsFactory factory = new Mts7ApduPayloadsFactory();
 
@@ -54,23 +64,25 @@ public class Mts7ApduPayloadsFactoryTest {
 	private static final byte[] CHALLENGE = new byte[32];
 
 	// internal authenticate command with an all-zeroes challenge
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = ByteArrayHexStringConverter
-			.hexStringToByteArray("0088000020" + "0000000000000000000000000000000000000000000000000000000000000000" + "00");
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandApduBuilder.internalAuthenticate(CHALLENGE)
+			.withLe(0x00)
+			.build();
 
 	private static final byte[] NOT_SATISFIED = { (byte) 0x69, (byte) 0x85 };
 
 	private static final byte[] FILE_NOT_FOUND = { (byte) 0x6A, (byte) 0x82 };
 
-	private static final byte[] GET_RESPONSE_SHORT_COMMAND = { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00 };
+	private static final byte[] GET_RESPONSE_SHORT_COMMAND = CommandApduBuilder.getResponse()
+			.withLe(0x00)
+			.build();
 
 	@Test
-	public void testParseSingleDataResponse() throws IOException, Mts7Exception {
+	public void testParseSingleDataResponse() throws Mts7Exception {
 
-		ByteArrayOutputStream bout = new ByteArrayOutputStream(128);
-		bout.write(INTERNAL_AUTHENTICATE_COMMAND_PREFIX);
-		byte[] challenge = ByteArrayHexStringConverter.hexStringToByteArray("0000000000000000000000000000000000000000000000000000000000000000");
-		bout.write(challenge);
-		bout.write(INTERNAL_AUTHENTICATE_COMMAND_POSTFIX);
+		byte[] challenge = new byte[32];
+		byte[] internalAuthenticate = CommandApduBuilder.internalAuthenticate(challenge)
+				.withLe(0x00)
+				.build();
 
 		byte[] selectApplicationResponse = ByteArrayHexStringConverter
 				.hexStringToByteArray("64296E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
@@ -82,7 +94,7 @@ public class Mts7ApduPayloadsFactoryTest {
 		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
 		exchanges.add(SELECT_BOB_COMMAND, selectApplicationResponse);
 		exchanges.add(GET_DATA_COMMAND, getNextDataResponse);
-		exchanges.add(bout.toByteArray(), signatureResponse);
+		exchanges.add(internalAuthenticate, signatureResponse);
 
 		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
@@ -96,13 +108,12 @@ public class Mts7ApduPayloadsFactoryTest {
 	}
 
 	@Test
-	public void testParseMultipleDataResponse() throws IOException, Mts7Exception {
+	public void testParseMultipleDataResponse() throws Mts7Exception {
 
-		ByteArrayOutputStream bout = new ByteArrayOutputStream(128);
-		bout.write(INTERNAL_AUTHENTICATE_COMMAND_PREFIX);
-		byte[] challenge = ByteArrayHexStringConverter.hexStringToByteArray("0000000000000000000000000000000000000000000000000000000000000000");
-		bout.write(challenge);
-		bout.write(INTERNAL_AUTHENTICATE_COMMAND_POSTFIX);
+		byte[] challenge = new byte[32];
+		byte[] internalAuthenticate = CommandApduBuilder.internalAuthenticate(challenge)
+				.withLe(0x00)
+				.build();
 
 		byte[] selectApplicationResponse = ByteArrayHexStringConverter
 				.hexStringToByteArray("64296E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
@@ -148,7 +159,7 @@ public class Mts7ApduPayloadsFactoryTest {
 			offset += length;
 		}
 
-		exchanges.add(bout.toByteArray(), signatureResponse);
+		exchanges.add(internalAuthenticate, signatureResponse);
 
 		assertEquals(6, exchanges.getExchanges().size());
 
@@ -415,15 +426,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	public void testChallengeWhichIsNotASha256HashIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		for (int length : new int[] { 0, 16, 31, 33, 64 }) {
-			StringBuilder hex = new StringBuilder("00880000");
-			if (length > 0) {
-				hex.append(String.format("%02X", length));
-				for (int i = 0; i < length; i++) {
-					hex.append("00");
-				}
-			}
-			hex.append("00");
-			byte[] command = ByteArrayHexStringConverter.hexStringToByteArray(hex.toString());
+			byte[] command = CommandApduBuilder.internalAuthenticate(new byte[length])
+					.withLe(0x00)
+					.build();
 
 			Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 					.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -439,7 +444,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testChallengeIsCheckedBeforeTheResponse() {
 		// the card rejects a challenge of the wrong length (wrong length), but that is the fault of the reader
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000010" + "00000000000000000000000000000000" + "00");
+		byte[] command = CommandApduBuilder.internalAuthenticate(new byte[16])
+				.withLe(0x00)
+				.build();
 		byte[] wrongLength = { 0x67, 0x00 };
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
@@ -469,7 +476,7 @@ public class Mts7ApduPayloadsFactoryTest {
 
 	@Test
 	public void testSelectOfAnotherApplicationIsReaderProblem() {
-		byte[] selectOther = ByteArrayHexStringConverter.hexStringToByteArray("00A4040007A0000000041010");
+		byte[] selectOther = CommandApduBuilder.select(ByteArrayHexStringConverter.hexStringToByteArray("A0000000041010")).build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(selectOther, FILE_NOT_FOUND)
@@ -483,7 +490,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testSelectOfTheFullApplicationIdentifier() throws Exception {
 		// it starts with the part which MTS7 selects
-		byte[] select = ByteArrayHexStringConverter.hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00");
+		byte[] select = CommandApduBuilder.select(APPLICATION_IDENTIFIER)
+				.withLe(0x00)
+				.build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, SELECT_APPLICATION_RESPONSE)
@@ -497,7 +506,7 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testInternalAuthenticateWithoutLeIsReaderProblem() {
 		// the card would rightly not return the signature
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32));
+		byte[] command = CommandApduBuilder.internalAuthenticate(CHALLENGE).build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -511,9 +520,11 @@ public class Mts7ApduPayloadsFactoryTest {
 
 	@Test
 	public void testGetCommandsWithoutLeOrWithDataAreReaderProblem() {
-		byte[] getDataWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00CA7F21");
-		byte[] getDataWithData = ByteArrayHexStringConverter.hexStringToByteArray("00CA7F210101");
-		byte[] getResponseWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00C00000");
+		byte[] getDataWithoutLe = CommandApduBuilder.getData(0x7F21).build();
+		byte[] getDataWithData = CommandApduBuilder.getData(0x7F21)
+				.withData(new byte[] { 0x01 })
+				.build();
+		byte[] getResponseWithoutLe = CommandApduBuilder.getResponse().build();
 
 		Mts7ApduExchanges withGetDataWithoutLe = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -541,9 +552,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testCommandsWithoutLeWhichTheCardReturnedDataToAreAccepted() throws Exception {
 		// the card is then checked like any other, so that a card which is not valid is not reported as a problem with the reader
-		byte[] getDataWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00CA7F21");
-		byte[] getResponseWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("00C00000");
-		byte[] internalAuthenticateWithoutLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32));
+		byte[] getDataWithoutLe = CommandApduBuilder.getData(0x7F21).build();
+		byte[] getResponseWithoutLe = CommandApduBuilder.getResponse().build();
+		byte[] internalAuthenticateWithoutLe = CommandApduBuilder.internalAuthenticate(CHALLENGE).build();
 
 		Mts7ApduExchanges withGetDataWithoutLe = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -574,7 +585,9 @@ public class Mts7ApduPayloadsFactoryTest {
 		// with GET DATA and read the card on, so the card must still be checked.
 		byte[][] parts = split(SELECT_APPLICATION_RESPONSE, 16);
 		byte[] wrongLength = { 0x67, 0x00 };
-		byte[] getApplicationRelatedData = ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00");
+		byte[] getApplicationRelatedData = CommandApduBuilder.getData(0x6E)
+				.withLe(0x00)
+				.build();
 		byte[] applicationRelatedData = ByteArrayHexStringConverter
 				.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
 
@@ -605,7 +618,10 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(applicationRelatedDataRejected));
 
 		// a card which did not say that there is more has not selected the application
-		byte[] extendedSelect = ByteArrayHexStringConverter.hexStringToByteArray("00A40400000006A000000781010000");
+		byte[] extendedSelect = CommandApduBuilder.select(SELECTED_APPLICATION_IDENTIFIER)
+				.withExtendedLength()
+				.withLe(0x0000)
+				.build();
 
 		Mts7ApduExchanges extendedSelectRejected = Mts7ApduExchanges.newBuilder()
 				.withExchange(extendedSelect, wrongLength)
@@ -701,7 +717,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testApplicationRelatedDataFromGetData() throws Exception {
 		// the card need not return it in the select application response (MTS7 section 4.1.1)
-		byte[] getApplicationRelatedData = ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00");
+		byte[] getApplicationRelatedData = CommandApduBuilder.getData(0x6E)
+				.withLe(0x00)
+				.build();
 		byte[] applicationRelatedData = ByteArrayHexStringConverter
 				.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000");
 
@@ -809,7 +827,10 @@ public class Mts7ApduPayloadsFactoryTest {
 		// a card need not support extended length (MTS7 section 3.1.4)
 		byte[] wrongLength = { 0x67, 0x00 };
 		byte[][] parts = split(SIGNATURE_RESPONSE, 32);
-		byte[] extendedInternalAuthenticate = ByteArrayHexStringConverter.hexStringToByteArray("00880000000020" + "00".repeat(32) + "0000");
+		byte[] extendedInternalAuthenticate = CommandApduBuilder.internalAuthenticate(CHALLENGE)
+				.withExtendedLength()
+				.withLe(0x0000)
+				.build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -842,7 +863,9 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(getResponseNotSentAgain));
 
 		// a short Le which is rejected and sent again is not held against the card if it then returns the data
-		byte[] getNextDataShort = { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
+		byte[] getNextDataShort = CommandApduBuilder.getNextData(0x7F21)
+				.withLe(0x00)
+				.build();
 
 		Mts7ApduExchanges shortLeSentAgain = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -858,8 +881,12 @@ public class Mts7ApduPayloadsFactoryTest {
 		// A card which rejects a short Le of 00 as the last thing cannot be read, so it must not get away with blaming the reader for that.
 		byte[] wrongLength = { 0x67, 0x00 };
 		byte[] more = { 0x61, 0x00 };
-		byte[] getNextDataShort = { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
-		byte[] getApplicationRelatedData = ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00");
+		byte[] getNextDataShort = CommandApduBuilder.getNextData(0x7F21)
+				.withLe(0x00)
+				.build();
+		byte[] getApplicationRelatedData = CommandApduBuilder.getData(0x6E)
+				.withLe(0x00)
+				.build();
 		byte[] empty = { (byte) 0x90, 0x00 };
 
 		// the MTB: to every length, and to GET RESPONSE with every length
@@ -922,7 +949,9 @@ public class Mts7ApduPayloadsFactoryTest {
 		// select application with a short Le of 00 (MTS7 section 4.1.1) or without Le (appendix A), and internal authenticate with a short Le of 00 (section
 		// 4.1.4)
 		byte[] wrongLength = { 0x67, 0x00 };
-		byte[] selectWithLe = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A00000078101" + "00");
+		byte[] selectWithLe = CommandApduBuilder.select(SELECTED_APPLICATION_IDENTIFIER)
+				.withLe(0x00)
+				.build();
 
 		Mts7ApduExchanges selectWithoutLeRejected = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, wrongLength)
@@ -946,7 +975,9 @@ public class Mts7ApduPayloadsFactoryTest {
 		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(internalAuthenticateRejected));
 
 		// but not with another Le
-		byte[] selectWithOtherLe = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A00000078101" + "10");
+		byte[] selectWithOtherLe = CommandApduBuilder.select(SELECTED_APPLICATION_IDENTIFIER)
+				.withLe(0x10)
+				.build();
 
 		Mts7ApduExchanges selectWithOtherLeRejected = Mts7ApduExchanges.newBuilder()
 				.withExchange(selectWithOtherLe, wrongLength)
@@ -961,7 +992,9 @@ public class Mts7ApduPayloadsFactoryTest {
 		// the card asks for the exact Le (ISO/IEC 7816-4 section 5.6)
 		int length = SIGNATURE_RESPONSE.length - 2;
 		byte[] wrongLe = { 0x6C, (byte) length };
-		byte[] exactLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32) + String.format("%02X", length));
+		byte[] exactLe = CommandApduBuilder.internalAuthenticate(CHALLENGE)
+				.withLe(length)
+				.build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -1021,7 +1054,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testRejectedSelectOfTheFullApplicationIdentifierIsReaderProblem() {
 		// only the 6 bytes of the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
-		byte[] select = ByteArrayHexStringConverter.hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00");
+		byte[] select = CommandApduBuilder.select(APPLICATION_IDENTIFIER)
+				.withLe(0x00)
+				.build();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, FILE_NOT_FOUND)
@@ -1036,7 +1071,9 @@ public class Mts7ApduPayloadsFactoryTest {
 	@Test
 	public void testRejectedInternalAuthenticateWithShortLeIsReaderProblem() throws Exception {
 		// an Le for less than an RSA signature, which the card may not be able to return its signature within
-		byte[] shortLe = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32) + "40");
+		byte[] shortLe = CommandApduBuilder.internalAuthenticate(CHALLENGE)
+				.withLe(0x40)
+				.build();
 
 		Mts7ApduExchanges shortLeRejected = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
