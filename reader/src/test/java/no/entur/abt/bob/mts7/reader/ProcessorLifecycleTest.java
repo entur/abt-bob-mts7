@@ -32,7 +32,6 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
-import no.entur.abt.bob.mts7.api.nfc.Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
@@ -44,6 +43,7 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
+import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 

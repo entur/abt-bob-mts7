@@ -26,6 +26,11 @@
             <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>simple-reader</artifactId>
         </dependency>
+        <!-- the Card of the test cards, so that the emulated card can be recorded and pretty printed like them -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>test</artifactId>
+        </dependency>
         <!-- the issuer of a card, as participant metadata -->
         <dependency>
             <groupId>no.entur.abt.bob.api</groupId>

@@ -4,8 +4,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
-import no.entur.abt.bob.mts7.api.nfc.Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.test.nfc.Card;
 
 /**
  * Card transceive playback with timing and a few safeguards. By default only the start of each command (CLA and INS) is checked, as some commands depend on

@@ -4,7 +4,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 
-import no.entur.abt.bob.mts7.api.nfc.Card;
+import no.entur.abt.bob.mts7.test.nfc.Card;
 
 /**
  *

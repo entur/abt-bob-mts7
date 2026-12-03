@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
-public class ExternalReaderCard implements no.entur.abt.bob.mts7.api.nfc.Card, Closeable {
+public class ExternalReaderCard implements no.entur.abt.bob.mts7.test.nfc.Card, Closeable {
 
 	private final static Logger LOGGER = LoggerFactory.getLogger(ExternalReaderCard.class);
 
