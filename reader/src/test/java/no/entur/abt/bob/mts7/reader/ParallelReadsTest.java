@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,7 +11,8 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.core.Mts7Card;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -21,7 +23,6 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.test.ListResponseCard;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Test that a single factory (and so the helpers it shares between the processors it creates) can be used by several card readers at the same time, which is
@@ -63,11 +64,11 @@ public class ParallelReadsTest extends AbstractTest {
 			try (InFlightMts7Card inFlightCard = factory.create(new DefaultMts7Card(newCard()), null)) {
 				Mts7Card card = inFlightCard.getMts7Card(0);
 
-				assertTrue(card.isVerifiedPrivateKeyPresent(), "private key");
+				assertThat(card).as("private key").hasVerifiedKeyPair();
 				assertEquals(trustChain, card.isVerifiedTrustChain(), "trust chain");
 
 				assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
-				assertTrue(card.hasThumprint(), "thumbprint");
+				assertTrue(card.hasThumbprint(), "thumbprint");
 			}
 		});
 
@@ -97,8 +98,14 @@ public class ParallelReadsTest extends AbstractTest {
 		CBORMapper cborMapper = new CBORMapper();
 		ThumbprintFactory thumbprintFactory = new ThumbprintFactory(null);
 
-		VerifyTrustChainMts7ProcessorFactory processorFactory = new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, iccPublicKeyFactory, enricher,
-				cborMapper, thumbprintFactory, executor);
+		VerifyTrustChainMts7ProcessorFactory processorFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(participantPublicKeys)
+				.withExecutor(executor)
+				.withIccPublicKeyFactory(iccPublicKeyFactory)
+				.withEnricher(enricher)
+				.withCborMapper(cborMapper)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()
 				.withHelpers(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory)

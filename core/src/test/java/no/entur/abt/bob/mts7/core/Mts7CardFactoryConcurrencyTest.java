@@ -1,10 +1,11 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.util.Arrays;
@@ -16,9 +17,9 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Test that a single instance of each card factory can be used by several threads at the same time, so that expensive objects can be reused.
@@ -39,7 +40,9 @@ public class Mts7CardFactoryConcurrencyTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(new ObjectMapper().readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
+		participantPublicKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(participantMetadata)
+				.build();
 
 		byte[] challenge = ByteArrayHexStringConverter.hexStringToByteArray("0000000000000000000000000000000000000000000000000000000000000000");
 		byte[] selectApplicationResponse = ByteArrayHexStringConverter
@@ -70,14 +73,14 @@ public class Mts7CardFactoryConcurrencyTest {
 	private void assertSharedFactory(CardFactory factory, boolean trustChain) throws Exception {
 		// the correct result, from a single thread
 		Mts7Card expected = factory.create(payloads);
-		assertTrue(expected.isVerifiedPrivateKeyPresent());
+		assertThat(expected).hasVerifiedKeyPair();
 		assertEquals(trustChain, expected.isVerifiedTrustChain());
 		assertNotNull(expected.getThumbprint());
 
 		List<Throwable> failures = ConcurrentRunner.run(THREADS, ITERATIONS, (thread, iteration) -> {
 			Mts7Card card = factory.create(payloads);
 
-			assertTrue(card.isVerifiedPrivateKeyPresent(), "private key");
+			assertThat(card).as("private key").hasVerifiedKeyPair();
 			assertEquals(trustChain, card.isVerifiedTrustChain(), "trust chain");
 
 			assertArrayEquals(expected.getSerial(), card.getSerial(), "serial");

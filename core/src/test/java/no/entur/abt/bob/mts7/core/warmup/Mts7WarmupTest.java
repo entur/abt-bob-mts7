@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core.warmup;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -25,11 +26,12 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
-import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
-import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
@@ -40,7 +42,6 @@ import no.entur.abt.bob.mts7.core.pki.IssuerPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IssuerSignatureFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class Mts7WarmupTest {
 
@@ -74,7 +75,9 @@ public class Mts7WarmupTest {
 
 	@Test
 	public void testWarmUpDoesNotAffectTheResult() throws Exception {
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata()).build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(readParticipantMetadata())
+				.build();
 
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys);
 
@@ -86,8 +89,7 @@ public class Mts7WarmupTest {
 
 		Mts7Card card = factory.create(payloads());
 
-		assertTrue(card.isVerifiedPrivateKeyPresent());
-		assertTrue(card.isVerifiedTrustChain());
+		assertThat(card).isVerified();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(card.getSerial()));
 	}
 
@@ -99,12 +101,14 @@ public class Mts7WarmupTest {
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withKeyPairFactory(keyPair).withLenientFactory(lenient).build().warmUp();
 		assertTrue(result.isSuccess(), result.getFailures().toString());
 
-		assertTrue(keyPair.create(payloads()).isVerifiedPrivateKeyPresent());
-		assertTrue(lenient.create(payloads()).isVerifiedPrivateKeyPresent());
+		assertThat(keyPair.create(payloads())).hasVerifiedKeyPair();
+		assertThat(lenient.create(payloads())).hasVerifiedKeyPair();
 	}
 
 	private ParticipantPublicKeys readKeys(ParticipantMetadata... additional) throws Exception {
-		return ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata(additional)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(readParticipantMetadata(additional))
+				.build();
 	}
 
 	private Mts7Warmup.Builder allFactories() throws Exception {
@@ -467,8 +471,11 @@ public class Mts7WarmupTest {
 	public void testTheFactoriesWhichAreGivenAreTheOnesWhichAreWarmedUp() throws Exception {
 		CountingEnricher enricher = new CountingEnricher();
 
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), new IccPublicKeyFactory(), enricher,
-				new CBORMapper(), new ThumbprintFactory(null));
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
+				.withEnricher(enricher)
+				.withThumbprintFactory(new ThumbprintFactory(null))
+				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withVerifyFactory(factory).withIterations(4).build().warmUp();
 

@@ -5,11 +5,11 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Random;
 
-import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
-import no.entur.abt.bob.mts7.api.MalformedCardResponseException;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.api.UnableToSelectApplicationException;
-import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
+import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
@@ -18,26 +18,25 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
  * Factory which issues commands to an MTS7 card and collects the responses without analyzing anything more than the response codes.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
- * readers. The command constants are shared, so they must not be modified.
- * 
+ * readers.
+ *
  */
 
 public class Mts7ApduExchangesFactory {
 
 	// with Le, so that a card which can returns its File Management Data (MTS7 section 4.1.1)
-	public static final byte[] SELECT_BOB_COMMAND = new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00, 0x06, (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x00 };
+	private static final byte[] SELECT_BOB_COMMAND = new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00, 0x06, (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x00 };
 	// GET DATA of the application-related data (6E), for a card whose select application response does not have it (MTS7 section 4.1.1)
-	public static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCA, 0x00, 0x6E, 0x00 };
-	public static final byte[] GET_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCA, 0x7F, 0x21, 0x00, 0x00, 0x00 };
-	public static final byte[] GET_NEXT_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00, 0x00, 0x00 };
-	public static final byte[] GET_RESPONSE_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00 };
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCA, 0x00, 0x6E, 0x00 };
+	private static final byte[] GET_NEXT_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00, 0x00, 0x00 };
+	private static final byte[] GET_RESPONSE_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
 	// Extended length support is optional for the PICC (MTS7 section 3.1.4), and a PICC which does not support it rejects a command with an extended Le
 	// with 6700 (wrong length). Then the command is repeated with a short Le (0x00, i.e. up to 256 bytes), relying on response chaining (MTS7 section 2.1).
-	public static final byte[] GET_NEXT_DATA_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
-	public static final byte[] GET_RESPONSE_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00 };
-	public static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
-	public static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
+	private static final byte[] GET_NEXT_DATA_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
+	private static final byte[] GET_RESPONSE_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00 };
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
 
 	/**
 	 * The maximum number of GET RESPONSE commands for a single command. A card which keeps saying that there is more data must not keep the reader busy
@@ -68,8 +67,8 @@ public class Mts7ApduExchangesFactory {
 	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
 	 * @return the exchanges
 	 * @throws IOException   if the card cannot be reached
-	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.InvalidCardMts7Exception}, a problem on the card
-	 *                       side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.ReaderMts7Exception}, a problem with the
+	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the card
+	 *                       side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception}, a problem with the
 	 *                       reader)
 	 */
 

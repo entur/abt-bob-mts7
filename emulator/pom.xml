@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>no.entur.abt.bob.mts7</groupId>
+        <artifactId>mts7-parent</artifactId>
+        <version>0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>emulator</artifactId>
+    <packaging>jar</packaging>
+    <name>MTS7 card emulator</name>
+    <description>An emulated MTS7 card, which can be made to be forged, cloned, or to sabotage the reading, with AssertJ assertions on it</description>
+    <url>https://github.com/entur/abt-bob-mts7</url>
+    <dependencies>
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>mtb</artifactId>
+        </dependency>
+        <!-- for reading the card, and the card model which a verifier returns -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>simple-reader</artifactId>
+        </dependency>
+        <!-- the Card of the test cards, so that the emulated card can be recorded and pretty printed like them -->
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>test</artifactId>
+        </dependency>
+        <!-- the issuer of a card, as participant metadata -->
+        <dependency>
+            <groupId>no.entur.abt.bob.api</groupId>
+            <artifactId>participant-metadata-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-cbor</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

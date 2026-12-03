@@ -19,10 +19,6 @@
         </dependency>
         <dependency>
             <groupId>no.entur.abt.bob.mts7</groupId>
-            <artifactId>utils</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>mtb</artifactId>
         </dependency>
         <dependency>
@@ -59,5 +55,18 @@
             <artifactId>test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>emulator</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>animal-sniffer-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

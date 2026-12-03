@@ -11,9 +11,9 @@ import javax.smartcardio.CardException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
-public class ExternalReaderCard implements no.entur.abt.bob.mts7.utils.nfc.Card, Closeable {
+public class ExternalReaderCard implements no.entur.abt.bob.mts7.test.nfc.Card, Closeable {
 
 	private final static Logger LOGGER = LoggerFactory.getLogger(ExternalReaderCard.class);
 

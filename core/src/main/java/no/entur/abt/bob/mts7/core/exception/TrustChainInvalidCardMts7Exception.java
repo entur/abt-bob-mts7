@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 
 /**
  * The certificate of the card was not signed by a known issuer (door 2): the issuer key is unknown (the subclass

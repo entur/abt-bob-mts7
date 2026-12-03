@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 
 /**
  * The card did not prove that it has the private key for the public key in its certificate (door 3), for example because it is a clone.

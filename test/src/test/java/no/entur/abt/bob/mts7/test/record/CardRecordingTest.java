@@ -10,8 +10,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class CardRecordingTest {
 

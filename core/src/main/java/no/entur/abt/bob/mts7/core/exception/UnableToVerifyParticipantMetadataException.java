@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 
 public class UnableToVerifyParticipantMetadataException extends Mts7Exception {
 

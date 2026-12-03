@@ -14,9 +14,9 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.MappingJsonFactory;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.utils.ResponseApduStatusCodes;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.test.ResponseApduStatusCodes;
+import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.tlv.utils.TlvPrettyPrinter;
 
 /**
@@ -26,7 +26,7 @@ import no.entur.tlv.utils.TlvPrettyPrinter;
  * Attempts to minimize number of log statements.
  */
 
-public class Mts7PrettyPrinterCard implements no.entur.abt.bob.mts7.utils.nfc.Card, Closeable {
+public class Mts7PrettyPrinterCard implements no.entur.abt.bob.mts7.test.nfc.Card, Closeable {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Mts7PrettyPrinterCard.class);
 

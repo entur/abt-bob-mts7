@@ -15,10 +15,6 @@
     <dependencies>
         <dependency>
             <groupId>no.entur.abt.bob.mts7</groupId>
-            <artifactId>utils</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>api</artifactId>
         </dependency>
         <dependency>
@@ -45,6 +41,16 @@
         <dependency>
             <groupId>no.entur.abt.bob.mts7</groupId>
             <artifactId>test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>no.entur.abt.bob.mts7</groupId>
+            <artifactId>emulator</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- for reading the card as a device does, verifying it as it is read -->

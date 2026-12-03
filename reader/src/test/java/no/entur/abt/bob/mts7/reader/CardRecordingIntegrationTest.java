@@ -11,9 +11,10 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
@@ -23,7 +24,6 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
 import no.entur.abt.bob.mts7.test.record.CardInvocationRecorderCard;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Record a card using a connected card reader, for playback in the tests:
@@ -79,15 +79,19 @@ public class CardRecordingIntegrationTest {
 				name = "participant-" + mts7Card.getParticipantIdentifier() + "-" + ByteArrayHexStringConverter.toHexString(mts7Card.getSerial());
 			}
 
-			RECORDINGS.mkdirs();
-			File file = new File(RECORDINGS, name + ".json");
-			if (file.exists() && !overwrite) {
-				fail("Recording " + file + " already exists; use -Doverwrite=true to replace it");
-			}
-			new CardRecordingFactory().write(randomValue, LocalDateTime.now(), card, file);
+			boolean save = true;
 
-			System.out
-					.println("Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
+			if (save) {
+				RECORDINGS.mkdirs();
+				File file = new File(RECORDINGS, name + ".json");
+				if (file.exists() && !overwrite) {
+					fail("Recording " + file + " already exists; use -Doverwrite=true to replace it");
+				}
+				new CardRecordingFactory().write(randomValue, LocalDateTime.now(), card, file);
+
+				System.out
+						.println("Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
+			}
 		}
 	}
 

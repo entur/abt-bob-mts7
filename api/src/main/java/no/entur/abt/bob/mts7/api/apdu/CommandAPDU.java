@@ -495,6 +495,16 @@ public final class CommandAPDU implements java.io.Serializable {
 	}
 
 	/**
+	 * Returns whether the Lc and the Le of this APDU are of the extended form: the byte after the header is 0, and more bytes follow it. It is the encoding
+	 * which counts, not whether Nc or Ne need the extended form: an extended Le of 0x0040 is extended.
+	 *
+	 * @return whether the lengths are of the extended form
+	 */
+	public boolean isExtendedLength() {
+		return apdu.length > 5 && apdu[4] == 0;
+	}
+
+	/**
 	 * Returns a copy of the bytes in this APDU.
 	 *
 	 * @return a copy of the bytes in this APDU.
@@ -545,4 +555,70 @@ public final class CommandAPDU implements java.io.Serializable {
 		parse();
 	}
 
+	/**
+	 * @param cla the class byte CLA
+	 * @param ins the instruction byte INS
+	 * @param p1  the parameter byte P1
+	 * @param p2  the parameter byte P2
+	 * @return a builder of a command with this header, without data, and with Ne 0
+	 */
+
+	public static Builder newBuilder(int cla, int ins, int p1, int p2) {
+		return new Builder(cla, ins, p1, p2);
+	}
+
+	/**
+	 * Builds a command APDU from its header, its data and Ne, with {@linkplain CommandAPDU#CommandAPDU(int, int, int, int, byte[], int) the constructor},
+	 * which works out the Lc and the Le, and uses the extended form only when Nc is more than 255 or Ne more than 256.
+	 */
+
+	public static class Builder {
+
+		private final int cla;
+		private final int ins;
+		private final int p1;
+		private final int p2;
+
+		private byte[] data;
+		private int ne;
+
+		private Builder(int cla, int ins, int p1, int p2) {
+			this.cla = cla;
+			this.ins = ins;
+			this.p1 = p1;
+			this.p2 = p2;
+		}
+
+		/**
+		 * @param data the data of the command, whose length is Nc. The command has no Lc if the data is empty, as it is when it is not given.
+		 * @return this builder
+		 */
+
+		public Builder withData(byte[] data) {
+			this.data = data;
+			return this;
+		}
+
+		/**
+		 * The maximum number of bytes of data which the command asks for (Ne), not its encoded form (Le), as for the constructors: 256 is a short Le of 00,
+		 * and 65536 an extended Le of 0000. Without it, Ne is 0, and the command has no Le.
+		 *
+		 * @param ne the maximum number of bytes of data in the response
+		 * @return this builder
+		 */
+
+		public Builder withNe(int ne) {
+			this.ne = ne;
+			return this;
+		}
+
+		/**
+		 * @return the command APDU
+		 * @throws IllegalArgumentException if Ne is negative or more than 65536, or there are more than 65535 bytes of data
+		 */
+
+		public CommandAPDU build() {
+			return new CommandAPDU(cla, ins, p1, p2, data, ne);
+		}
+	}
 }

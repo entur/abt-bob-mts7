@@ -1,14 +1,15 @@
 package no.entur.abt.bob.mts7.core;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
-import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
@@ -22,6 +23,7 @@ import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
 import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
  * 
@@ -32,6 +34,9 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  */
 
 public class VerifyKeyPairMts7CardFactory {
+
+	// without state, so one is shared
+	private static final Mts7ApduPayloadsFactory PAYLOADS_FACTORY = new Mts7ApduPayloadsFactory();
 
 	protected final IccPublicKeyFactory iccPublicKeyFactory;
 
@@ -71,6 +76,21 @@ public class VerifyKeyPairMts7CardFactory {
 		this.cborMapper = cborMapper;
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
+	}
+
+	/**
+	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted
+	 * out with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
+	 *
+	 * @param exchanges the commands which were sent to the card, and its responses
+	 * @return the verified card
+	 * @throws InvalidCardMts7Exception if the card is not valid (a problem on the card side)
+	 * @throws ReaderMts7Exception      if the exchanges are not as a reader following MTS7 sends them, or incomplete (a problem with the reader)
+	 * @throws VerifierMts7Exception    if the card could not be verified because of a problem with the verifier
+	 */
+
+	public Mts7Card create(Mts7ApduExchanges exchanges) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
+		return create(PAYLOADS_FACTORY.createCard(exchanges));
 	}
 
 	/**

@@ -6,9 +6,9 @@ import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -25,11 +25,11 @@ public class InFlightMts7CardFactory {
 	protected final ProcessorMts7ApduExchangesFactory mts7CardInvocationsFactory;
 	protected final Mts7ProcessorFactory processorFactory;
 
-	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory) throws Exception {
+	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory) {
 		this(processorFactory, new SecureRandom());
 	}
 
-	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory, Random random) throws Exception {
+	public InFlightMts7CardFactory(Mts7ProcessorFactory processorFactory, Random random) {
 		this.processorFactory = processorFactory;
 
 		this.mts7CardInvocationsFactory = new ProcessorMts7ApduExchangesFactory(random);

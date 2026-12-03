@@ -43,11 +43,12 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.DefaultVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
@@ -75,9 +76,10 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.ExternalReaderCard;
 import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
+import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
-import no.entur.abt.bob.mts7.utils.nfc.Card;
 
 /**
  * The full suite for a real MTS7 card in a card reader (PC/SC, with javax.smartcardio). It reads the card in every way the library offers, and verifies it with
@@ -118,6 +120,15 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	private static final ExternalReaderCardFactory READER = new ExternalReaderCardFactory();
 
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
+
 	// the root keys from the participant metadata signed by Samtrafiken, verified with its keys
 	private static List<ParticipantMetadata> signedParticipants;
 	private static ParticipantPublicKeys signedKeys;
@@ -132,14 +143,18 @@ public class CardReadingFullSuiteIntegrationTest {
 	public static void setUp() throws Exception {
 		// first, so that a participant metadata set which cannot be used fails also without a card
 		signedParticipants = readSignedParticipantMetadata();
-		signedKeys = ParticipantPublicKeys.newBuilder().withParticipants(signedParticipants).build();
+		signedKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(signedParticipants)
+				.build();
 
 		try (InputStream in = CardReadingFullSuiteIntegrationTest.class.getResourceAsStream("/participantMetadata.json")) {
 			unsignedKeys = ParticipantPublicKeys.newBuilder()
 					.withParticipants(Arrays.asList(new ObjectMapper().readValue(in, ParticipantMetadata[].class)))
 					.build();
 		}
-		noKeys = ParticipantPublicKeys.newBuilder().withParticipants(Collections.emptyList()).build();
+		noKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.emptyList())
+				.build();
 
 		try {
 			READER.createCardReader(TIMEOUT);
@@ -218,9 +233,13 @@ public class CardReadingFullSuiteIntegrationTest {
 	public void backendWithoutRootKeys() throws Exception {
 		// only that the card has the private key for the public key in its certificate (door 3), not who issued it
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
+		VerifyMts7CardFactory trusting = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withTrustUnknownRootKeys(true)
+				.build();
 
 		assertVerified("backend, key pair only", new VerifyKeyPairMts7CardFactory().create(payloads), false);
-		assertVerified("backend, trusting unknown root keys", new VerifyMts7CardFactory(noKeys, null, true).create(payloads), false);
+		assertVerified("backend, trusting unknown root keys", trusting.create(payloads), false);
 	}
 
 	@Test
@@ -234,8 +253,11 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertEquals(header.getKid(), keys.getKeyId());
 
 		// the card, for a verifier which is sure of its keys
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(noKeys, null, UnknownIssuerKeyPolicy.blameCard()).create(payloads));
+		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.build();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(payloads));
 	}
 
 	@Test
@@ -250,8 +272,11 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertEquals(Long.parseLong(header.getIid()), card.getIssuerId());
 		assertEquals(header.getKid(), card.getKeyId());
 
-		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class,
-				() -> new VerifyMts7CardFactory(keysOfOthers, null, UnknownIssuerKeyPolicy.blameKeys()).create(payloads));
+		VerifyMts7CardFactory unsure = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keysOfOthers)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.build();
+		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class, () -> unsure.create(payloads));
 		assertEquals(header.getKid(), keys.getKeyId());
 	}
 
@@ -311,9 +336,14 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	@Test
 	public void deviceWithoutRootKeys() throws Exception {
+		VerifyTrustChainMts7ProcessorFactory trusting = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withExecutor(executor)
+				.withTrustUnknownRootKeys(true)
+				.build();
+
 		assertVerified("device, key pair only", readOnDevice(new VerifyKeyPairMts7ProcessorFactory(executor), false), false);
-		assertVerified("device, trusting unknown root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, null, true, executor), false),
-				false);
+		assertVerified("device, trusting unknown root keys", readOnDevice(trusting, false), false);
 	}
 
 	@Test
@@ -322,8 +352,12 @@ public class CardReadingFullSuiteIntegrationTest {
 		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, executor), false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, null, UnknownIssuerKeyPolicy.blameCard(), executor), false));
+		VerifyTrustChainMts7ProcessorFactory sure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withExecutor(executor)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.build();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(sure, false));
 	}
 
 	@Test
@@ -333,8 +367,12 @@ public class CardReadingFullSuiteIntegrationTest {
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
 				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, executor), false));
 
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, null, UnknownIssuerKeyPolicy.blameKeys(), executor), false));
+		VerifyTrustChainMts7ProcessorFactory unsure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keysOfOthers)
+				.withExecutor(executor)
+				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.build();
+		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(unsure, false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 	}
 
@@ -382,7 +420,7 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	@Test
 	public void selectApplicationSentFirst() throws Exception {
-		Mts7ApduPayloads payloads = read(card -> readAll(card, card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND)));
+		Mts7ApduPayloads payloads = read(card -> readAll(card, card.transceive(SELECT_BOB_COMMAND)));
 		assertVerified("backend, select sent first", new VerifyMts7CardFactory(signedKeys).create(payloads), true);
 
 		assertVerified("device, select sent first", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor), true), true);
@@ -480,7 +518,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory);
 
 		return read(card -> {
-			InFlightMts7Card inFlight = factory.create(card, selectFirst ? card.transceive(Mts7ApduExchangesFactory.SELECT_BOB_COMMAND) : null);
+			InFlightMts7Card inFlight = factory.create(card, selectFirst ? card.transceive(SELECT_BOB_COMMAND) : null);
 			try {
 				return inFlight.getMts7Card(TIMEOUT);
 			} finally {
@@ -506,7 +544,9 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static ParticipantPublicKeys otherKeys(IssuerSignatureProtectedHeader header) throws Exception {
 		ParticipantMetadata participant = participantWithAnotherKey(Long.parseLong(header.getIid()), header.getKid(), header.getAlg());
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	// keys which are loaded, but without the issuer key of the card: its participant has another key, with another key id
@@ -514,7 +554,9 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static ParticipantPublicKeys keysOfOthers(IssuerSignatureProtectedHeader header) throws Exception {
 		ParticipantMetadata participant = participantWithAnotherKey(Long.parseLong(header.getIid()), header.getKid() + "-other", header.getAlg());
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	// the key id of the issuer key of the card, with a key of a type which MTS1 does not have
@@ -528,7 +570,9 @@ public class CardReadingFullSuiteIntegrationTest {
 				.organisationName("Unusable key")
 				.mtbPublicKeys(Collections.singletonList(key));
 
-		return ParticipantPublicKeys.newBuilder().withParticipants(Collections.singletonList(participant)).build();
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipants(Collections.singletonList(participant))
+				.build();
 	}
 
 	private static ParticipantMetadata participantWithAnotherKey(long pid, String kid, String alg) throws Exception {
@@ -559,7 +603,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		LOGGER.info("{}: participant {}, serial {}, thumbprint {}, private key verified {}, trust chain verified {}, signature counter {}, status {}", way,
 				card.getParticipantIdentifier(), serial != null ? new BigInteger(1, serial) : null,
 				thumbprint != null ? Base64.getEncoder().encodeToString(thumbprint) : null, card.isVerifiedPrivateKeyPresent(), card.isVerifiedTrustChain(),
-				card.getSignatureCounter(), card.getLifeCycleStatus());
+				card.getSignatureCounter(), card.getLifecycleStatus());
 	}
 
 	private static class CardExchange implements Mts7Exchange {

@@ -12,7 +12,7 @@ import static no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory.isSuccess;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 
-import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 

@@ -6,22 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigInteger;
-import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
-import java.security.PrivateKey;
 import java.security.Provider;
-import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
-import java.util.Base64;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
-import com.nimbusds.jose.crypto.impl.ECDSA;
 
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
@@ -31,15 +24,14 @@ import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 
-public class IccPublicKeyTest {
-
-	private static KeyPair ecKeyPair;
-	private static KeyPair otherEcKeyPair;
-	private static KeyPair rsaKeyPair;
+public class IccPublicKeyTest extends AbstractKeyPairTest {
 
 	// the challenge, which is (the hash) signed as it is
 	private static final byte[] CHALLENGE = new byte[32];
+
 	private static final byte[] OTHER_CHALLENGE = new byte[32];
+
+	private static final int THREADS = 8;
 
 	static {
 		for (int i = 0; i < CHALLENGE.length; i++) {
@@ -48,41 +40,12 @@ public class IccPublicKeyTest {
 		}
 	}
 
-	private static final int THREADS = 8;
-
-	@BeforeAll
-	public static void generateKeys() throws Exception {
-		KeyPairGenerator ec = KeyPairGenerator.getInstance("EC");
-		ec.initialize(new ECGenParameterSpec("secp256r1"));
-		ecKeyPair = ec.generateKeyPair();
-		otherEcKeyPair = ec.generateKeyPair();
-
-		KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
-		rsa.initialize(2048);
-		rsaKeyPair = rsa.generateKeyPair();
-	}
-
-	private static byte[] signEc(PrivateKey key, byte[] data) throws Exception {
-		Signature signature = Signature.getInstance("NoneWithECDSA");
-		signature.initSign(key);
-		signature.update(data);
-		// as the card: r and s concatenated, not DER
-		return ECDSA.transcodeSignatureToConcat(signature.sign(), 64);
-	}
-
-	private static byte[] signRsa(PrivateKey key, byte[] data) throws Exception {
-		Signature signature = Signature.getInstance("NONEwithRSA");
-		signature.initSign(key);
-		signature.update(data);
-		return signature.sign();
-	}
-
 	private static IccPublicKey ecKey() {
-		return new IccPublicKey(ecKeyPair.getPublic(), "NoneWithECDSA", null);
+		return new IccPublicKey(EC_KEY_PAIR.getPublic(), "NoneWithECDSA", null);
 	}
 
 	private static IccPublicKey rsaKey() {
-		return new IccPublicKey(rsaKeyPair.getPublic(), "NONEwithRSA", null);
+		return new IccPublicKey(RSA_KEY_PAIR.getPublic(), "NONEwithRSA", null);
 	}
 
 	@Test
@@ -93,7 +56,7 @@ public class IccPublicKeyTest {
 
 	@Test
 	public void testEcSignature() throws Exception {
-		assertDoesNotThrow(() -> ecKey().verify(CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertDoesNotThrow(() -> ecKey().verify(CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
@@ -101,30 +64,30 @@ public class IccPublicKeyTest {
 		byte[] buffer = new byte[CHALLENGE.length + 10];
 		System.arraycopy(CHALLENGE, 0, buffer, 3, CHALLENGE.length);
 
-		assertDoesNotThrow(() -> ecKey().verify(buffer, 3, CHALLENGE.length, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(buffer, 0, CHALLENGE.length, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertDoesNotThrow(() -> ecKey().verify(buffer, 3, CHALLENGE.length, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(buffer, 0, CHALLENGE.length, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testEcSignatureForOtherDataIsNotValid() throws Exception {
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(OTHER_CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(OTHER_CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testEcSignatureFromOtherKeyIsNotValid() throws Exception {
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(CHALLENGE, signEc(otherEcKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(CHALLENGE, signAsCard(OTHER_EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testRsaSignature() throws Exception {
-		assertDoesNotThrow(() -> rsaKey().verify(CHALLENGE, signRsa(rsaKeyPair.getPrivate(), CHALLENGE)));
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> rsaKey().verify(OTHER_CHALLENGE, signRsa(rsaKeyPair.getPrivate(), CHALLENGE)));
+		assertDoesNotThrow(() -> rsaKey().verify(CHALLENGE, signAsCard(RSA_KEY_PAIR.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> rsaKey().verify(OTHER_CHALLENGE, signAsCard(RSA_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testRsaSignatureWithEcSignature() throws Exception {
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> rsaKey().verify(CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(CHALLENGE, signRsa(rsaKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> rsaKey().verify(CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(CHALLENGE, signAsCard(RSA_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
@@ -140,17 +103,17 @@ public class IccPublicKeyTest {
 	public void testMisuseIsNotInvalidCard() throws Exception {
 		// a bug of the caller, which must not be reported as a problem on the card side
 		assertThrows(NullPointerException.class, () -> ecKey().verify(CHALLENGE, null));
-		assertThrows(NullPointerException.class, () -> ecKey().verify(null, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(NullPointerException.class, () -> ecKey().verify(null, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 		assertThrows(NullPointerException.class, () -> rsaKey().verify(CHALLENGE, null));
-		assertThrows(IllegalArgumentException.class, () -> ecKey().verify(CHALLENGE, 0, CHALLENGE.length + 1, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
-		assertThrows(IllegalArgumentException.class, () -> ecKey().verify(CHALLENGE, -1, 1, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(IllegalArgumentException.class, () -> ecKey().verify(CHALLENGE, 0, CHALLENGE.length + 1, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
+		assertThrows(IllegalArgumentException.class, () -> ecKey().verify(CHALLENGE, -1, 1, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testFailedVerificationDoesNotAffectTheNext() throws Exception {
 		// there is no state to restore, so that a key can be used again after any kind of failure
 		IccPublicKey key = ecKey();
-		byte[] valid = signEc(ecKeyPair.getPrivate(), CHALLENGE);
+		byte[] valid = signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE);
 
 		assertDoesNotThrow(() -> key.verify(CHALLENGE, valid));
 		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> key.verify(CHALLENGE, new byte[64]));
@@ -162,7 +125,7 @@ public class IccPublicKeyTest {
 	@Test
 	public void testSharedEcKey() throws Exception {
 		IccPublicKey key = ecKey();
-		byte[] signature = signEc(ecKeyPair.getPrivate(), CHALLENGE);
+		byte[] signature = signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE);
 
 		List<Throwable> failures = ConcurrentRunner.run(THREADS, 300, (thread, iteration) -> {
 			assertDoesNotThrow(() -> key.verify(CHALLENGE, signature));
@@ -175,7 +138,7 @@ public class IccPublicKeyTest {
 	@Test
 	public void testSharedRsaKey() throws Exception {
 		IccPublicKey key = rsaKey();
-		byte[] signature = signRsa(rsaKeyPair.getPrivate(), CHALLENGE);
+		byte[] signature = signAsCard(RSA_KEY_PAIR.getPrivate(), CHALLENGE);
 
 		List<Throwable> failures = ConcurrentRunner.run(THREADS, 100, (thread, iteration) -> {
 			assertDoesNotThrow(() -> key.verify(CHALLENGE, signature));
@@ -186,14 +149,6 @@ public class IccPublicKeyTest {
 	}
 
 	// created by the factory
-
-	private static String base64Url(BigInteger value, int length) {
-		byte[] bytes = value.toByteArray();
-		byte[] result = new byte[length];
-		int copy = Math.min(bytes.length, length);
-		System.arraycopy(bytes, bytes.length - copy, result, length - copy, copy);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(result);
-	}
 
 	private static IssuerSignatureProtectedHeader ecHeader(ECPublicKey publicKey) {
 		TokenPublicKey tpk = new TokenPublicKey();
@@ -210,16 +165,16 @@ public class IccPublicKeyTest {
 
 	@Test
 	public void testFactoryCreatesEcKey() throws Exception {
-		IccPublicKey key = new IccPublicKeyFactory().create(ecHeader((ECPublicKey) ecKeyPair.getPublic()));
+		IccPublicKey key = new IccPublicKeyFactory().create(ecHeader((ECPublicKey) EC_KEY_PAIR.getPublic()));
 
 		assertEquals("EC", key.getAlgorithm());
-		assertDoesNotThrow(() -> key.verify(CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
-		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> key.verify(CHALLENGE, signEc(otherEcKeyPair.getPrivate(), CHALLENGE)));
+		assertDoesNotThrow(() -> key.verify(CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> key.verify(CHALLENGE, signAsCard(OTHER_EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testFactoryCreatesRsaKey() throws Exception {
-		RSAPublicKey publicKey = (RSAPublicKey) rsaKeyPair.getPublic();
+		RSAPublicKey publicKey = (RSAPublicKey) RSA_KEY_PAIR.getPublic();
 
 		TokenPublicKey tpk = new TokenPublicKey();
 		tpk.setKty("RSA");
@@ -233,12 +188,12 @@ public class IccPublicKeyTest {
 		IccPublicKey key = new IccPublicKeyFactory().create(header);
 
 		assertEquals("RSA", key.getAlgorithm());
-		assertDoesNotThrow(() -> key.verify(CHALLENGE, signRsa(rsaKeyPair.getPrivate(), CHALLENGE)));
+		assertDoesNotThrow(() -> key.verify(CHALLENGE, signAsCard(RSA_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
 	public void testFactoryReportsInvalidKeyWhenCreated() {
-		IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) ecKeyPair.getPublic());
+		IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) EC_KEY_PAIR.getPublic());
 
 		// not a point on the curve
 		TokenPublicKey tpk = new TokenPublicKey();
@@ -255,13 +210,13 @@ public class IccPublicKeyTest {
 	public void testFactoryDoesNotUseTheAlgorithmOfTheIssuerSignature() throws Exception {
 		// alg in the header is the algorithm of the issuer signature, so the key of the card follows from its type only
 		for (String alg : new String[] { "RS256", "HS256", null }) {
-			IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) ecKeyPair.getPublic());
+			IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) EC_KEY_PAIR.getPublic());
 			header.setAlg(alg);
 
 			IccPublicKey key = new IccPublicKeyFactory().create(header);
 
 			assertEquals("EC", key.getAlgorithm(), alg);
-			assertDoesNotThrow(() -> key.verify(CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)), alg);
+			assertDoesNotThrow(() -> key.verify(CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)), alg);
 		}
 	}
 
@@ -289,7 +244,7 @@ public class IccPublicKeyTest {
 
 	@Test
 	public void testFactoryReportsUnknownKeyType() {
-		IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) ecKeyPair.getPublic());
+		IssuerSignatureProtectedHeader header = ecHeader((ECPublicKey) EC_KEY_PAIR.getPublic());
 		header.getTpk().setKty("oct");
 
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> new IccPublicKeyFactory().create(header));
@@ -298,11 +253,11 @@ public class IccPublicKeyTest {
 	@Test
 	public void testUnavailableAlgorithmIsNotInvalidSignature() throws Exception {
 		// a problem with the verifier: the security provider does not have the algorithm
-		IccPublicKey key = new IccPublicKey(ecKeyPair.getPublic(), "NoneWithECDSA", new Provider("Empty", "1.0", "Without algorithms") {
+		IccPublicKey key = new IccPublicKey(EC_KEY_PAIR.getPublic(), "NoneWithECDSA", new Provider("Empty", "1.0", "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		});
 
-		byte[] signature = signEc(ecKeyPair.getPrivate(), CHALLENGE);
+		byte[] signature = signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE);
 		NoSuchAlgorithmMts7Exception e = assertThrows(NoSuchAlgorithmMts7Exception.class, () -> key.verify(CHALLENGE, signature));
 		assertInstanceOf(NoSuchAlgorithmException.class, e.getCause());
 		assertEquals("NoneWithECDSA", e.getAlgorithm());
@@ -311,9 +266,9 @@ public class IccPublicKeyTest {
 	@Test
 	public void testKeyNotAcceptedByTheProviderIsNotInvalidCard() throws Exception {
 		// a key which the factory created is as MTS7 specifies it, so a provider which does not accept it is a problem with the verifier
-		IccPublicKey key = new IccPublicKey(rsaKeyPair.getPublic(), "NoneWithECDSA", null);
+		IccPublicKey key = new IccPublicKey(RSA_KEY_PAIR.getPublic(), "NoneWithECDSA", null);
 
-		assertThrows(UnableToConstructIccKeyException.class, () -> key.verify(CHALLENGE, signEc(ecKeyPair.getPrivate(), CHALLENGE)));
+		assertThrows(UnableToConstructIccKeyException.class, () -> key.verify(CHALLENGE, signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE)));
 	}
 
 	@Test
@@ -322,7 +277,7 @@ public class IccPublicKeyTest {
 		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
 		generator.initialize(1024);
 		RSAPublicKey small = (RSAPublicKey) generator.generateKeyPair().getPublic();
-		RSAPublicKey publicKey = (RSAPublicKey) rsaKeyPair.getPublic();
+		RSAPublicKey publicKey = (RSAPublicKey) RSA_KEY_PAIR.getPublic();
 
 		for (BigInteger[] modulusAndExponent : new BigInteger[][] { { small.getModulus(), small.getPublicExponent() },
 				{ publicKey.getModulus().clearBit(0), publicKey.getPublicExponent() }, { publicKey.getModulus(), BigInteger.ONE },
@@ -347,7 +302,7 @@ public class IccPublicKeyTest {
 		};
 
 		NoSuchAlgorithmMts7Exception e = assertThrows(NoSuchAlgorithmMts7Exception.class,
-				() -> new IccPublicKeyFactory(empty).create(ecHeader((ECPublicKey) ecKeyPair.getPublic())));
+				() -> new IccPublicKeyFactory(empty).create(ecHeader((ECPublicKey) EC_KEY_PAIR.getPublic())));
 		assertEquals("EC", e.getAlgorithm());
 	}
 

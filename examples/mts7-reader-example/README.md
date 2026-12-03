@@ -16,42 +16,54 @@ These tests read cards which sabotage the reading, or which are forged or cloned
 | `InvalidCertificateTest` | What is wrong with its certificate |
 | `InvalidCardWhichStopsRespondingTest` | A card which is not valid, and stops responding |
 
-They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and the two ways of reading a card.
-
-The card is an `EmulatedMts7Card` (in the `test` module, package `no.entur.abt.bob.mts7.test.emulator`). It has keys of its own: its certificate is issued by a `TestIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
-
-A card is built in two steps. First its resources: its key pair, its certificate, its application-related data, and how long its responses are. Then the card, where what it does for each command which a reader sends is chosen from the known implementations. What is not chosen is what a valid card does:
+They share `AbstractSabotagedCardTest`, which has the issuer, the issuer keys of the verifier, and `EmulatedMts7CardVerifiers`, all the verifiers of the library: `VerifyMts7CardFactory` on the backend and `InFlightMts7CardFactory` on the device. A test builds a card and asserts with AssertJ how all of them judge it:
 
 ```java
-Mts7CardResources resources = Mts7CardResources.newBuilder(issuer).build();
+EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+        .withInternalAuthenticate(authenticate -> authenticate.cloned())
+        .build();
 
+assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
+```
+
+The card is read on the backend, and a copy of it, as it was built, on the device: a card keeps track of what it has been asked, also from one read to the next.
+
+The card is an `EmulatedMts7Card` (in the `emulator` module, package `no.entur.abt.bob.mts7.emulator`). It has keys of its own: its certificate is issued by a `EmulatedMts7CardIssuer`, whose public key the test gives to the verifier as a root key, and it signs whatever challenge it gets. Left alone, it is a valid card.
+
+The assertions are in the package `no.entur.abt.bob.mts7.emulator.assertions`: `EmulatedMts7CardAssertions` on an emulated card and on how reading it went, and `Mts7CardAssertions` on what a verifier returns. Reading a card needs `core` and `reader`, which the `emulator` module cannot depend on, so the test gives the assertions its `Mts7CardVerifiers`, as `EmulatedMts7CardVerifiers` are.
+
+A card is built in one chain: first what it has (its key pair, its certificate, its application-related data, and how long its responses are), then what it does for each command which a reader sends, chosen from the known implementations. What is not chosen is what a valid card has and does:
+
+```java
 // a card which stops responding when it is asked to sign
-EmulatedMts7Card lost = EmulatedMts7Card.newBuilder(resources)
+EmulatedMts7Card lost = EmulatedMts7Card.newBuilder(issuer)
         .withInternalAuthenticate(authenticate -> authenticate.lost())
         .build();
 
-// a card which does not return its application-related data when the application is selected,
-// and which signs with another private key than the one for its certificate
-EmulatedMts7Card cloned = EmulatedMts7Card.newBuilder(resources)
+// a card with a serial of its own, which does not return its application-related data when the
+// application is selected, and which signs with another private key than the one for its certificate
+EmulatedMts7Card cloned = EmulatedMts7Card.newBuilder(issuer)
+        .withSerial(1234)
         .withSelectApplication(select -> select.empty())
         .withInternalAuthenticate(authenticate -> authenticate.cloned())
         .build();
 ```
 
-The issuer and the card also give what a verifier and a backend need:
+What the card has comes first in the chain, as what it does for a command is made from it where it is chosen.
+
+The issuer gives the issuer keys of a verifier, and the card reads itself as a reader does, with a random challenge, which gives what a device sends to a backend. The card factories verify that as it is:
 
 ```java
-// the key of the issuer, for the issuer keys of a verifier
 ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 
-// the card read as a reader does, with a random challenge: what a device sends to a backend
-Mts7ApduExchanges exchanges = card.read();
-Mts7Card verified = new VerifyMts7CardFactory(keys).create(new Mts7ApduPayloadsFactory().createCard(exchanges));
+EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+Mts7Card verified = new VerifyMts7CardFactory(keys).create(card.read());
 ```
 
-The resources say what a verifier is to find on the card, so that a test need not have it as constants: `resources.getParticipantId()`, `getSerial()` and `getThumbprint()`.
+The card says what a verifier is to find on it, so that a test need not have it as constants: `card.getResources().getParticipantId()`, `getSerial()` and `getThumbprint()`.
 
-Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the resources a seeded source: `TestIssuer.ec(10, "10:1", TestIssuer.random(1))` and `withRandom(TestIssuer.random(2))`.
+Keys and signatures are new for every run. For a card which is the same every time, so that a test which fails can be run again with the same bytes, give the issuer and the card a seeded source: `EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1))` and `withRandom(EmulatedMts7CardIssuer.random(2))`.
 
 Each command has a builder with one method for each implementation: `SelectApplicationBuilder`, `GetApplicationRelatedDataBuilder`, `GetMobileTicketBundleBuilder` and `InternalAuthenticateBuilder`. The tables below give the method and the handler class which it chooses. Each builder also has:
 
@@ -133,7 +145,7 @@ The card signs the challenge of the reader.
 
 ### The certificate
 
-What is wrong with the certificate is not a handler, but among the resources: an option of `Mts7CardResources.newBuilder(issuer)`. These cards answer every command as a valid card does. For any other change to a certificate after it was signed, have the card return other bytes than `resources.getMobileTicketBundle()`: `withGetMobileTicketBundle(mtb -> mtb.valid(changed))`.
+What is wrong with the certificate is not a handler, but something which the card has: an option of `EmulatedMts7Card.newBuilder(issuer)`, before the handlers. These cards answer every command as a valid card does. For any other change to a certificate after it was signed, have the card return other bytes than `card.getResources().getMobileTicketBundle()`: `withGetMobileTicketBundle(mtb -> mtb.valid(changed))`.
 
 | How | The certificate | Outcome |
 | --- | --- | --- |

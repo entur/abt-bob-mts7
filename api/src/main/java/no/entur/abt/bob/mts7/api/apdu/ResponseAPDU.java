@@ -26,8 +26,6 @@ package no.entur.abt.bob.mts7.api.apdu;
  */
 
 import java.util.Arrays;
-import java.util.LinkedList;
-import java.util.List;
 
 /**
  * A response APDU as defined in ISO/IEC 7816-4. It consists of a conditional body and a two byte trailer. This class does not attempt to verify that the APDU
@@ -43,44 +41,6 @@ import java.util.List;
  * @author JSR 268 Expert Group
  */
 public final class ResponseAPDU implements java.io.Serializable {
-
-	// as returned by getSW1() and getSW2(), i.e. unsigned
-	public final static int ADDITIONAL_FRAME = 0xAF;
-	public final static int OK = 0x90;
-
-	public static List<ResponseAPDU> getResponses(byte[] payload, int maxLength, int status) {
-		if (maxLength <= 7) {
-			throw new IllegalArgumentException("Max length must be greater than 7, got " + maxLength);
-		}
-		int chunkLength = maxLength - 7;
-
-		List<ResponseAPDU> results = new LinkedList<>();
-		if (payload.length == 0) {
-			// still one response, with only the status
-			results.add(new ResponseAPDU(payload, 0, 0, status, 0x00));
-			return results;
-		}
-		for (int offset = 0; offset < payload.length; offset += chunkLength) {
-			int limit = Math.min(payload.length, offset + chunkLength);
-			boolean last = limit == payload.length;
-
-			results.add(new ResponseAPDU(payload, offset, limit - offset, status, last ? 0x00 : ADDITIONAL_FRAME));
-		}
-		return results;
-	}
-
-	/**
-	 *
-	 * Split a long payload into multiple responses
-	 *
-	 * @param payload   payload
-	 * @param maxLength max transieve length
-	 * @return list of responses
-	 */
-
-	public static List<ResponseAPDU> getResponses(byte[] payload, int maxLength) {
-		return getResponses(payload, maxLength, OK);
-	}
 
 	private static final long serialVersionUID = 6962744978375594225L;
 
@@ -225,15 +185,75 @@ public final class ResponseAPDU implements java.io.Serializable {
 		return getSW1() == 0x90 && getSW2() == 0x00;
 	}
 
-	public boolean isContinue() {
-		return getSW1() == 0x90 && getSW2() == 0xAF;
-	}
-
-	public boolean isFailure() {
-		return !isSuccess();
-	}
-
 	public static boolean isSuccess(byte[] response) {
 		return response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x90 && (response[response.length - 1] & 0xFF) == 0x00;
+	}
+
+	/**
+	 * @return a builder of a response, without data
+	 */
+
+	public static Builder newBuilder() {
+		return new Builder();
+	}
+
+	/**
+	 * Builds a response APDU from its data and its status word.
+	 */
+
+	public static class Builder {
+
+		private byte[] data = new byte[0];
+		private Integer sw1;
+		private Integer sw2;
+
+		private Builder() {
+		}
+
+		/**
+		 * @param data the data of the response, without the status word
+		 * @return this builder
+		 */
+
+		public Builder withData(byte[] data) {
+			this.data = data.clone();
+			return this;
+		}
+
+		/**
+		 * @param sw the status word of two bytes, for example 0x9000
+		 * @return this builder
+		 */
+
+		public Builder withStatusWord(int sw) {
+			return withStatusWord(sw >>> 8, sw & 0xFF);
+		}
+
+		/**
+		 * @param sw1 the first byte of the status word, for example 0x61 (there is more)
+		 * @param sw2 the second byte of the status word, for example how many more bytes there are
+		 * @return this builder
+		 */
+
+		public Builder withStatusWord(int sw1, int sw2) {
+			if (sw1 < 0 || sw1 > 0xFF || sw2 < 0 || sw2 > 0xFF) {
+				throw new IllegalArgumentException("Expected a status word of two bytes, not " + sw1 + " and " + sw2);
+			}
+			this.sw1 = sw1;
+			this.sw2 = sw2;
+			return this;
+		}
+
+		/**
+		 * @return the response APDU
+		 * @throws IllegalStateException if no status word was given
+		 */
+
+		public ResponseAPDU build() {
+			if (sw1 == null) {
+				throw new IllegalStateException("Expected a status word");
+			}
+			return new ResponseAPDU(data, sw1, sw2);
+		}
 	}
 }

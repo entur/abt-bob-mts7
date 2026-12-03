@@ -4,8 +4,8 @@ import java.io.ByteArrayOutputStream;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 import no.entur.tlv.utils.TlvPrettyPrinter;
 
 public class ExternalReaderCardFactoryIntegrationTest {

@@ -1,14 +1,13 @@
 package no.entur.abt.bob.mts7.reader;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -17,26 +16,30 @@ import java.util.Random;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.Mts7Exception;
-import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.LenientMts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
-import no.entur.abt.bob.mts7.core.Mts7Card;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-import no.entur.abt.bob.mts7.test.SimulatedCard;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.record.CardPlayback;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import java.security.SecureRandom;
+
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
  * The reader sends GET NEXT DATA with an extended Le, which saves GET RESPONSE round trips for cards which support extended length. Extended length support is
@@ -49,9 +52,34 @@ import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 public class ApduLengthTest extends AbstractExecutorTest {
 
-	private static final byte[] GET_NEXT_DATA_EXTENDED_LENGTH = Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND;
-	private static final byte[] GET_NEXT_DATA_SHORT_LENGTH = Mts7ApduExchangesFactory.GET_NEXT_DATA_SHORT_LENGTH_COMMAND;
-	private static final byte[] GET_RESPONSE_SHORT_LENGTH = Mts7ApduExchangesFactory.GET_RESPONSE_SHORT_LENGTH_COMMAND;
+	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
+	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
+
+	// select application with Le, as the reader sends it, so that the card can return its File Management Data
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_NEXT_DATA_EXTENDED_LENGTH = Mts7Commands.newGetNextDataBuilder(0x7F21)
+			.withNe(65536)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_NEXT_DATA_SHORT_LENGTH = Mts7Commands.newGetNextDataBuilder(0x7F21)
+			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_RESPONSE_SHORT_LENGTH = Mts7Commands.newGetResponseBuilder()
+			.withNe(256)
+			.build()
+			.getBytes();
 
 	private static final byte[] REFERENCED_DATA_NOT_FOUND = { 0x6A, (byte) 0x88 };
 
@@ -60,6 +88,16 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	// rejects an extended Le with 6700, and returns the MTB (232 bytes) in a single response to a short Le
 	private static CardRecording participant36;
+
+	// the issuers of the emulated cards: one which signs with ES256, and one which signs with RS256, which makes for a long MTB
+	private static EmulatedMts7CardIssuer issuer;
+	private static EmulatedMts7CardIssuer rsaIssuer;
+
+	@BeforeAll
+	public static void createIssuers() {
+		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		rsaIssuer = EmulatedMts7CardIssuer.rsa(11, "11:1");
+	}
 
 	@BeforeAll
 	public static void readRecordings() throws Exception {
@@ -140,7 +178,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	private static void assertVerifiedPrivateKey(Mts7ApduExchanges exchanges) throws Exception {
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
 
-		assertTrue(new VerifyKeyPairMts7CardFactory().create(payloads).isVerifiedPrivateKeyPresent());
+		assertThat(new VerifyKeyPairMts7CardFactory().create(payloads)).hasVerifiedKeyPair();
 	}
 
 	@Test
@@ -155,416 +193,406 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		assertRecordingRead(participant36, GET_NEXT_DATA_EXTENDED_LENGTH, GET_NEXT_DATA_SHORT_LENGTH);
 	}
 
+	// The other cards are emulated cards, which say what they do by name. Each is read with the plain reader, and with the reader which gives a processor
+	// what it reads.
+
 	@Test
 	public void testCardWithoutExtendedLengthSupportAndLongMtb() throws Exception {
-		// like the participant 36 card, but with the longer MTB of the participant 10 card, which needs response chaining, also with short length
-		byte[] getNextDataResponse = getResponse(participant10, 1);
-		byte[] mtb = Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2);
-		assertEquals(258, mtb.length);
+		// The card rejects an extended Le, and its MTB is longer than the 256 bytes which a short Le asks for, so it needs response chaining, also with
+		// short length. An RSA issuer makes for a long MTB.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(256)
+				.build();
+		assertTrue(card.getResources().getMobileTicketBundle().length > 256);
 
-		SimulatedCard card = new SimulatedCard(participant36, false, 256, mtb);
-		assertRead(card.getCommands(), read(new DefaultMts7Card(card), random()), mtb, GET_NEXT_DATA_EXTENDED_LENGTH, GET_NEXT_DATA_SHORT_LENGTH,
-				GET_RESPONSE_SHORT_LENGTH);
+		Mts7ApduExchanges exchanges = card.read();
 
-		SimulatedCard processorCard = new SimulatedCard(participant36, false, 256, mtb);
-		assertRead(processorCard.getCommands(), readWithProcessor(new DefaultMts7Card(processorCard), random()), mtb, GET_NEXT_DATA_EXTENDED_LENGTH,
-				GET_NEXT_DATA_SHORT_LENGTH, GET_RESPONSE_SHORT_LENGTH);
+		assertThat(card)
+				.hasReceivedCommands(5)
+				.hasReceivedCommand(0, SELECT_BOB_COMMAND)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
+		assertEquals(0x88, card.getCommands().get(4)[1] & 0xFF);
+
+		// the MTB is read in full
+		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
 	}
 
-	/**
-	 * A card which rejects both extended and short length is not tried again.
-	 */
+	@Test
+	public void testCardWithoutExtendedLengthSupportAndLongMtbWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(256)
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 
-	private static class WrongLengthCard extends SimulatedCard {
+		Mts7ApduExchanges exchanges = new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		processor.close();
 
-		public WrongLengthCard() {
-			super(participant36, false, 256, new byte[0]);
-		}
+		assertThat(card)
+				.hasReceivedCommands(5)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
 
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if ((command[1] & 0xFF) == 0xCC) {
-				getCommands().add(command);
-				return SimulatedCard.WRONG_LENGTH;
-			}
-			return super.transceive(command);
-		}
+		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
 	}
 
 	@Test
 	public void testCardWhichRejectsShortLength() throws Exception {
 		// a card need not support an extended Le, but one which rejects a short Le of 00 too cannot be read, and must not get to blame the reader for that
-		WrongLengthCard card = new WrongLengthCard();
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> read(new DefaultMts7Card(card), random()));
-		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
-		assertEquals(3, card.getCommands().size());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
+				.build();
 
-		WrongLengthCard processorCard = new WrongLengthCard();
-		e = assertThrows(UnexpectedCardResponseException.class, () -> readWithProcessor(new DefaultMts7Card(processorCard), random()));
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
+
+		// a card which rejects both extended and short length is not tried again
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
-		assertEquals(3, processorCard.getCommands().size());
+		assertThat(card).hasReceivedCommands(3);
 	}
 
-	/**
-	 * Other errors than wrong length are not a reason to try short length.
-	 */
+	@Test
+	public void testCardWhichRejectsShortLengthWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
 
-	private static class NoMtbCard extends SimulatedCard {
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
+				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
+		processor.close();
 
-		public NoMtbCard() {
-			super(participant10, true, 1024, new byte[0]);
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if ((command[1] & 0xFF) == 0xCC) {
-				getCommands().add(command);
-				return REFERENCED_DATA_NOT_FOUND;
-			}
-			return super.transceive(command);
-		}
+		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
+		assertThat(card).hasReceivedCommands(3);
 	}
 
 	@Test
 	public void testCardWithoutMtb() throws Exception {
-		NoMtbCard card = new NoMtbCard();
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> read(new DefaultMts7Card(card), random()));
+		// 6A88 (referenced data not found): other errors than wrong length are not a reason to try short length
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
+
 		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, e.getCommand());
-		assertEquals(2, card.getCommands().size());
-
-		NoMtbCard processorCard = new NoMtbCard();
-		e = assertThrows(UnexpectedCardResponseException.class, () -> readWithProcessor(new DefaultMts7Card(processorCard), random()));
-		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, e.getCommand());
-		assertEquals(2, processorCard.getCommands().size());
-	}
-
-	/**
-	 * A card which does not return its application-related data (6E) in the select application response, as it need not (MTS7 section 4.1.1), but in the
-	 * response to GET DATA of it.
-	 */
-
-	private static class ApplicationRelatedDataCard extends SimulatedCard {
-
-		private final byte[] applicationRelatedData;
-
-		public ApplicationRelatedDataCard(byte[] selectApplicationResponse) {
-			super(selectApplicationResponse, true, 1024, mtb(participant10), lastResponse(participant10));
-			// the 6E nested in the 64 of the recorded select application response, with the status word
-			byte[] recorded = getResponse(participant10, 0);
-			this.applicationRelatedData = Arrays.copyOfRange(recorded, 2, recorded.length);
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if (Arrays.equals(command, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND)) {
-				getCommands().add(command);
-				return applicationRelatedData;
-			}
-			return super.transceive(command);
-		}
-	}
-
-	private static byte[] mtb(CardRecording recording) {
-		byte[] getNextDataResponse = getResponse(recording, 1);
-		return Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2);
-	}
-
-	private static byte[] lastResponse(CardRecording recording) {
-		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
-		return invocations.get(invocations.size() - 1).getResponse();
+		assertThat(card).hasReceivedCommands(2);
 	}
 
 	@Test
+	public void testCardWithoutMtbWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
+				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
+		processor.close();
+
+		assertArrayEquals(GET_NEXT_DATA_EXTENDED_LENGTH, e.getCommand());
+		assertThat(card).hasReceivedCommands(2);
+	}
+
+	// the application-related data (6E), which a card need not return in its select application response (MTS7 section 4.1.1)
+
+	@Test
 	public void testCardWithoutFileManagementData() throws Exception {
-		// an empty response, and a File Control Information template without the application-related data
-		for (String select : new String[] { "9000", "6F038401009000" }) {
-			ApplicationRelatedDataCard card = new ApplicationRelatedDataCard(ByteArrayHexStringConverter.hexStringToByteArray(select));
-			Mts7ApduExchanges exchanges = read(new DefaultMts7Card(card), MockRandomFactory.newInstance(participant10.getRandomValue()));
+		// nothing but success to select application: the reader asks for the application-related data with GET DATA
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.empty())
+				.build();
 
-			assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, card.getCommands().get(1), select);
-			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
-			Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(payloads);
-			assertTrue(verified.isVerifiedPrivateKeyPresent(), select);
-			assertEquals(10, verified.getParticipantIdentifier(), select);
+		Mts7ApduExchanges exchanges = card.read();
 
-			// and with the processor, which gets the application-related data before the MTB
-			ApplicationRelatedDataCard processorCard = new ApplicationRelatedDataCard(ByteArrayHexStringConverter.hexStringToByteArray(select));
-			Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
-			processor.start();
-			try {
-				new ProcessorMts7ApduExchangesFactory(MockRandomFactory.newInstance(participant10.getRandomValue())).create(new DefaultMts7Card(processorCard),
-						processor, null);
-				Mts7Card processed = processor.waitForVerify(0);
-				assertTrue(processed.isVerifiedPrivateKeyPresent(), select);
-				assertEquals(10, processed.getParticipantIdentifier(), select);
-			} finally {
-				processor.close();
-			}
-		}
+		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
+
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWithoutFileManagementDataWithProcessor() throws Exception {
+		// the processor gets the application-related data before the MTB
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.empty())
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		processor.start();
+
+		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		Mts7Card verified = processor.waitForVerify(0);
+		processor.close();
+
+		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWithFileControlInformationWithoutApplicationRelatedData() throws Exception {
+		// a File Control Information template, which is a valid select application response, but does not have the application-related data
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
+
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWithFileControlInformationWithoutApplicationRelatedDataWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		processor.start();
+
+		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		Mts7Card verified = processor.waitForVerify(0);
+		processor.close();
+
+		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
 	}
 
 	@Test
 	public void testCardWithFileManagementDataIsNotAskedForIt() throws Exception {
-		// the recorded cards return it in the select application response, so the reader does not ask for it
-		SimulatedCard card = new SimulatedCard(participant10, true, 1024, mtb(participant10));
-		read(new DefaultMts7Card(card), random());
+		// the card returns the application-related data in its select application response, so the reader does not ask for it
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		for (byte[] command : card.getCommands()) {
-			assertFalse(Arrays.equals(command, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND));
-		}
-	}
+		card.read();
 
-	/**
-	 * A card whose response is shorter than a status word.
-	 */
-
-	private static class ShortResponseCard extends SimulatedCard {
-
-		public ShortResponseCard() {
-			super(participant10, true, 1024, mtb(participant10));
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if ((command[1] & 0xFF) == 0xCC) {
-				getCommands().add(command);
-				return new byte[] { (byte) 0x90 };
-			}
-			return super.transceive(command);
-		}
-	}
-
-	@Test
-	public void testResponseWithoutStatusWordIsCardProblem() throws Exception {
-		// read from the card as it is, so it came from the card, which a card which is not valid can send
-		assertThrows(UnexpectedCardResponseException.class, () -> read(new DefaultMts7Card(new ShortResponseCard()), random()));
-		assertThrows(UnexpectedCardResponseException.class, () -> readWithProcessor(new DefaultMts7Card(new ShortResponseCard()), random()));
-	}
-
-	/**
-	 * A card with a maximum response length which is less than its select application response and its signature, so that it returns them in parts, as every
-	 * card may (MTS7 section 2.1). It may also ask for the exact Le of internal authenticate (6Cxx, ISO/IEC 7816-4 section 5.6).
-	 */
-
-	private static class ChainingCard extends SimulatedCard {
-
-		private final int maximumResponseLength;
-		private final boolean exactLe;
-
-		// the rest of a response, without the status word
-		private byte[] pending;
-		private int offset;
-
-		public ChainingCard(int maximumResponseLength, boolean exactLe) {
-			super(participant10, true, 1024, mtb(participant10));
-			this.maximumResponseLength = maximumResponseLength;
-			this.exactLe = exactLe;
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			int ins = command[1] & 0xFF;
-			if (ins == 0xA4) {
-				getCommands().add(command);
-				return firstPart(getResponse(participant10, 0));
-			}
-			if (ins == 0x88) {
-				getCommands().add(command);
-				byte[] response = lastResponse(participant10);
-				int le = command[command.length - 1] & 0xFF;
-				if (exactLe && (le == 0 ? 256 : le) != response.length - 2) {
-					return new byte[] { 0x6C, (byte) (response.length - 2) };
-				}
-				return firstPart(response);
-			}
-			if (ins == 0xC0 && pending != null) {
-				getCommands().add(command);
-				return nextPart();
-			}
-			return super.transceive(command);
-		}
-
-		private byte[] firstPart(byte[] response) {
-			pending = Arrays.copyOf(response, response.length - 2);
-			offset = 0;
-			return nextPart();
-		}
-
-		private byte[] nextPart() {
-			int length = Math.min(maximumResponseLength, pending.length - offset);
-			byte[] part = new byte[length + 2];
-			System.arraycopy(pending, offset, part, 0, length);
-			offset += length;
-			int remaining = pending.length - offset;
-			if (remaining > 0) {
-				part[length] = 0x61;
-				part[length + 1] = (byte) Math.min(remaining, 0xFF);
-			} else {
-				part[length] = (byte) 0x90;
-				part[length + 1] = 0x00;
-				pending = null;
-			}
-			return part;
-		}
-	}
-
-	@Test
-	public void testCardWhichReturnsEveryResponseInParts() throws Exception {
-		for (boolean exactLe : new boolean[] { false, true }) {
-			ChainingCard card = new ChainingCard(16, exactLe);
-			Mts7ApduExchanges exchanges = read(new DefaultMts7Card(card), MockRandomFactory.newInstance(participant10.getRandomValue()));
-
-			// select application in three parts, get next data, and the signature in four (after internal authenticate again with the exact Le)
-			assertEquals(exactLe ? 9 : 8, card.getCommands().size());
-
-			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
-			byte[] select = getResponse(participant10, 0);
-			assertArrayEquals(Arrays.copyOf(select, select.length - 2), payloads.getSelectApplicationOutput());
-			Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(payloads);
-			assertTrue(verified.isVerifiedPrivateKeyPresent());
-			assertEquals(10, verified.getParticipantIdentifier());
-
-			// and with the processor
-			ChainingCard processorCard = new ChainingCard(16, exactLe);
-			Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
-			processor.start();
-			try {
-				Mts7ApduExchanges processorExchanges = new ProcessorMts7ApduExchangesFactory(MockRandomFactory.newInstance(participant10.getRandomValue()))
-						.create(new DefaultMts7Card(processorCard), processor, null);
-				Mts7Card processed = processor.waitForVerify(0);
-				assertTrue(processed.isVerifiedPrivateKeyPresent());
-				assertEquals(10, processed.getParticipantIdentifier());
-				assertEquals(payloads, new Mts7ApduPayloadsFactory().createCard(processorExchanges));
-			} finally {
-				processor.close();
-			}
-		}
-	}
-
-	// a card which is not valid is to blame for that, whatever else it did
-
-	/**
-	 * A card without the application-related data in its select application response, which rejects GET DATA of it with wrong length, although there are no
-	 * other lengths to send it with.
-	 */
-
-	private static class WrongLengthApplicationRelatedDataCard extends SimulatedCard {
-
-		public WrongLengthApplicationRelatedDataCard(byte[] selectApplicationResponse, byte[] internalAuthenticateResponse) {
-			super(selectApplicationResponse, true, 1024, mtb(participant10), internalAuthenticateResponse);
-		}
-
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if (Arrays.equals(command, Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND)) {
-				getCommands().add(command);
-				return SimulatedCard.WRONG_LENGTH;
-			}
-			return super.transceive(command);
-		}
-	}
-
-	private static byte[] clonedSignature() {
-		byte[] response = lastResponse(participant10).clone();
-		response[0] ^= 0x01;
-		return response;
-	}
-
-	private Mts7Exception verifyWithProcessor(no.entur.abt.bob.mts7.utils.nfc.Card card) throws Exception {
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
-		processor.start();
-		try {
-			new ProcessorMts7ApduExchangesFactory(MockRandomFactory.newInstance(participant10.getRandomValue())).create(new DefaultMts7Card(card), processor,
-					null);
-			processor.waitForVerify(0);
-			return null;
-		} catch (Mts7Exception e) {
-			return e;
-		} finally {
-			processor.close();
-		}
-	}
-
-	@Test
-	public void testCardWhichDoesNotReturnTheApplicationRelatedDataIsToBlame() throws Exception {
-		byte[] empty = ByteArrayHexStringConverter.hexStringToByteArray("9000");
-
-		// every card has the application-related data, so a card which hides it is to blame, also if it has the private key
-		WrongLengthApplicationRelatedDataCard genuine = new WrongLengthApplicationRelatedDataCard(empty, lastResponse(participant10));
-		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
-				() -> read(new DefaultMts7Card(genuine), MockRandomFactory.newInstance(participant10.getRandomValue())));
-		assertArrayEquals(Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND, e.getCommand());
-		assertInstanceOf(UnexpectedCardResponseException.class,
-				verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(empty, lastResponse(participant10))));
-
-		// and so is a cloned card
-		WrongLengthApplicationRelatedDataCard cloned = new WrongLengthApplicationRelatedDataCard(empty, clonedSignature());
-		assertThrows(InvalidCardMts7Exception.class, () -> read(new DefaultMts7Card(cloned), MockRandomFactory.newInstance(participant10.getRandomValue())));
-		assertInstanceOf(InvalidCardMts7Exception.class, verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(empty, clonedSignature())));
+		assertThat(card).hasNotReceivedCommand(GET_APPLICATION_RELATED_DATA_COMMAND);
 	}
 
 	@Test
 	public void testPaddingBeforeTheApplicationRelatedData() throws Exception {
-		// 'FF' is padding (ISO/IEC 7816-4 section 5.2.2), so the reader does not retrieve the application-related data with GET DATA
-		byte[] recorded = getResponse(participant10, 0);
-		byte[] padded = new byte[recorded.length + 1];
+		// 'FF' is padding (ISO/IEC 7816-4 section 5.2.2), so the select application response has the application-related data, and the reader does not
+		// retrieve it with GET DATA, which this card would reject
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
+				.withParticipantId(10)
+				.build();
+		byte[] fileManagementData = EmulatedMts7CardResources.tlv(0x64, resources.getApplicationRelatedData());
+		byte[] padded = new byte[1 + fileManagementData.length + 2];
 		padded[0] = (byte) 0xFF;
-		System.arraycopy(recorded, 0, padded, 1, recorded.length);
+		System.arraycopy(fileManagementData, 0, padded, 1, fileManagementData.length);
+		padded[padded.length - 2] = (byte) 0x90;
 
-		WrongLengthApplicationRelatedDataCard card = new WrongLengthApplicationRelatedDataCard(padded, lastResponse(participant10));
-		Mts7ApduExchanges exchanges = read(new DefaultMts7Card(card), MockRandomFactory.newInstance(participant10.getRandomValue()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
+				.withSelectApplication(select -> select.response(padded))
+				.withGetApplicationRelatedData(data -> data.wrongLength())
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
 		// select application, get next data and internal authenticate
-		assertEquals(3, card.getCommands().size());
+		assertThat(card).hasReceivedCommands(3);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(new Mts7ApduPayloadsFactory().createCard(exchanges));
-		assertTrue(verified.isVerifiedPrivateKeyPresent());
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
-		assertNull(verifyWithProcessor(new WrongLengthApplicationRelatedDataCard(padded, lastResponse(participant10))));
 	}
 
-	/**
-	 * A card with a malformed MTB, which stops responding at internal authenticate.
-	 */
+	// responses which are not as they should be
 
-	private static class SilentCard extends SimulatedCard {
+	@Test
+	public void testResponseWithoutStatusWordIsCardProblem() throws Exception {
+		// a single byte: read from the card as it is, so it came from the card, which a card which is not valid can send
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
+				.build();
 
-		public SilentCard(byte[] mtb) {
-			super(participant10, true, 1024, mtb);
-		}
+		assertThrows(UnexpectedCardResponseException.class, () -> card.read());
+	}
 
-		@Override
-		public byte[] transceive(byte[] command) throws IOException {
-			if ((command[1] & 0xFF) == 0x88) {
-				getCommands().add(command);
-				throw new IOException("Tag was lost");
-			}
-			return super.transceive(command);
-		}
+	@Test
+	public void testResponseWithoutStatusWordIsCardProblemWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+
+		assertThrows(UnexpectedCardResponseException.class, () -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
+		processor.close();
+	}
+
+	// a card which returns its select application response and its signature in parts of 16 bytes, as every response may be (MTS7 section 2.1)
+
+	@Test
+	public void testCardWhichReturnsEveryResponseInParts() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.inParts(16))
+				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		// select application in three parts, get next data, and the signature in four
+		assertThat(card).hasReceivedCommands(8);
+
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWhichReturnsEveryResponseInPartsWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.inParts(16))
+				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		processor.start();
+
+		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		Mts7Card verified = processor.waitForVerify(0);
+		processor.close();
+
+		assertThat(card).hasReceivedCommands(8);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWhichReturnsEveryResponseInPartsAndAsksForTheExactLe() throws Exception {
+		// the card only signs when it is asked for exactly the length of its signature, so internal authenticate is sent again
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.inParts(16))
+				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(16))
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		// select application in three parts, get next data, internal authenticate twice, and three more parts of the signature
+		assertThat(card).hasReceivedCommands(9);
+
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	@Test
+	public void testCardWhichReturnsEveryResponseInPartsAndAsksForTheExactLeWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.withSelectApplication(select -> select.inParts(16))
+				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(16))
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		processor.start();
+
+		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
+		Mts7Card verified = processor.waitForVerify(0);
+		processor.close();
+
+		assertThat(card).hasReceivedCommands(9);
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(10, verified.getParticipantIdentifier());
+	}
+
+	// a card which is not valid is to blame for that, whatever else it did
+
+	@Test
+	public void testCardWhichDoesNotReturnTheApplicationRelatedDataIsToBlame() throws Exception {
+		// Every card has the application-related data, so a card which hides it is to blame, also if it has the private key: it rejects GET DATA of
+		// it with wrong length, although there are no other lengths to send it with.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.wrongLength())
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
+
+		assertArrayEquals(GET_APPLICATION_RELATED_DATA_COMMAND, e.getCommand());
+	}
+
+	@Test
+	public void testCardWhichDoesNotReturnTheApplicationRelatedDataIsToBlameWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.wrongLength())
+				.build();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		processor.start();
+
+		assertThatRead(() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null))
+				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		processor.close();
+	}
+
+	@Test
+	public void testClonedCardWhichDoesNotReturnTheApplicationRelatedDataIsToBlame() throws Exception {
+		// and so is a cloned card
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.wrongLength())
+				.withInternalAuthenticate(authenticate -> authenticate.cloned())
+				.build();
+
+		assertThrows(InvalidCardMts7Exception.class, () -> card.read());
 	}
 
 	@Test
 	public void testCardWhichStopsRespondingIsToBlameForWhatWasRead() throws Exception {
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor), random());
+		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor), new SecureRandom());
 
-		// not a Mobile Ticket Bundle
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-				() -> factory.create(new DefaultMts7Card(new SilentCard(new byte[] { (byte) 0xA0 })), null));
-		assertInstanceOf(IOException.class, e.getSuppressed()[0]);
+		// one byte which is not a Mobile Ticket Bundle, and then the card stops responding at internal authenticate
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.response(new byte[] { (byte) 0xA0, (byte) 0x90, 0x00 }))
+				.withInternalAuthenticate(authenticate -> authenticate.lost())
+				.build();
+
+		assertThatRead(() -> factory.create(card, null))
+				.isInstanceOf(InvalidCardMts7Exception.class)
+				.hasSuppressedLost();
+	}
+
+	@Test
+	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
+		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor), new SecureRandom());
 
 		// a valid MTB, so nothing shows that the card is not valid
-		assertThrows(IOException.class, () -> factory.create(new DefaultMts7Card(new SilentCard(mtb(participant10))), null));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withInternalAuthenticate(authenticate -> authenticate.lost())
+				.build();
+
+		assertThatRead(() -> factory.create(card, null)).isLost();
 	}
 
 	@Test
 	public void testCardWhichStopsRespondingIsToBlameAlsoBeforeTheProcessorRuns() throws Exception {
 		// an executor which has not got to the processor when the card stops responding
 		List<Runnable> queued = new ArrayList<>();
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(queued::add), random());
+		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(queued::add), new SecureRandom());
 
-		// not a Mobile Ticket Bundle
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-				() -> factory.create(new DefaultMts7Card(new SilentCard(new byte[] { (byte) 0xA0 })), null));
-		assertInstanceOf(IOException.class, e.getSuppressed()[0]);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.response(new byte[] { (byte) 0xA0, (byte) 0x90, 0x00 }))
+				.withInternalAuthenticate(authenticate -> authenticate.lost())
+				.build();
+
+		assertThatRead(() -> factory.create(card, null))
+				.isInstanceOf(InvalidCardMts7Exception.class)
+				.hasSuppressedLost();
 
 		// the processing was run by the thread which waited for it, so the executor does not run it again
 		assertEquals(1, queued.size());

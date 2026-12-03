@@ -35,7 +35,9 @@ public class UnknownIssuerKeyPolicyTest {
 
 		// a participant without keys is no key either
 		ParticipantMetadata withoutKeys = new ParticipantMetadata().pid(11L).organisationName("Eleven").mtbPublicKeys(Collections.emptyList());
-		ParticipantPublicKeys none = ParticipantPublicKeys.newBuilder().withParticipant(withoutKeys).build();
+		ParticipantPublicKeys none = ParticipantPublicKeys.newBuilder()
+				.withParticipant(withoutKeys)
+				.build();
 		assertTrue(none.isEmpty());
 		assertFalse(policy.isCardToBlame(10, "10:1", none, NOW));
 
@@ -43,7 +45,9 @@ public class UnknownIssuerKeyPolicyTest {
 		ParticipantMetadata withKey = new ParticipantMetadata().pid(11L)
 				.organisationName("Eleven")
 				.mtbPublicKeys(Collections.singletonList(new MtbJwkPublic().kty("EC").kid("11:1").crv("P-256").x("AAAA").y("AAAA")));
-		ParticipantPublicKeys some = ParticipantPublicKeys.newBuilder().withParticipant(withKey).build();
+		ParticipantPublicKeys some = ParticipantPublicKeys.newBuilder()
+				.withParticipant(withKey)
+				.build();
 		assertFalse(some.isEmpty());
 		assertTrue(policy.isCardToBlame(10, "10:1", some, NOW));
 	}
@@ -79,10 +83,15 @@ public class UnknownIssuerKeyPolicyTest {
 		assertFalse(policy.isCardToBlame(10, "10:1", keys(), NOW));
 
 		// loaded from the source recently, so the card is to blame
-		assertTrue(policy.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(NOW.minus(day)).build(), NOW));
+		assertTrue(policy.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
+				.withLoadedFromSourceAt(NOW.minus(day))
+				.build(), NOW));
 
 		// loaded from the source too long ago, however recently the keys were built here (as from a copy which was stored earlier)
-		ParticipantPublicKeys old = ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(NOW.minus(day).minusSeconds(1)).withLoadedLocallyAt(NOW).build();
+		ParticipantPublicKeys old = ParticipantPublicKeys.newBuilder()
+				.withLoadedFromSourceAt(NOW.minus(day).minusSeconds(1))
+				.withLoadedLocallyAt(NOW)
+				.build();
 		assertFalse(policy.isCardToBlame(10, "10:1", old, NOW));
 
 		// until the source says that they are still up to date: the same policy and the same keys

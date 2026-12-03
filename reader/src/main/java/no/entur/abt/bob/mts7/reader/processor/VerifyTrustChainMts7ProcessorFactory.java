@@ -19,9 +19,9 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
  * <p>
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
  * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
- * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}). With <code>trustUnknownRootKeys</code>, such a card is accepted if it proves that it has the private key (as
- * with {@linkplain VerifyKeyPairMts7ProcessorFactory}), and {@linkplain no.entur.abt.bob.mts7.core.Mts7Card#isVerifiedTrustChain()} is false. A card whose root
- * key is known must still pass both checks.
+ * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}). With {@linkplain Builder#withTrustUnknownRootKeys(boolean)}, such a card is accepted
+ * if it proves that it has the private key (as with {@linkplain VerifyKeyPairMts7ProcessorFactory}), and
+ * {@linkplain no.entur.abt.bob.mts7.api.Mts7Card#isVerifiedTrustChain()} is false. A card whose root key is known must still pass both checks.
  *
  * <p>
  * This class is thread safe: the helpers which the processors share (including the {@linkplain ParticipantPublicKeys}) are thread safe, and each processor is
@@ -47,7 +47,146 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	protected final Executor executor;
 
 	/**
-	 * Constructor.
+	 * @return a builder of a factory, for other options than the issuer keys, the provider and the executor
+	 */
+
+	public static Builder newBuilder() {
+		return new Builder();
+	}
+
+	/**
+	 * Builds a factory. The issuer keys and the executor are required. The helpers which are not given are created with the provider; give them to share
+	 * them with other factories.
+	 */
+
+	public static class Builder {
+
+		private ParticipantPublicKeys participantPublicKeys;
+		private Provider provider;
+		private boolean trustUnknownRootKeys;
+		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCardIfKeysLoaded();
+		private IccPublicKeyFactory iccPublicKeyFactory;
+		private Mts7CardEnricher enricher;
+		private CBORMapper cborMapper;
+		private ThumbprintFactory thumbprintFactory;
+		private Executor executor;
+
+		private Builder() {
+		}
+
+		/**
+		 * @param participantPublicKeys issuer keys, shared with other factories and threads
+		 * @return this builder
+		 */
+
+		public Builder withParticipantPublicKeys(ParticipantPublicKeys participantPublicKeys) {
+			this.participantPublicKeys = participantPublicKeys;
+			return this;
+		}
+
+		/**
+		 * @param executor executor for the processors (see the class documentation)
+		 * @return this builder
+		 */
+
+		public Builder withExecutor(Executor executor) {
+			this.executor = executor;
+			return this;
+		}
+
+		/**
+		 * @param provider security provider (for signatures and digests) of the helpers which are not given, or null for the default
+		 * @return this builder
+		 */
+
+		public Builder withProvider(Provider provider) {
+			this.provider = provider;
+			return this;
+		}
+
+		/**
+		 * @param trustUnknownRootKeys whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key (by
+		 *                             default not)
+		 * @return this builder
+		 */
+
+		public Builder withTrustUnknownRootKeys(boolean trustUnknownRootKeys) {
+			this.trustUnknownRootKeys = trustUnknownRootKeys;
+			return this;
+		}
+
+		/**
+		 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys, unless unknown root keys are trusted (by
+		 *                               default the card, unless no keys are loaded at all)
+		 * @return this builder
+		 */
+
+		public Builder withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
+			this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
+			return this;
+		}
+
+		/**
+		 * @param iccPublicKeyFactory factory for the public key of the card, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withIccPublicKeyFactory(IccPublicKeyFactory iccPublicKeyFactory) {
+			this.iccPublicKeyFactory = iccPublicKeyFactory;
+			return this;
+		}
+
+		/**
+		 * @param enricher card enricher, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withEnricher(Mts7CardEnricher enricher) {
+			this.enricher = enricher;
+			return this;
+		}
+
+		/**
+		 * @param cborMapper CBOR mapper, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withCborMapper(CBORMapper cborMapper) {
+			this.cborMapper = cborMapper;
+			return this;
+		}
+
+		/**
+		 * @param thumbprintFactory thumbprint factory, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withThumbprintFactory(ThumbprintFactory thumbprintFactory) {
+			this.thumbprintFactory = thumbprintFactory;
+			return this;
+		}
+
+		/**
+		 * @return the factory
+		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
+		 * @throws IllegalStateException    if no issuer keys or no executor were given
+		 */
+
+		public VerifyTrustChainMts7ProcessorFactory build() throws NoSuchAlgorithmException {
+			if (participantPublicKeys == null) {
+				throw new IllegalStateException("Expected the issuer keys");
+			}
+			if (executor == null) {
+				throw new IllegalStateException("Expected an executor");
+			}
+			return new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy,
+					iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider), enricher != null ? enricher : new Mts7CardEnricher(),
+					cborMapper != null ? cborMapper : new CBORMapper(), thumbprintFactory != null ? thumbprintFactory : new ThumbprintFactory(provider), executor);
+		}
+	}
+
+	/**
+	 * Constructor, with the default helpers (see {@linkplain #newBuilder()} for the other options).
 	 *
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
 	 * @param executor              executor for the processors
@@ -59,7 +198,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	}
 
 	/**
-	 * Constructor.
+	 * Constructor, with the default helpers (see {@linkplain #newBuilder()} for the other options).
 	 *
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
 	 * @param provider              security provider (for signatures and digests), or null for the default
@@ -69,76 +208,12 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 
 	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, Executor executor)
 			throws NoSuchAlgorithmException {
-		this(participantPublicKeys, provider, false, executor);
+		this(participantPublicKeys, false, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), new IccPublicKeyFactory(provider), new Mts7CardEnricher(),
+				new CBORMapper(), new ThumbprintFactory(provider), executor);
 	}
 
 	/**
-	 * Constructor.
-	 *
-	 * @param participantPublicKeys issuer keys, shared with other factories and threads
-	 * @param provider              security provider (for signatures and digests), or null for the default
-	 * @param trustUnknownRootKeys  whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
-	 * @param executor              executor for the processors
-	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-	 */
-
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, boolean trustUnknownRootKeys, Executor executor)
-			throws NoSuchAlgorithmException {
-		this(participantPublicKeys, trustUnknownRootKeys, new IccPublicKeyFactory(provider), new Mts7CardEnricher(), new CBORMapper(),
-				new ThumbprintFactory(provider), executor);
-	}
-
-	/**
-	 * Constructor.
-	 *
-	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
-	 * @param provider               security provider (for signatures and digests), or null for the default
-	 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys
-	 * @param executor               executor for the processors
-	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-	 */
-
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy,
-			Executor executor) throws NoSuchAlgorithmException {
-		this(participantPublicKeys, false, unknownIssuerKeyPolicy, new IccPublicKeyFactory(provider), new Mts7CardEnricher(), new CBORMapper(),
-				new ThumbprintFactory(provider), executor);
-	}
-
-	/**
-	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
-	 *
-	 * @param participantPublicKeys issuer keys, shared with other factories and threads
-	 * @param factory               factory for the public key of the card
-	 * @param enricher              card enricher
-	 * @param cborMapper            CBOR mapper
-	 * @param thumbprintFactory     thumbprint factory
-	 * @param executor              executor for the processors
-	 */
-
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, IccPublicKeyFactory factory, Mts7CardEnricher enricher,
-			CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, false, factory, enricher, cborMapper, thumbprintFactory, executor);
-	}
-
-	/**
-	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
-	 *
-	 * @param participantPublicKeys issuer keys, shared with other factories and threads
-	 * @param trustUnknownRootKeys  whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
-	 * @param factory               factory for the public key of the card
-	 * @param enricher              card enricher
-	 * @param cborMapper            CBOR mapper
-	 * @param thumbprintFactory     thumbprint factory
-	 * @param executor              executor for the processors
-	 */
-
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory factory,
-			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory, executor);
-	}
-
-	/**
-	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
+	 * Constructor for the builder and for subclasses. All of the helpers must be thread safe.
 	 *
 	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
 	 * @param trustUnknownRootKeys   whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
@@ -150,7 +225,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	 * @param executor               executor for the processors
 	 */
 
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
+	protected VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
 			UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper,
 			ThumbprintFactory thumbprintFactory, Executor executor) {
 		this.participantPublicKeys = participantPublicKeys;

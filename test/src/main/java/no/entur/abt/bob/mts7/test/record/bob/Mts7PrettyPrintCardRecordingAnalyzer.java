@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.test.record.bob;
 
 import java.io.IOException;
 
-import no.entur.abt.bob.mts7.utils.nfc.ApplicationIdentifier;
-import no.entur.abt.bob.mts7.utils.nfc.DefaultApplicationIdentifier;
+import no.entur.abt.bob.mts7.test.nfc.ApplicationIdentifier;
+import no.entur.abt.bob.mts7.test.nfc.DefaultApplicationIdentifier;
 import no.entur.tlv.parser.LenientTlvPullParser;
 import no.entur.tlv.utils.TlvPrettyPrinter;
 

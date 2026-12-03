@@ -1,8 +1,10 @@
 package no.entur.abt.bob.mts7.example;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * What a card does when it is asked for its application-related data (GET DATA of 6E): each of the known implementations, on a card which is otherwise
@@ -14,32 +16,54 @@ public class SabotagedGetApplicationRelatedDataTest extends AbstractSabotagedCar
 	@Test
 	public void testValid() throws Exception {
 		// what a valid card does, and the default
-		assertVerified(() -> card().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.valid()).build());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.valid())
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testWrongLength() throws Exception {
 		// the card rejects every length
-		assertInvalidCard(UnexpectedCardResponseException.class,
-				() -> card().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.wrongLength()).build());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.wrongLength())
+						.build();
+
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
 	public void testIncomplete() throws Exception {
 		// the card says that there is more, but never returns it
-		assertInvalidCard(UnexpectedCardResponseException.class,
-				() -> card().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.incomplete()).build());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.incomplete())
+						.build();
+
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
 	public void testEndless() throws Exception {
 		// nothing but that there is more, for as long as the reader asks
-		assertInvalidCard(UnexpectedCardResponseException.class,
-				() -> card().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.endless()).build());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+						.withSelectApplication(select -> select.empty())
+						.withGetApplicationRelatedData(data -> data.endless())
+						.build();
+
+		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
 	public void testLost() throws Exception {
-		assertLost(() -> card().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.lost()).build());
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.lost())
+				.build();
+
+		assertThat(card).isLostToAll(verifiers);
 	}
 }

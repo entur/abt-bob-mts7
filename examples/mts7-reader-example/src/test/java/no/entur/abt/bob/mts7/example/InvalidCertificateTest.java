@@ -1,12 +1,14 @@
 package no.entur.abt.bob.mts7.example;
 
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
  * What is wrong with the certificate (MTB) of a card which answers every command as a valid card does. The certificate is among the resources of the card.
@@ -16,83 +18,137 @@ public class InvalidCertificateTest extends AbstractSabotagedCardTest {
 
 	@Test
 	public void testValid() throws Exception {
-		assertVerified(() -> card(resources()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testSignedByAnImpostor() throws Exception {
 		// forged: not signed by the issuer which it names
-		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> card(resources().withSigner(issuer.impostor())));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
+				.build();
+
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testChangedAfterItWasSigned() throws Exception {
 		// forged: the issuer signature was changed
-		assertInvalidCard(TrustChainInvalidCardMts7Exception.class, () -> card(resources().withChangedIssuerSignature()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withChangedIssuerSignature()
+				.build();
+
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testLongerElementLengthEncoding() throws Exception {
 		// Valid CBOR, but an element is encoded with a longer length than it needs, so what the issuer signed cannot be reproduced. Anyone can encode a
 		// certificate like that, so the card is to blame.
-		assertInvalidCard(UnsupportedElementEncodingMts7Exception.class, () -> card(resources().withLongerElementLengthEncoding()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withLongerElementLengthEncoding()
+				.build();
+
+		assertThat(card).isBlamedByAllWith(UnsupportedElementEncodingMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testAnotherMajorVersion() throws Exception {
 		// The major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it: it can
 		// be changed in the certificate of a valid card.
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> card(resources().withMajorVersion("2")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMajorVersion("2")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testWithoutMajorVersion() throws Exception {
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> card(resources().withMajorVersion(null)));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMajorVersion(null)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testUnknownKeyId() throws Exception {
 		// a key which the verifier has not heard of, while it has keys
-		assertInvalidCard(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> card(resources().withKeyId("10:2")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withKeyId("10:2")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testUnknownIssuer() throws Exception {
 		// an issuer which the verifier has not heard of, while it has keys
-		assertInvalidCard(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> card(resources().withIssuerId("12")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withIssuerId("12")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(UnknownIssuerKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testAlgorithmWhichIsNotInTheSpecification() throws Exception {
 		// signed by the issuer, with an alg which MTS1 does not have
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> card(resources().withAlgorithm("HS256")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withAlgorithm("HS256")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testWithoutAlgorithm() throws Exception {
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> card(resources().withoutAlgorithm()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withoutAlgorithm()
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testIssuerIdWhichIsNotANumber() throws Exception {
-		assertInvalidCard(InvalidCardMts7Exception.class, () -> card(resources().withIssuerId("1x")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withIssuerId("1x")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testCurveWhichIsNotInTheSpecification() throws Exception {
 		// signed by the issuer, with a curve which MTS7 does not have
-		assertInvalidCard(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> card(resources().withCurve("P-384")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withCurve("P-384")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testKeyTypeWhichIsNotInTheSpecification() throws Exception {
 		// signed by the issuer, with a key type which MTS7 does not have
-		assertInvalidCard(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> card(resources().withKeyType("XX")));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withKeyType("XX")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testWithoutTokenPublicKey() throws Exception {
 		// a certificate without the public key of the card
-		assertInvalidCard(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> card(resources().withoutTokenPublicKey()));
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withoutTokenPublicKey()
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
 }

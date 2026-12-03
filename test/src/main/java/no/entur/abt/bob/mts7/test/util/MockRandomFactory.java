@@ -10,7 +10,7 @@ import java.util.Random;
 import org.mockito.MockSettings;
 import org.mockito.internal.creation.MockSettingsImpl;
 
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
  * 

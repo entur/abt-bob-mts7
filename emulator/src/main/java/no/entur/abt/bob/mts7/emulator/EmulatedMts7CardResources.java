@@ -1,0 +1,655 @@
+package no.entur.abt.bob.mts7.emulator;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.SecureRandom;
+import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Arrays;
+
+import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
+import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
+import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
+import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
+import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
+
+/**
+ * What an {@linkplain EmulatedMts7Card} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued by
+ * a {@linkplain EmulatedMts7CardIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its handlers, which get
+ * the resources they need.
+ * <p>
+ * By default the certificate is that of a valid card. The builder has options for a certificate which is wrong:
+ * <ul>
+ * <li>forged: signed by someone else than the issuer which it names ({@linkplain Builder#withSigner(EmulatedMts7CardIssuer)}),</li>
+ * <li>from an issuer, or with a key, which the verifier has not heard of ({@linkplain Builder#withIssuerId(String)},
+ * {@linkplain Builder#withKeyId(String)}),</li>
+ * <li>not as specified, but signed by the issuer: any value for the algorithm of the issuer signature, the issuer id and the token public key
+ * ({@linkplain Builder#withAlgorithm(String)}, {@linkplain Builder#withIssuerId(String)}, {@linkplain Builder#withKeyType(String)},
+ * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}), or none
+ * ({@linkplain Builder#withoutAlgorithm()}, {@linkplain Builder#withoutTokenPublicKey()}).</li>
+ * </ul>
+ * And for what the issuer signature does not protect: another major version, or none ({@linkplain Builder#withMajorVersion(String)}), an element with a
+ * longer length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
+ * ({@linkplain Builder#withChangedIssuerSignature()}, {@linkplain Builder#withIssuerSignature(byte[])}). And for what the issuer signs: the elements joined
+ * together, or the header only, which is not what MTS1 says, or the array with another length encoding, which is
+ * ({@linkplain Builder#withArrayLengthEncoding(CborArrayLengthEncoding)}). For any other change after signing, have the card return other bytes than
+ * {@linkplain #getMobileTicketBundle()}.
+ */
+
+public class EmulatedMts7CardResources {
+
+	private static final byte[] APPLICATION_IDENTIFIER_PREFIX = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
+
+	// the longest command which a reader sends is INTERNAL AUTHENTICATE, far below this
+	private static final int MAXIMUM_COMMAND_APDU_LENGTH = 261;
+	private static final int MAXIMUM_SHORT_RESPONSE_DATA_LENGTH = 256;
+
+	public static Builder newBuilder(EmulatedMts7CardIssuer issuer) {
+		return new Builder(issuer);
+	}
+
+	/**
+	 * Builds the resources. {@linkplain EmulatedMts7Card#newBuilder(EmulatedMts7CardIssuer)} has the same options, for building a card in one chain.
+	 */
+
+	public static class Builder {
+
+		private final EmulatedMts7CardIssuer issuer;
+		private EmulatedMts7CardIssuer signer;
+		private KeyPair keyPair;
+		private String issuerId;
+		private String keyId;
+		private String algorithm;
+		private boolean withoutAlgorithm;
+		private TokenPublicKey tokenPublicKey;
+		private boolean withoutTokenPublicKey;
+		private SecureRandom random = new SecureRandom();
+		private String majorVersion = MobileTicketBundle.MAJOR_VERSION;
+		private boolean longerElementLengthEncoding;
+		private boolean changedIssuerSignature;
+		private byte[] issuerSignature;
+		private boolean signedConcatenatedElements;
+		private boolean signedHeaderOnly;
+		private CborArrayLengthEncoding arrayLengthEncoding = CborArrayLengthEncoding.ONE_BYTE;
+		private byte[] applicationIdentifier;
+		private Integer lifecycleStatus = 0x00;
+		private String keyType;
+		private String curve;
+
+		private int participantId = 10;
+		private long serial = 1;
+		private int signatureCounter = 0;
+		private boolean extendedLength = true;
+		private int maximumResponseLength = 1024;
+
+		Builder(EmulatedMts7CardIssuer issuer) {
+			this.issuer = issuer;
+			this.signer = issuer;
+			this.issuerId = Long.toString(issuer.getIssuerId());
+			this.keyId = issuer.getKeyId();
+		}
+
+		/**
+		 * @param keyPair the key pair of the card (EC on P-256 or RSA of 2048 bits, for a card which is valid); by default a new EC key pair
+		 * @return this builder
+		 */
+
+		public Builder withKeyPair(KeyPair keyPair) {
+			this.keyPair = keyPair;
+			return this;
+		}
+
+		/**
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)} for a card
+		 *               which is the same every time
+		 * @return this builder
+		 */
+
+		public Builder withRandom(SecureRandom random) {
+			this.random = random;
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate is signed by someone else than the issuer which it names, for example {@linkplain EmulatedMts7CardIssuer#impostor()}.
+		 *
+		 * @param signer who signs the certificate
+		 * @return this builder
+		 */
+
+		public Builder withSigner(EmulatedMts7CardIssuer signer) {
+			this.signer = signer;
+			return this;
+		}
+
+		/**
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need
+		 *                 not be a number, as MTS1 specifies. The issuer signature is valid.
+		 * @return this builder
+		 */
+
+		public Builder withIssuerId(String issuerId) {
+			this.issuerId = issuerId;
+			return this;
+		}
+
+		/**
+		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer
+		 *              signature is valid
+		 * @return this builder
+		 */
+
+		public Builder withKeyId(String keyId) {
+			this.keyId = keyId;
+			return this;
+		}
+
+		/**
+		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
+		 *                  be one which MTS1 has. The issuer signature is valid.
+		 * @return this builder
+		 */
+
+		public Builder withAlgorithm(String algorithm) {
+			this.algorithm = algorithm;
+			return this;
+		}
+
+		/**
+		 * A certificate which does not name the algorithm of the issuer signature (alg), which MTS1 requires. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutAlgorithm() {
+			this.withoutAlgorithm = true;
+			return this;
+		}
+
+		/**
+		 * A certificate without a token public key (tpk), so without the public key of the card. The issuer signature is valid.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withoutTokenPublicKey() {
+			this.withoutTokenPublicKey = true;
+			return this;
+		}
+
+		/**
+		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it,
+		 * and stays valid.
+		 *
+		 * @param majorVersion the major version, by default 1, or null for an MTB without one
+		 * @return this builder
+		 */
+
+		public Builder withMajorVersion(String majorVersion) {
+			this.majorVersion = majorVersion;
+			return this;
+		}
+
+		/**
+		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements
+		 * as they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withLongerElementLengthEncoding() {
+			this.longerElementLengthEncoding = true;
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate was changed after it was signed. Here it is the issuer signature itself which is changed, by one bit.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withChangedIssuerSignature() {
+			this.changedIssuerSignature = true;
+			return this;
+		}
+
+		/**
+		 * Forged: the certificate has an issuer signature which is given, for example garbage, or the issuer signature of another certificate (see
+		 * {@linkplain EmulatedMts7CardResources#getIssuerSignature()}).
+		 *
+		 * @param issuerSignature the issuer signature
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignature(byte[] issuerSignature) {
+			this.issuerSignature = issuerSignature.clone();
+			return this;
+		}
+
+		/**
+		 * The issuer signs the elements joined together, and not the CBOR array of them, which is what MTS1 says it signs.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverConcatenatedElements() {
+			this.signedConcatenatedElements = true;
+			return this;
+		}
+
+		/**
+		 * The issuer signs the header only, and not the Ticket Bundle.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder withIssuerSignatureOverHeaderOnly() {
+			this.signedHeaderOnly = true;
+			return this;
+		}
+
+		/**
+		 * How the length of the array of the Issuer Signed Ticket Bundle is encoded. The issuer signs the array without its signature in the same
+		 * representation (MTS1 section 2.3), so the issuer signature is valid.
+		 *
+		 * @param arrayLengthEncoding the length encoding: by default in the first byte, which is the shortest
+		 * @return this builder
+		 */
+
+		public Builder withArrayLengthEncoding(CborArrayLengthEncoding arrayLengthEncoding) {
+			this.arrayLengthEncoding = arrayLengthEncoding;
+			return this;
+		}
+
+		/**
+		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
+		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
+		 * @return this builder
+		 */
+
+		public Builder withApplicationIdentifier(byte[] applicationIdentifier) {
+			this.applicationIdentifier = applicationIdentifier;
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatus the lifecycle status byte (8A) in the application-related data, by default 0 (no information given), or null for none
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatus(Integer lifecycleStatus) {
+			this.lifecycleStatus = lifecycleStatus;
+			return this;
+		}
+
+		/**
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain #toTokenPublicKey(KeyPair)}). It need
+		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
+		 *
+		 * @param tokenPublicKey the token public key
+		 * @return this builder
+		 */
+
+		public Builder withTokenPublicKey(TokenPublicKey tokenPublicKey) {
+			this.tokenPublicKey = tokenPublicKey;
+			return this;
+		}
+
+		/**
+		 * @param keyType the key type (kty) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withKeyType(String keyType) {
+			this.keyType = keyType;
+			return this;
+		}
+
+		/**
+		 * @param curve the curve (crv) of the token public key, by default that of the key pair of the card; it need not be one which MTS7 has
+		 * @return this builder
+		 */
+
+		public Builder withCurve(String curve) {
+			this.curve = curve;
+			return this;
+		}
+
+		/**
+		 * @param participantId the participant identifier in the application identifier (two bytes)
+		 * @return this builder
+		 */
+
+		public Builder withParticipantId(int participantId) {
+			this.participantId = participantId;
+			return this;
+		}
+
+		/**
+		 * @param serial the serial in the application identifier (seven bytes)
+		 * @return this builder
+		 */
+
+		public Builder withSerial(long serial) {
+			this.serial = serial;
+			return this;
+		}
+
+		/**
+		 * @param signatureCounter the digital signature counter before the first signature (three bytes); it counts up for each signature
+		 * @return this builder
+		 */
+
+		public Builder withSignatureCounter(int signatureCounter) {
+			this.signatureCounter = signatureCounter;
+			return this;
+		}
+
+		/**
+		 * @param extendedLength whether extended length APDUs are supported (the default); if not, they are rejected with 6700
+		 * @return this builder
+		 */
+
+		public Builder withExtendedLength(boolean extendedLength) {
+			this.extendedLength = extendedLength;
+			return this;
+		}
+
+		/**
+		 * @param maximumResponseLength the maximum number of bytes of the MTB in each response; the rest is returned with response chaining
+		 * @return this builder
+		 */
+
+		public Builder withMaximumResponseLength(int maximumResponseLength) {
+			this.maximumResponseLength = maximumResponseLength;
+			return this;
+		}
+
+		public EmulatedMts7CardResources build() {
+			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
+
+			// the header is written as it is, also if it is not as specified
+			UncheckedMobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
+
+			IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
+			if (!withoutAlgorithm) {
+				header.setAlg(algorithm != null ? algorithm : signer.getAlgorithm());
+			}
+			header.setIid(issuerId);
+			header.setKid(keyId);
+			header.setMiv("1");
+			TokenPublicKey tpk = tokenPublicKey != null ? tokenPublicKey : toTokenPublicKey(keyPair);
+			if (keyType != null) {
+				tpk.setKty(keyType);
+			}
+			if (curve != null) {
+				tpk.setCrv(curve);
+			}
+			if (!withoutTokenPublicKey) {
+				header.setTpk(tpk);
+			}
+
+			byte[] encodedHeader = writer.writeIssuerSignatureProtectedHeader(header);
+
+			// an ID MTB: the header and an empty Ticket Bundle
+			byte[][] signedElements = { encodedHeader, MobileTicketBundleWriter.emptyTicketBundle() };
+
+			// What the issuer signs is encoded here, and not by the library: the array of the signed elements, in the representation of the array of
+			// the Issuer Signed Ticket Bundle (MTS1 section 2.3), with the shortest encoding of each element.
+			byte[] signedData;
+			if (signedConcatenatedElements) {
+				signedData = concatenate(signedElements);
+			} else if (signedHeaderOnly) {
+				signedData = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { encodedHeader }, arrayLengthEncoding, -1);
+			} else {
+				signedData = UncheckedMobileTicketBundleWriter.writeArray(signedElements, arrayLengthEncoding, -1);
+			}
+			byte[] signature = issuerSignature != null ? issuerSignature.clone() : signer.sign(signedData);
+
+			if (changedIssuerSignature) {
+				signature[signature.length - 1] ^= 0x01;
+			}
+
+			// the Ticket Bundle is the second element
+			byte[] array = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { signedElements[0], signedElements[1], signature },
+					arrayLengthEncoding, longerElementLengthEncoding ? 1 : -1);
+			byte[] mtb = writer.writeContainer(majorVersion, array);
+
+			return new EmulatedMts7CardResources(this, keyPair, mtb, signature);
+		}
+	}
+
+	/**
+	 * @param keyPair a key pair, EC or RSA
+	 * @return its public key as a token public key (a JWK), as in the certificate of a card with this key pair
+	 */
+
+	public static TokenPublicKey toTokenPublicKey(KeyPair keyPair) {
+		TokenPublicKey tpk = new TokenPublicKey();
+		if (keyPair.getPublic() instanceof ECPublicKey) {
+			ECPublicKey key = (ECPublicKey) keyPair.getPublic();
+			tpk.setKty("EC");
+			tpk.setCrv("P-256");
+			tpk.setX(EmulatedMts7CardIssuer.toBase64Url(key.getW().getAffineX(), 32));
+			tpk.setY(EmulatedMts7CardIssuer.toBase64Url(key.getW().getAffineY(), 32));
+		} else {
+			RSAPublicKey key = (RSAPublicKey) keyPair.getPublic();
+			tpk.setKty("RSA");
+			tpk.setN(EmulatedMts7CardIssuer.toBase64Url(key.getModulus(), 0));
+			tpk.setE(EmulatedMts7CardIssuer.toBase64Url(key.getPublicExponent(), 0));
+		}
+		return tpk;
+	}
+
+	/**
+	 * @param tag   a tag of one byte
+	 * @param value a value of at most 127 bytes
+	 * @return the TLV coded data object
+	 */
+
+	public static byte[] tlv(int tag, byte[] value) {
+		if (value.length > 0x7F) {
+			throw new IllegalArgumentException("Expected a value of at most 127 bytes");
+		}
+		return concatenate(new byte[] { (byte) tag, (byte) value.length }, value);
+	}
+
+	private static byte[] concatenate(byte[]... parts) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		for (byte[] part : parts) {
+			out.write(part, 0, part.length);
+		}
+		return out.toByteArray();
+	}
+
+	private final KeyPair keyPair;
+	private final byte[] mtb;
+	private final byte[] issuerSignature;
+	private final boolean extendedLength;
+	private final int maximumResponseLength;
+	private final byte[] applicationIdentifier;
+	private final int participantId;
+	private final long serial;
+	private final Integer lifecycleStatus;
+	private final SecureRandom random;
+
+	private int signatureCounter;
+
+	protected EmulatedMts7CardResources(Builder builder, KeyPair keyPair, byte[] mtb, byte[] issuerSignature) {
+		this.keyPair = keyPair;
+		this.mtb = mtb;
+		this.issuerSignature = issuerSignature;
+		this.extendedLength = builder.extendedLength;
+		this.maximumResponseLength = builder.maximumResponseLength;
+		this.signatureCounter = builder.signatureCounter;
+		this.lifecycleStatus = builder.lifecycleStatus;
+		this.participantId = builder.participantId;
+		this.serial = builder.serial;
+		this.random = builder.random;
+
+		// MTS7 section 3.1.2: the AID, the version, the participant identifier and the serial
+		ByteArrayOutputStream aid = new ByteArrayOutputStream();
+		aid.write(APPLICATION_IDENTIFIER_PREFIX, 0, APPLICATION_IDENTIFIER_PREFIX.length);
+		aid.write(0x01);
+		aid.write(builder.participantId >>> 8);
+		aid.write(builder.participantId);
+		for (int shift = 48; shift >= 0; shift -= 8) {
+			aid.write((int) (builder.serial >>> shift));
+		}
+		this.applicationIdentifier = builder.applicationIdentifier != null ? builder.applicationIdentifier.clone() : aid.toByteArray();
+	}
+
+	/**
+	 * @return the TLV coded application-related data (6E): the application identifier, the signature counter, the lifecycle status and the maximum APDU
+	 *         lengths
+	 */
+
+	public byte[] getApplicationRelatedData() {
+		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder()
+				.withApplicationIdentifier(applicationIdentifier)
+				.withSignatureCounter(signatureCounter)
+				.withExtendedLengthInformation(MAXIMUM_COMMAND_APDU_LENGTH, getMaximumResponseApduLength());
+		if (lifecycleStatus != null) {
+			builder.withLifecycleStatus(lifecycleStatus);
+		}
+		return builder.build();
+	}
+
+	/**
+	 * The maximum length of a response APDU, which the card says in its application-related data. The data of a response of the valid handlers is at most a
+	 * part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le can ask for,
+	 * and the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
+	 *
+	 * @return the maximum number of bytes of a response, with its status word
+	 */
+
+	public int getMaximumResponseApduLength() {
+		int data = extendedLength ? Math.max(maximumResponseLength, MAXIMUM_SHORT_RESPONSE_DATA_LENGTH) : MAXIMUM_SHORT_RESPONSE_DATA_LENGTH;
+
+		return data + StatusWords.SUCCESS.length;
+	}
+
+	/**
+	 * @return the participant identifier in the application identifier, which a verifier reads from a card with the default application identifier
+	 */
+
+	public int getParticipantId() {
+		return participantId;
+	}
+
+	/**
+	 * @return the serial in the application identifier (seven bytes), which a verifier reads from a card with the default application identifier
+	 */
+
+	public byte[] getSerial() {
+		byte[] result = new byte[7];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (byte) (serial >>> (8 * (result.length - 1 - i)));
+		}
+		return result;
+	}
+
+	/**
+	 * The thumbprint of the public key of the card, which a verifier works out from a valid certificate: the first half of the SHA-256 digest of the
+	 * required parameters of the JWK, in lexicographic order (RFC 7638). It is worked out here on its own, not with the library.
+	 *
+	 * @return the thumbprint (16 bytes)
+	 */
+
+	public byte[] getThumbprint() {
+		TokenPublicKey tpk = toTokenPublicKey(keyPair);
+		String json;
+		if (isEc()) {
+			json = "{\"crv\":\"" + tpk.getCrv() + "\",\"kty\":\"" + tpk.getKty() + "\",\"x\":\"" + tpk.getX() + "\",\"y\":\"" + tpk.getY() + "\"}";
+		} else {
+			json = "{\"e\":\"" + tpk.getE() + "\",\"kty\":\"" + tpk.getKty() + "\",\"n\":\"" + tpk.getN() + "\"}";
+		}
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));
+
+			return Arrays.copyOf(digest, digest.length / 2);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * @return the CBOR encoded MTB of the card, as it was signed
+	 */
+
+	public byte[] getMobileTicketBundle() {
+		return mtb.clone();
+	}
+
+	/**
+	 * @return the issuer signature of the certificate
+	 */
+
+	public byte[] getIssuerSignature() {
+		return issuerSignature.clone();
+	}
+
+	/**
+	 * @return whether extended length APDUs are supported
+	 */
+
+	public boolean isExtendedLength() {
+		return extendedLength;
+	}
+
+	/**
+	 * @return the maximum number of bytes of the MTB in each response
+	 */
+
+	public int getMaximumResponseLength() {
+		return maximumResponseLength;
+	}
+
+	/**
+	 * @return the private key of the card, for the public key in its certificate
+	 */
+
+	public PrivateKey getPrivateKey() {
+		return keyPair.getPrivate();
+	}
+
+	/**
+	 * @return the length of a signature of the card: 64 bytes for an EC key (r and s), and 256 for an RSA key of 2048 bits
+	 */
+
+	public int getSignatureLength() {
+		return isEc() ? 64 : 256;
+	}
+
+	/**
+	 * @return where the signatures of the card come from
+	 */
+
+	public SecureRandom getRandom() {
+		return random;
+	}
+
+	/**
+	 * @return whether the key pair of the card is EC, and not RSA
+	 */
+
+	public boolean isEc() {
+		return keyPair.getPublic() instanceof ECPublicKey;
+	}
+
+	/**
+	 * Count up the digital signature counter, as the card has made a signature.
+	 */
+
+	public void countSignature() {
+		signatureCounter++;
+	}
+
+	public int getSignatureCounter() {
+		return signatureCounter;
+	}
+}

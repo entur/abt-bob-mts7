@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 
 /**
  * The thumbprint of the public key of the card cannot be created, although the key itself is fine, for example because the digest algorithm is not available (a

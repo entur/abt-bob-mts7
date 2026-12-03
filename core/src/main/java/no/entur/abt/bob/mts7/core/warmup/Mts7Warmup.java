@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core.warmup;
 
+import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
@@ -26,7 +28,6 @@ import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.IssuerSignatureFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
-import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
 
 /**
  * Do the work which otherwise is done for the first card, i.e. load classes, initialize the security provider and let the JVM compile the hot code. The first
@@ -350,8 +351,19 @@ public class Mts7Warmup implements Runnable {
 
 	private static NamedStep createTrustChainStep(String name, Helpers helpers) {
 		// the helpers, but not the keys: they might not contain the issuer of the sample card
-		VerifyMts7CardFactory sampleFactory = new VerifyMts7CardFactory(createSampleIssuerKeys(helpers.iccPublicKeyFactory.getProvider()),
-				helpers.iccPublicKeyFactory, helpers.enricher, helpers.cborMapper, helpers.thumbprintFactory);
+		VerifyMts7CardFactory sampleFactory;
+		try {
+			sampleFactory = VerifyMts7CardFactory.newBuilder()
+					.withParticipantPublicKeys(createSampleIssuerKeys(helpers.iccPublicKeyFactory.getProvider()))
+					.withIccPublicKeyFactory(helpers.iccPublicKeyFactory)
+					.withEnricher(helpers.enricher)
+					.withCborMapper(helpers.cborMapper)
+					.withThumbprintFactory(helpers.thumbprintFactory)
+					.build();
+		} catch (NoSuchAlgorithmException e) {
+			// not thrown, as the thumbprint factory is given
+			throw new IllegalStateException(e);
+		}
 
 		// throws if not verified
 		return new NamedStep(name, payloads -> sampleFactory.create(payloads));

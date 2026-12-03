@@ -1,11 +1,13 @@
 package no.entur.abt.bob.mts7.core;
 
+import no.entur.abt.bob.mts7.api.LifecycleStatus;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.util.Arrays;
 
-import no.entur.abt.bob.mts7.api.InsufficientCardCommandsException;
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.MalformedCardResponseException;
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 
 /**
  * Enrich a card with its application-related data (6E), from the select application response or from GET DATA of it: the application identifier (version,
@@ -363,7 +365,7 @@ public class Mts7CardEnricher {
 					// there is no status byte
 					break;
 				}
-				card.setLifeCycleStatus(LifecycleStatus.parse(data[value] & 0xFF));
+				card.setLifecycleStatus(LifecycleStatus.parse(data[value] & 0xFF));
 				break;
 			}
 			case EXTENDED_LENGTH_INFORMATION: {

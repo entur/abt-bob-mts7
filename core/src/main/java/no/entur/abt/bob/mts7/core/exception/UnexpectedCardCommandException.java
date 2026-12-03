@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 
 /**
  * A command in the exchanges with the card is not one which a reader following MTS7 sends at that point (a problem with the reader).

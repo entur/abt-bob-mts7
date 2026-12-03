@@ -7,58 +7,37 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.math.BigInteger;
 import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.PrivateKey;
 import java.security.Provider;
-import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
-import java.security.spec.ECGenParameterSpec;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
-import com.nimbusds.jose.crypto.impl.ECDSA;
 
-import no.entur.abt.bob.mts7.api.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 
-public class IccPublicKeyBuilderTest {
+public class IccPublicKeyBuilderTest extends AbstractKeyPairTest {
 
 	private static final CBORMapper CBOR = new CBORMapper();
 
-	private static KeyPair issuerKeyPair;
-	private static KeyPair tokenKeyPair;
+	// the key pair of the issuer, which signs the header
+	private static final KeyPair ISSUER_KEY_PAIR = EC_KEY_PAIR;
 
-	@BeforeAll
-	public static void generateKeys() throws Exception {
-		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-		generator.initialize(new ECGenParameterSpec("secp256r1"));
-
-		issuerKeyPair = generator.generateKeyPair();
-		tokenKeyPair = generator.generateKeyPair();
-	}
+	// the key pair of the card, whose public key (tpk) is in the header
+	private static final KeyPair TOKEN_KEY_PAIR = OTHER_EC_KEY_PAIR;
 
 	private static byte[] bytes(int length, int seed) {
 		byte[] result = new byte[length];
 		for (int i = 0; i < length; i++) {
 			result[i] = (byte) (seed + i);
 		}
-		return result;
-	}
-
-	private static byte[] unsigned(BigInteger value) {
-		byte[] bytes = value.toByteArray();
-		byte[] result = new byte[32];
-		int copy = Math.min(bytes.length, 32);
-		System.arraycopy(bytes, bytes.length - copy, result, 32 - copy, copy);
 		return result;
 	}
 
@@ -71,14 +50,13 @@ public class IccPublicKeyBuilderTest {
 	 */
 
 	private static Map<String, Object> header(String alg) {
-		ECPublicKey publicKey = (ECPublicKey) tokenKeyPair.getPublic();
-		Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+		ECPublicKey publicKey = (ECPublicKey) TOKEN_KEY_PAIR.getPublic();
 
 		Map<String, Object> tpk = new LinkedHashMap<>();
 		tpk.put("kty", "EC");
 		tpk.put("crv", "P-256");
-		tpk.put("x", encoder.encodeToString(unsigned(publicKey.getW().getAffineX())));
-		tpk.put("y", encoder.encodeToString(unsigned(publicKey.getW().getAffineY())));
+		tpk.put("x", base64Url(publicKey.getW().getAffineX(), 32));
+		tpk.put("y", base64Url(publicKey.getW().getAffineY(), 32));
 
 		Map<String, Object> header = new LinkedHashMap<>();
 		if (alg != null) {
@@ -98,19 +76,12 @@ public class IccPublicKeyBuilderTest {
 		return CBOR.convertValue(header, IssuerSignatureProtectedHeader.class);
 	}
 
-	private static byte[] sign(PrivateKey key, byte[] data) throws Exception {
-		Signature signature = Signature.getInstance("SHA256withECDSA");
-		signature.initSign(key);
-		signature.update(data);
-		return ECDSA.transcodeSignatureToConcat(signature.sign(), 64);
-	}
-
 	private IccPublicKeyBuilder newBuilder() {
 		return new IccPublicKeyBuilder(new IccPublicKeyFactory());
 	}
 
 	private IssuerPublicKey issuerKey() throws Exception {
-		return new IssuerPublicKey(10, "10:test", issuerKeyPair.getPublic(), "SHA256withECDSA", null);
+		return new IssuerPublicKey(10, "10:test", ISSUER_KEY_PAIR.getPublic(), "SHA256withECDSA", null);
 	}
 
 	/**
@@ -125,7 +96,7 @@ public class IccPublicKeyBuilderTest {
 		byte[] header = CBOR.writeValueAsBytes(headerMap);
 		byte[] second = new byte[] { (byte) 0xA0 };
 
-		byte[] signature = sign(issuerKeyPair.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, second }));
+		byte[] signature = signAsIssuer(ISSUER_KEY_PAIR.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, second }));
 
 		return newBuilder().withSignedData(header, 0, header.length)
 				.withSignedData(second, 0, second.length)
@@ -139,7 +110,7 @@ public class IccPublicKeyBuilderTest {
 	 */
 
 	private IssuerPublicKey issuerKeyWithoutAlgorithms() {
-		return new IssuerPublicKey(10, "10:test", issuerKeyPair.getPublic(), "SHA256withECDSA", new Provider("Empty", "1.0", "Without algorithms") {
+		return new IssuerPublicKey(10, "10:test", ISSUER_KEY_PAIR.getPublic(), "SHA256withECDSA", new Provider("Empty", "1.0", "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		});
 	}
@@ -232,12 +203,11 @@ public class IccPublicKeyBuilderTest {
 	public void testBuildWithSignatureFromOtherKey() throws Exception {
 		byte[] header = CBOR.writeValueAsBytes(header());
 
-		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-		generator.initialize(new ECGenParameterSpec("secp256r1"));
-		KeyPair other = generator.generateKeyPair();
+		// neither the key pair of the issuer nor of the card
+		KeyPair other = EmulatedMts7CardIssuer.generateEcKeyPair();
 
 		IccPublicKeyBuilder builder = signedBuilder()
-				.withSignature(sign(other.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, new byte[] { (byte) 0xA0 } })));
+				.withSignature(signAsIssuer(other.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, new byte[] { (byte) 0xA0 } })));
 
 		assertThrows(TrustChainInvalidCardMts7Exception.class, builder::build);
 	}
@@ -248,7 +218,7 @@ public class IccPublicKeyBuilderTest {
 		byte[] header = CBOR.writeValueAsBytes(header());
 		byte[] second = new byte[] { (byte) 0xA0 };
 
-		byte[] signature = sign(issuerKeyPair.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, second }));
+		byte[] signature = signAsIssuer(ISSUER_KEY_PAIR.getPrivate(), CBOR.writeValueAsBytes(new byte[][] { header, second }));
 
 		byte[] changed = header.clone();
 		changed[changed.length - 1] ^= 0x01;

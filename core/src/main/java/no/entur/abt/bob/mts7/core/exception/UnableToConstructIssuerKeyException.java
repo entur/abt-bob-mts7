@@ -1,6 +1,6 @@
 package no.entur.abt.bob.mts7.core.exception;
 
-import no.entur.abt.bob.mts7.api.VerifierMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 
 /**
  * An issuer key which is among the public keys cannot be used: it cannot be created, is of a type which is not supported, or is not accepted by the security

@@ -4,7 +4,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Random;
 
-import no.entur.abt.bob.mts7.api.Mts7Exception;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.DefaultMts7Exchange;
@@ -68,8 +69,7 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 		byte[] command = createInternalAuthenticateCommand();
 		byte[] response = handleInternalAuthenticate(mts7Exchange, command);
 
-		byte[] challenge = Arrays.copyOfRange(command, INTERNAL_AUTHENTICATE_COMMAND_PREFIX.length,
-				command.length - INTERNAL_AUTHENTICATE_COMMAND_POSTFIX.length);
+		byte[] challenge = new CommandAPDU(command).getData();
 
 		processor.onInternalAuthenticate(challenge, Arrays.copyOf(response, response.length - 2));
 	}
