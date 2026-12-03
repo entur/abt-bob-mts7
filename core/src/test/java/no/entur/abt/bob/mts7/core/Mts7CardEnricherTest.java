@@ -205,21 +205,89 @@ public class Mts7CardEnricherTest {
 	}
 
 	@Test
-	public void testMissingApplicationIdentifierIsInvalidCard() throws Exception {
-		// with the status word, as for enrichSelectApplicationResponseApdu: application-related data without a valid application identifier, or malformed
+	public void testApplicationRelatedDataWithoutApplicationIdentifierIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: the lifecycle status, but no application identifier
+		byte[] fileManagementData = new ApplicationRelatedDataBuilder()
+				.withLifecycleStatus(0x00)
+				.buildFileManagementData();
+		byte[] response = StatusWords.success(fileManagementData);
+
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
+
+		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
+		assertNull(card.getSerial());
+	}
+
+	@Test
+	public void testApplicationIdentifierOfSevenBytesIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: the RID, the application and the version, but not the participant and the
+		// serial
+		byte[] fileManagementData = new ApplicationRelatedDataBuilder()
+				.withApplicationIdentifier(Arrays.copyOf(APPLICATION_IDENTIFIER, 7))
+				.buildFileManagementData();
+		byte[] response = StatusWords.success(fileManagementData);
+
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
+
+		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
+		assertNull(card.getSerial());
+	}
+
+	@Test
+	public void testFileManagementDataShorterThanItsLengthIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: a length of 41 bytes, and nothing after it
+		byte[] response = ByteArrayHexStringConverter.hexStringToByteArray("6429" + "9000");
+
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
+
+		assertEquals("Malformed select application response", e.getMessage());
+		assertNull(card.getSerial());
+	}
+
+	@Test
+	public void testFileManagementDataWithOverflowingLengthIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: a length of four bytes (84), 80000000, which no response can have
 		String applicationIdentifier = ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER);
-		String[] responses = { "64056E038A01009000", "640B6E094F07A00000078101019000", "6429" + "9000",
-				"648480000000" + "6E124F10" + applicationIdentifier + "9000", "64086E064F84800000009000", "01020304059000" };
+		byte[] response = ByteArrayHexStringConverter.hexStringToByteArray("648480000000" + "6E124F10" + applicationIdentifier + "9000");
 
-		for (String response : responses) {
-			Mts7Card card = new Mts7Card();
-			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-					() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, ByteArrayHexStringConverter.hexStringToByteArray(response)),
-					response);
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
 
-			assertTrue(e.getMessage().contains("application identifier") || e.getMessage().startsWith("Malformed"), e.getMessage());
-			assertNull(card.getSerial());
-		}
+		assertEquals("Malformed select application response", e.getMessage());
+		assertNull(card.getSerial());
+	}
+
+	@Test
+	public void testApplicationIdentifierWithOverflowingLengthIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: the application identifier has a length of four bytes (84), 80000000
+		byte[] response = ByteArrayHexStringConverter.hexStringToByteArray("64086E064F84800000009000");
+
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
+
+		assertEquals("Missing or malformed application identifier in the select application response", e.getMessage());
+		assertNull(card.getSerial());
+	}
+
+	@Test
+	public void testResponseWhichIsNotWellFormedIsInvalidCard() throws Exception {
+		// with the status word, as for enrichSelectApplicationResponseApdu: a data object (01), and then a tag (05) without a length
+		byte[] response = ByteArrayHexStringConverter.hexStringToByteArray("01020304059000");
+
+		Mts7Card card = new Mts7Card();
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response));
+
+		assertEquals("Malformed select application response", e.getMessage());
+		assertNull(card.getSerial());
 	}
 
 	@Test
