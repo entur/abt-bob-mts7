@@ -100,7 +100,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	public void testSelectOfTheFullApplicationIdentifier() throws Exception {
 		// it starts with the part which MTS7 selects
 		byte[] select = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 

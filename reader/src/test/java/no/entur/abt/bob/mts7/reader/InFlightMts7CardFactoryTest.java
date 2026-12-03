@@ -39,7 +39,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	// the challenge is all zeroes, see setup()
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(new byte[32])
-			.withLe(0x00)
+			.withNe(256)
 			.build()
 			.getBytes();
 

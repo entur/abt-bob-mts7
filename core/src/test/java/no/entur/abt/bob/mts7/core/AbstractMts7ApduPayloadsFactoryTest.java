@@ -25,36 +25,33 @@ public abstract class AbstractMts7ApduPayloadsFactoryTest {
 	protected static final byte[] SELECT_BOB_COMMAND = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).build().getBytes();
 
 	protected static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = CommandAPDU.newGetDataBuilder(0x6E)
-			.withLe(0x00)
+			.withNe(256)
 			.build()
 			.getBytes();
 
 	protected static final byte[] GET_DATA_COMMAND = CommandAPDU.newGetDataBuilder(0x7F21)
-			.withExtendedLength()
-			.withLe(0x0000)
+			.withNe(65536)
 			.build()
 			.getBytes();
 
 	protected static final byte[] GET_NEXT_DATA_COMMAND = CommandAPDU.newGetNextDataBuilder(0x7F21)
-			.withExtendedLength()
-			.withLe(0x0000)
+			.withNe(65536)
 			.build()
 			.getBytes();
 
 	protected static final byte[] GET_RESPONSE_COMMAND = CommandAPDU.newGetResponseBuilder()
-			.withExtendedLength()
-			.withLe(0x0000)
+			.withNe(65536)
 			.build()
 			.getBytes();
 
 	protected static final byte[] GET_RESPONSE_SHORT_COMMAND = CommandAPDU.newGetResponseBuilder()
-			.withLe(0x00)
+			.withNe(256)
 			.build()
 			.getBytes();
 
 	// internal authenticate command with an all-zeroes challenge
 	protected static final byte[] INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-			.withLe(0x00)
+			.withNe(256)
 			.build()
 			.getBytes();
 

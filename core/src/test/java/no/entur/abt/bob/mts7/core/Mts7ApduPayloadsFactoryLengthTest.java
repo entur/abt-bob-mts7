@@ -31,24 +31,23 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 
 	// internal authenticate with the Le which the card asks for
 	private static final byte[] INTERNAL_AUTHENTICATE_WITH_EXACT_LE = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-			.withLe(SIGNATURE.length)
+			.withNe(SIGNATURE.length)
 			.build()
 			.getBytes();
 
 	// internal authenticate with an Le for less than an RSA signature, which the card may not be able to return its signature within
 	private static final byte[] INTERNAL_AUTHENTICATE_WITH_SHORT_LE = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-			.withLe(0x40)
+			.withNe(64)
 			.build()
 			.getBytes();
 
 	private static final byte[] EXTENDED_INTERNAL_AUTHENTICATE_COMMAND = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-			.withExtendedLength()
-			.withLe(0x0000)
+			.withNe(65536)
 			.build()
 			.getBytes();
 
 	private static final byte[] GET_NEXT_DATA_SHORT_COMMAND = CommandAPDU.newGetNextDataBuilder(0x7F21)
-			.withLe(0x00)
+			.withNe(256)
 			.build()
 			.getBytes();
 
@@ -92,8 +91,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	public void testRejectedExtendedSelectIsReaderProblem() {
 		// a card which did not say that there is more has not selected the application
 		byte[] extendedSelect = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -264,7 +262,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	public void testRejectedSelectWithLeOf00IsCardProblem() {
 		// select application with a short Le of 00, as in MTS7 section 4.1.1
 		byte[] selectWithLe = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -293,7 +291,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	public void testRejectedSelectWithAnotherLeIsReaderProblem() {
 		// but not with another Le than those of the examples in MTS7
 		byte[] selectWithOtherLe = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withLe(0x10)
+				.withNe(16)
 				.build()
 				.getBytes();
 

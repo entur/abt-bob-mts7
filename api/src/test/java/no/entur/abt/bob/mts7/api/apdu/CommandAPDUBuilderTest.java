@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.api.apdu;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +31,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testSelectWithLe() {
 		byte[] command = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withLe(0x10)
+				.withNe(16)
 				.build()
 				.getBytes();
 
@@ -41,7 +41,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testSelectOfTheWholeApplicationIdentifier() {
 		byte[] command = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -51,8 +51,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testSelectWithExtendedLength() {
 		byte[] command = CommandAPDU.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -79,8 +78,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetDataWithExtendedLength() {
 		byte[] command = CommandAPDU.newGetDataBuilder(0x7F21)
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -90,7 +88,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetDataOfTagOfOneByte() {
 		byte[] command = CommandAPDU.newGetDataBuilder(0x6E)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -100,7 +98,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetNextDataWithShortLe() {
 		byte[] command = CommandAPDU.newGetNextDataBuilder(0x7F21)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -110,8 +108,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetNextDataWithExtendedLength() {
 		byte[] command = CommandAPDU.newGetNextDataBuilder(0x7F21)
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -128,7 +125,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetResponseWithShortLe() {
 		byte[] command = CommandAPDU.newGetResponseBuilder()
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -138,8 +135,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testGetResponseWithExtendedLength() {
 		byte[] command = CommandAPDU.newGetResponseBuilder()
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -156,7 +152,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testInternalAuthenticateWithLeOfZero() {
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -166,7 +162,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testInternalAuthenticateWithLe() {
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-				.withLe(0x40)
+				.withNe(64)
 				.build()
 				.getBytes();
 
@@ -176,7 +172,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testInternalAuthenticateWithShorterChallenge() {
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[16])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -187,7 +183,7 @@ public class CommandAPDUBuilderTest {
 	public void testInternalAuthenticateWithoutChallenge() {
 		// no data, so no Lc
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[0])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -197,8 +193,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testInternalAuthenticateWithExtendedLength() {
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE)
-				.withExtendedLength()
-				.withLe(0x0000)
+				.withNe(65536)
 				.build()
 				.getBytes();
 
@@ -208,7 +203,7 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testCommandOfItsOwn() {
 		byte[] command = CommandAPDU.newBuilder(0x80, 0xCA, 0x9F, 0x7F)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -216,45 +211,36 @@ public class CommandAPDUBuilderTest {
 	}
 
 	@Test
-	public void testShortLeOfMoreThanOneByteIsRejected() {
-		CommandAPDU.Builder builder = CommandAPDU.newGetResponseBuilder()
-				.withLe(0x100);
+	public void testNeOfMoreThan256IsExtended() {
+		// the constructor uses the extended form when the short one does not have room
+		byte[] command = CommandAPDU.newGetResponseBuilder()
+				.withNe(257)
+				.build()
+				.getBytes();
 
-		assertThatIllegalStateException().isThrownBy(() -> builder.build());
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00C00000000101");
 	}
 
 	@Test
-	public void testShortDataOfMoreThan255BytesIsRejected() {
-		CommandAPDU.Builder builder = CommandAPDU.newInternalAuthenticateBuilder(new byte[256]);
+	public void testDataOfMoreThan255BytesIsExtended() {
+		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[256]).build().getBytes();
 
-		assertThatIllegalStateException().isThrownBy(() -> builder.build());
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000100" + "00".repeat(256));
 	}
 
 	@Test
-	public void testLeOfZeroAsksForUpTo256Bytes() {
-		// the builder takes the Le as it is encoded, the command has Ne
-		CommandAPDU command = CommandAPDU.newGetResponseBuilder()
-				.withLe(0x00)
-				.build();
-
-		assertThat(command.getNe()).isEqualTo(256);
-	}
-
-	@Test
-	public void testExtendedLeOfZeroAsksForUpTo65536Bytes() {
-		CommandAPDU command = CommandAPDU.newGetResponseBuilder()
-				.withExtendedLength()
-				.withLe(0x0000)
-				.build();
-
-		assertThat(command.getNe()).isEqualTo(65536);
-	}
-
-	@Test
-	public void testWithoutLeAsksForNoData() {
+	public void testWithoutNeHasNoLe() {
 		CommandAPDU command = CommandAPDU.newInternalAuthenticateBuilder(CHALLENGE).build();
 
 		assertThat(command.getNe()).isEqualTo(0);
 		assertThat(command.getData()).isEqualTo(CHALLENGE);
+	}
+
+	@Test
+	public void testNeOfMoreThan65536IsRejected() {
+		CommandAPDU.Builder builder = CommandAPDU.newGetResponseBuilder()
+				.withNe(65537);
+
+		assertThatIllegalArgumentException().isThrownBy(() -> builder.build());
 	}
 }

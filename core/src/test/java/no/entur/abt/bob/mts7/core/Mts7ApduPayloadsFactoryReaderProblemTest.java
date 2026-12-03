@@ -138,7 +138,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testInternalAuthenticateWithoutChallengeIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[0])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -156,7 +156,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testChallengeOf16BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[16])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -174,7 +174,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testChallengeOf31BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[31])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -192,7 +192,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testChallengeOf33BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[33])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -210,7 +210,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testChallengeOf64BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[64])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -228,7 +228,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testChallengeIsCheckedBeforeTheResponse() {
 		// the card rejects a challenge of the wrong length (wrong length), but that is the fault of the reader
 		byte[] command = CommandAPDU.newInternalAuthenticateBuilder(new byte[16])
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
@@ -258,7 +258,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	public void testRejectedSelectOfTheFullApplicationIdentifierIsReaderProblem() {
 		// only the 6 bytes of the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
 		byte[] select = CommandAPDU.newSelectBuilder(APPLICATION_IDENTIFIER)
-				.withLe(0x00)
+				.withNe(256)
 				.build()
 				.getBytes();
 
