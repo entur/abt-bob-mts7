@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.utils;
+package no.entur.abt.bob.mts7.test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;

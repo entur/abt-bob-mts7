@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.MappingJsonFactory;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.utils.ResponseApduStatusCodes;
+import no.entur.abt.bob.mts7.test.ResponseApduStatusCodes;
 import no.entur.abt.bob.mts7.utils.nfc.Card;
 import no.entur.tlv.utils.TlvPrettyPrinter;
 

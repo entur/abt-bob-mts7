@@ -1,12 +1,10 @@
-package no.entur.abt.mts7.utils;
+package no.entur.abt.bob.mts7.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
-
-import no.entur.abt.bob.mts7.utils.ResponseApduStatusCodes;
 
 public class ResponseApduStatusCodesTest {
 
