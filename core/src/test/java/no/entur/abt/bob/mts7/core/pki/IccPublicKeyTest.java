@@ -15,7 +15,6 @@ import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
-import java.util.Base64;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -31,7 +30,7 @@ import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
 
-public class IccPublicKeyTest {
+public class IccPublicKeyTest extends AbstractTest {
 
 	private static KeyPair ecKeyPair;
 
@@ -189,14 +188,6 @@ public class IccPublicKeyTest {
 	}
 
 	// created by the factory
-
-	private static String base64Url(BigInteger value, int length) {
-		byte[] bytes = value.toByteArray();
-		byte[] result = new byte[length];
-		int copy = Math.min(bytes.length, length);
-		System.arraycopy(bytes, bytes.length - copy, result, length - copy, copy);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(result);
-	}
 
 	private static IssuerSignatureProtectedHeader ecHeader(ECPublicKey publicKey) {
 		TokenPublicKey tpk = new TokenPublicKey();
