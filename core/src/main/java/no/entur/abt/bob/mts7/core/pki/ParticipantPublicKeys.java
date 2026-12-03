@@ -86,7 +86,7 @@ public class ParticipantPublicKeys {
 			return this;
 		}
 
-		public ParticipantPublicKeys build() throws Exception {
+		public ParticipantPublicKeys build() {
 			IssuerSignatureFactory factory = new IssuerSignatureFactory(provider);
 
 			// not modified after it has been built, so it is safe to read from several threads
