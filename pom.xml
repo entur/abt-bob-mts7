@@ -52,7 +52,7 @@
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
-        <mockito.version>5.24.0</mockito.version>
+        <mockito.version>5.25.0</mockito.version>
         <assertj.version>3.27.7</assertj.version>
         <animal-sniffer-maven-plugin.version>1.28</animal-sniffer-maven-plugin.version>
         <gummy-bears.version>0.16.0</gummy-bears.version>
