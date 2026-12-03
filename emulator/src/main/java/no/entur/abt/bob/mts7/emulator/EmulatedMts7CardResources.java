@@ -509,16 +509,14 @@ public class EmulatedMts7CardResources {
 	 */
 
 	public byte[] getApplicationRelatedData() {
-		byte[] counter = { (byte) (signatureCounter >>> 16), (byte) (signatureCounter >>> 8), (byte) signatureCounter };
-
-		// the extended length information (7F66): the maximum lengths of a command APDU and of a response APDU
-		int command = MAXIMUM_COMMAND_APDU_LENGTH;
-		int response = getMaximumResponseApduLength();
-		byte[] lengths = { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response };
-
-		byte[] status = lifecycleStatus != null ? tlv(0x8A, new byte[] { lifecycleStatus.byteValue() }) : new byte[0];
-
-		return tlv(0x6E, concatenate(tlv(0x4F, applicationIdentifier), tlv(0x7A, tlv(0x93, counter)), status, lengths));
+		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder()
+				.withApplicationIdentifier(applicationIdentifier)
+				.withSignatureCounter(signatureCounter)
+				.withExtendedLengthInformation(MAXIMUM_COMMAND_APDU_LENGTH, getMaximumResponseApduLength());
+		if (lifecycleStatus != null) {
+			builder.withLifecycleStatus(lifecycleStatus);
+		}
+		return builder.build();
 	}
 
 	/**

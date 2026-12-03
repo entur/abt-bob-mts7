@@ -50,6 +50,7 @@ import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadataFactory;
 import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.emulator.ApplicationRelatedDataBuilder;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.utils.ByteArrayHexStringConverter;
@@ -164,7 +165,9 @@ public class VerifyMts7CardFactoryTest {
 		VerifyKeyPairMts7CardFactory keyPairFactory = new VerifyKeyPairMts7CardFactory();
 
 		// application-related data without an application identifier, whatever else the card would have returned
-		byte[] withoutApplicationIdentifier = ByteArrayHexStringConverter.hexStringToByteArray("6E038A0100");
+		byte[] withoutApplicationIdentifier = new ApplicationRelatedDataBuilder()
+				.withLifecycleStatus(0x00)
+				.build();
 		// not well-formed, which GET DATA of the application-related data could make up for, if the reader had got that far
 		byte[] malformed = ByteArrayHexStringConverter.hexStringToByteArray("640080");
 
