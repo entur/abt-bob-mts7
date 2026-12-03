@@ -79,15 +79,19 @@ public class CardRecordingIntegrationTest {
 				name = "participant-" + mts7Card.getParticipantIdentifier() + "-" + ByteArrayHexStringConverter.toHexString(mts7Card.getSerial());
 			}
 
-			RECORDINGS.mkdirs();
-			File file = new File(RECORDINGS, name + ".json");
-			if (file.exists() && !overwrite) {
-				fail("Recording " + file + " already exists; use -Doverwrite=true to replace it");
-			}
-			new CardRecordingFactory().write(randomValue, LocalDateTime.now(), card, file);
+			boolean save = true;
 
-			System.out
-					.println("Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
+			if (save) {
+				RECORDINGS.mkdirs();
+				File file = new File(RECORDINGS, name + ".json");
+				if (file.exists() && !overwrite) {
+					fail("Recording " + file + " already exists; use -Doverwrite=true to replace it");
+				}
+				new CardRecordingFactory().write(randomValue, LocalDateTime.now(), card, file);
+
+				System.out
+						.println("Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
+			}
 		}
 	}
 
