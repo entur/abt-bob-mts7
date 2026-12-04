@@ -238,11 +238,6 @@
                         <excludes>
                             <exclude>**/*IntegrationTest</exclude>
                         </excludes>
-                        <argLine>--illegal-access=permit
-                            --add-opens java.base/java.lang=ALL-UNNAMED
-                            --add-opens jdk.management/com.sun.management.internal=ALL-UNNAMED
-                            --add-opens java.base/jdk.internal.util.random=ALL-UNNAMED
-                            -Dillegal-access=permit</argLine>
                     </configuration>
                 </plugin>
             </plugins>

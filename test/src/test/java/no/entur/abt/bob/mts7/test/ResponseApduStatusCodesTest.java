@@ -41,6 +41,14 @@ public class ResponseApduStatusCodesTest {
 	}
 
 	@Test
+	public void testSecureMessagingCodesAsInIso7816() {
+		// MTS7 table 7 has these two among the errors of 69xx, as 62 87 and 62 88, where ISO/IEC 7816-4 has them as 69 87 and 69 88, which is what a
+		// card answers. Both are known.
+		assertEquals("Expected Secure Messaging DOs missing (keys, etc)", code(0x69, 0x87));
+		assertEquals("Secure Messaging DOs incorrect", code(0x69, 0x88));
+	}
+
+	@Test
 	public void testDescriptionWithComma() {
 		// the whole description, also after its comma
 		assertEquals("Expected Secure Messaging DOs missing (keys, etc)", code(0x62, 0x87));
