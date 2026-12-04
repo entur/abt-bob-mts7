@@ -14,6 +14,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 
 	private final byte[] mtb;
 	private final int maximumResponseLength;
+	private final boolean leIgnored;
 
 	private byte[] current;
 	private int offset;
@@ -30,7 +31,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	 */
 
 	public ValidGetMobileTicketBundle(EmulatedMts7CardResources resources, byte[] mtb) {
-		this(mtb, resources.getMaximumResponseLength());
+		this(mtb, resources.getMaximumResponseLength(), resources.isLeIgnored());
 	}
 
 	/**
@@ -39,8 +40,20 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	 */
 
 	public ValidGetMobileTicketBundle(byte[] mtb, int maximumResponseLength) {
+		this(mtb, maximumResponseLength, false);
+	}
+
+	/**
+	 * @param mtb                   the CBOR encoded MTB to return
+	 * @param maximumResponseLength the maximum number of bytes of the MTB in each response
+	 * @param leIgnored             whether the card returns as much as it does to an Le of 00, whatever Le a command has (see
+	 *                              {@linkplain EmulatedMts7CardResources.Builder#withLeIgnored(boolean)})
+	 */
+
+	public ValidGetMobileTicketBundle(byte[] mtb, int maximumResponseLength, boolean leIgnored) {
 		this.mtb = mtb;
 		this.maximumResponseLength = maximumResponseLength;
+		this.leIgnored = leIgnored;
 	}
 
 	@Override
@@ -56,7 +69,13 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	}
 
 	private byte[] next(byte[] command) {
-		int length = Math.min(Math.min(maximumResponseLength, new CommandAPDU(command).getNe()), current.length - offset);
+		CommandAPDU apdu = new CommandAPDU(command);
+		int ne = apdu.getNe();
+		if (leIgnored) {
+			// as much as the form of the command has room for, as for an Le of 00, also without Le
+			ne = apdu.isExtendedLength() ? 65536 : 256;
+		}
+		int length = Math.min(Math.min(maximumResponseLength, ne), current.length - offset);
 		int remaining = current.length - offset - length;
 
 		byte[] part = new byte[length];

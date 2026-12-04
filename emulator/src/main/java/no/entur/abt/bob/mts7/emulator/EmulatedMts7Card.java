@@ -55,6 +55,9 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * <li>INTERNAL AUTHENTICATE with a challenge which is not 32 bytes is answered with 6700, and nothing is signed.</li>
  * <li>GET RESPONSE after a command which nothing is left of (SELECT of another name, GET NEXT DATA with no next) is answered with 6F00.</li>
  * </ul>
+ * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: no more of the MTB is returned than the Le bytes
+ * which the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with
+ * {@linkplain Builder#withLeIgnored(boolean)}. The other responses are returned whole, whatever Le is.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -404,6 +407,24 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		public Builder withMaximumResponseLength(int maximumResponseLength) {
 			resources.withMaximumResponseLength(maximumResponseLength);
+			return this;
+		}
+
+		/**
+		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
+		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader
+		 * did not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
+		 * <p>
+		 * The other responses (select application, the application-related data and the signature) are returned whole whatever Le is, also without this, as
+		 * that card did.
+		 *
+		 * @param leIgnored true if the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has, and without Le: at most the
+		 *                  maximum response length, and at most 256 bytes to a command in short length
+		 * @return this builder
+		 */
+
+		public Builder withLeIgnored(boolean leIgnored) {
+			resources.withLeIgnored(leIgnored);
 			return this;
 		}
 

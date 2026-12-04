@@ -87,6 +87,7 @@ public class EmulatedMts7CardResources {
 		private int signatureCounter = 0;
 		private boolean extendedLength = true;
 		private int maximumResponseLength = 1024;
+		private boolean leIgnored;
 
 		Builder(EmulatedMts7CardIssuer issuer) {
 			this.issuer = issuer;
@@ -395,6 +396,24 @@ public class EmulatedMts7CardResources {
 			return this;
 		}
 
+		/**
+		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
+		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader
+		 * did not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
+		 * <p>
+		 * The other responses (select application, the application-related data and the signature) are returned whole whatever Le is, also without this, as
+		 * that card did.
+		 *
+		 * @param leIgnored true if the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has, and without Le: at most the
+		 *                  maximum response length, and at most 256 bytes to a command in short length
+		 * @return this builder
+		 */
+
+		public Builder withLeIgnored(boolean leIgnored) {
+			this.leIgnored = leIgnored;
+			return this;
+		}
+
 		public EmulatedMts7CardResources build() {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
 
@@ -499,6 +518,7 @@ public class EmulatedMts7CardResources {
 	private final byte[] issuerSignature;
 	private final boolean extendedLength;
 	private final int maximumResponseLength;
+	private final boolean leIgnored;
 	private final byte[] applicationIdentifier;
 	private final int participantId;
 	private final long serial;
@@ -513,6 +533,7 @@ public class EmulatedMts7CardResources {
 		this.issuerSignature = issuerSignature;
 		this.extendedLength = builder.extendedLength;
 		this.maximumResponseLength = builder.maximumResponseLength;
+		this.leIgnored = builder.leIgnored;
 		this.signatureCounter = builder.signatureCounter;
 		this.lifecycleStatus = builder.lifecycleStatus;
 		this.participantId = builder.participantId;
@@ -635,6 +656,14 @@ public class EmulatedMts7CardResources {
 
 	public int getMaximumResponseLength() {
 		return maximumResponseLength;
+	}
+
+	/**
+	 * @return whether the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has
+	 */
+
+	public boolean isLeIgnored() {
+		return leIgnored;
 	}
 
 	/**
