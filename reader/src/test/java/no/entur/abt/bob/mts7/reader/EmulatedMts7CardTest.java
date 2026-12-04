@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.mts7.api.LifecycleStatus;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
@@ -797,6 +798,99 @@ public class EmulatedMts7CardTest {
 				.build();
 		Mts7Card verified = new VerifyMts7CardFactory(issuerKeys).create(third.read());
 		assertThat(verified).isVerified();
+	}
+
+	// the signature constraint of the issuer key: the certificate of a card is an ID MTB
+
+	@Test
+	public void testCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
+		// the signature of the issuer is valid, but the key is not for the certificate of a card
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
+			assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, issuerVerifiers);
+		}
+	}
+
+	@Test
+	public void testRsaCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.rsa(13, "13:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
+			assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, issuerVerifiers);
+		}
+	}
+
+	@Test
+	public void testCardFromIssuerWhoseKeyIsForCardsOnlyOnTheBackend() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
+			Mts7Card backend = issuerVerifiers.verifyOnBackend(card);
+
+			assertThat(backend).isVerified();
+		}
+	}
+
+	@Test
+	public void testCardFromIssuerWhoseKeyIsForCardsOnlyOnTheDevice() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
+			Mts7Card device = issuerVerifiers.verifyOnDevice(card);
+
+			assertThat(device).isVerified();
+		}
+	}
+
+	@Test
+	public void testForgedCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
+		// rejected for the key, before the signature is looked at
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSigner(issuer.impostor())
+				.build();
+
+		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
+			assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, issuerVerifiers);
+		}
+	}
+
+	@Test
+	public void testCardFromIssuerWhoseKeyIsForTicketsOnlyWhenTheKeyPairOnlyIsVerified() throws Exception {
+		// the issuer key is not used, so its constraint is not looked at
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
+				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerifiedWithoutTrustChain();
 	}
 
 	// the card with a processor, which is given what is read while it is read

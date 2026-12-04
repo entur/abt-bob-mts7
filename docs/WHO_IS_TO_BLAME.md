@@ -38,7 +38,7 @@ The exceptions in the order in which they can first occur: reading the card, sor
 | `UnableToConstructIssuerKeyException` | Door 2: the issuer key is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | | | ✅ |
 | `UnknownIssuerKeyInvalidCardMts7Exception` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | ✅ | | |
 | `OutdatedIssuerKeysException` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | | | ✅ |
-| `TrustChainInvalidCardMts7Exception` | Door 2: the issuer signature is not valid or malformed, or `alg` does not match the issuer key | ✅ | | |
+| `TrustChainInvalidCardMts7Exception` | Door 2: the issuer signature is not valid or malformed, `alg` does not match the issuer key, or the issuer key is for tickets only (`bob_sc`) | ✅ | | |
 | `NoSuchAlgorithmMts7Exception` | Door 2 or 3: the security provider does not have a key or signature algorithm | | | ✅ |
 | `NonCompliantIccKeyInvalidCardMts7Exception` | Door 3: the public key of the card (`tpk`) is missing, not EC with P-256 or RSA with a modulus of 2048 bits (MTS7 2.1), or malformed | ✅ | | |
 | `UnableToConstructIccKeyException` | Door 3: the public key of the card is as MTS7 specifies it, but the security provider does not accept it | | | ✅ |
@@ -174,6 +174,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | `UnknownIssuerKeyInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | `OutdatedIssuerKeysException` | | | ✅ |
 | Door 2: `alg` does not match the issuer key, or the issuer signature is not valid or malformed | `TrustChainInvalidCardMts7Exception` | ✅ | | |
+| Door 2: the issuer key has the signature constraint `ticket` (`bob_sc`, MTS4 section 2.1), so it is not for the certificate of a card | `TrustChainInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the security provider does not have the issuer signature algorithm | `NoSuchAlgorithmMts7Exception` | | | ✅ |
 | The public key of the card (`tpk`) is missing, not EC with P-256 or RSA with a modulus of 2048 bits (MTS7 2.1), or malformed | `NonCompliantIccKeyInvalidCardMts7Exception` | ✅ | | |
 | `tpk` is as MTS7 specifies it, but the security provider does not accept it | `UnableToConstructIccKeyException` | | | ✅ |

@@ -128,6 +128,7 @@ public class IccPublicKeyBuilder {
 	public IccPublicKey build()
 			throws InvalidCardMts7Exception, NoSuchAlgorithmMts7Exception, UnableToConstructIssuerKeyException, UnableToConstructIccKeyException {
 		checkAlgorithm();
+		checkSignatureConstraint();
 
 		byte[] data = getSignedData();
 
@@ -152,6 +153,20 @@ public class IccPublicKeyBuilder {
 		if (expected != null && !expected.equals(alg)) {
 			throw new TrustChainInvalidCardMts7Exception("Issuer signature algorithm " + alg + " does not match issuer public key " + issuerPublicKey.getKid()
 					+ " of participant " + issuerPublicKey.getPid() + " (" + expected + ")");
+		}
+	}
+
+	/**
+	 * Check the signature constraint of the issuer key (<code>bob_sc</code>, MTS4 section 2.1): the certificate of a card is an ID MTB, which a key for
+	 * tickets only is not to sign, whether the signature is valid or not.
+	 *
+	 * @throws TrustChainInvalidCardMts7Exception if the issuer key is for tickets only (a problem on the card side)
+	 */
+
+	protected void checkSignatureConstraint() throws TrustChainInvalidCardMts7Exception {
+		if (issuerPublicKey.isTicketsOnly()) {
+			throw new TrustChainInvalidCardMts7Exception("Issuer public key " + issuerPublicKey.getKid() + " of participant " + issuerPublicKey.getPid()
+					+ " is for tickets only (signature constraint), not for the certificate of a card");
 		}
 	}
 

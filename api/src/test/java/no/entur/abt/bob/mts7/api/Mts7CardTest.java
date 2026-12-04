@@ -50,4 +50,83 @@ public class Mts7CardTest {
 		assertThat(card).isNotEqualTo(other);
 	}
 
+	// the validity period of the certificate
+
+	@Test
+	public void testCertificateIsValidWithinItsValidityPeriod() {
+		Mts7Card card = new Mts7Card();
+		card.setNotBefore(Instant.parse("2020-01-01T00:00:00Z"));
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2026-12-04T12:00:00Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateIsNotValidBeforeItsValidityPeriod() {
+		Mts7Card card = new Mts7Card();
+		card.setNotBefore(Instant.parse("2020-01-01T00:00:00Z"));
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2019-12-31T23:59:59Z"))).isFalse();
+	}
+
+	@Test
+	public void testCertificateIsNotValidAfterItHasExpired() {
+		Mts7Card card = new Mts7Card();
+		card.setNotBefore(Instant.parse("2020-01-01T00:00:00Z"));
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2031-01-01T00:00:00Z"))).isFalse();
+	}
+
+	@Test
+	public void testCertificateIsValidAtTheTimeFromWhichItIsValid() {
+		// rejected if the time is before nbf (MTS1 section 2.4), which this is not
+		Mts7Card card = new Mts7Card();
+		card.setNotBefore(Instant.parse("2020-01-01T00:00:00Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2020-01-01T00:00:00Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateIsValidAtTheTimeAtWhichItExpires() {
+		// rejected after exp (MTS1 section 2.4), which this is not
+		Mts7Card card = new Mts7Card();
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2030-12-31T23:59:59Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateIsNotValidTheMomentAfterItExpires() {
+		Mts7Card card = new Mts7Card();
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2030-12-31T23:59:59.000000001Z"))).isFalse();
+	}
+
+	@Test
+	public void testCertificateWhichDoesNotSayFromWhenItIsValid() {
+		// valid from when it was issued
+		Mts7Card card = new Mts7Card();
+		card.setExpires(Instant.parse("2030-12-31T23:59:59Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("1999-01-01T00:00:00Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateWhichDoesNotSayWhenItExpires() {
+		Mts7Card card = new Mts7Card();
+		card.setNotBefore(Instant.parse("2020-01-01T00:00:00Z"));
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2999-01-01T00:00:00Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateWithoutValidityPeriod() {
+		Mts7Card card = new Mts7Card();
+
+		assertThat(card.isCertificateValidAt(Instant.parse("2026-12-04T12:00:00Z"))).isTrue();
+	}
+
 }

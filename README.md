@@ -165,7 +165,7 @@ Implementation:
 `getMts7Card(..)` tells whose problem it is when a card is not verified: the card's, the reader's or the verifier's (see [Who is to blame](docs/WHO_IS_TO_BLAME.md) for every problem).
 
  * `InvalidCardMts7Exception` if the card cannot be trusted (a problem on the card side). For the details of such a card, use `LenientMts7CardFactory` (see below).
-   * `TrustChainInvalidCardMts7Exception` (trust chain only) if the card certificate was not signed by a known issuer: the issuer signature is not valid or malformed, its algorithm (`alg` in the header) does not match the issuer key, or the issuer key is not among the public keys (unless the factory was built with `withTrustUnknownRootKeys(true)`).
+   * `TrustChainInvalidCardMts7Exception` (trust chain only) if the card certificate was not signed by a known issuer: the issuer signature is not valid or malformed, its algorithm (`alg` in the header) does not match the issuer key, the issuer key is for tickets only (`bob_sc`), or the issuer key is not among the public keys (unless the factory was built with `withTrustUnknownRootKeys(true)`).
      * `UnknownIssuerKeyInvalidCardMts7Exception` (a subclass) if the issuer key is not among the public keys, with `getIssuerId()` and `getKeyId()`, and the `UnknownIssuerKeyPolicy` blames the card (see [Unknown issuer keys](docs/WHO_IS_TO_BLAME.md#unknown-issuer-keys)).
    * `KeyPairInvalidCardMts7Exception` if the card did not prove that it has the private key, as for a cloned card, or its signature is malformed.
    * `NonCompliantIccKeyInvalidCardMts7Exception` if the public key of the card (`tpk` in its certificate) is not as MTS7 specifies it: missing, of a type which is not in MTS7 (EC with P-256, or RSA with a modulus of 2048 bits), or malformed.
@@ -289,6 +289,8 @@ Every problem is the problem of one side: the card (`InvalidCardMts7Exception`),
 ## Trust chain
 
 A card is verified with a chain of two certificates, the public key of the issuer (from the participant metadata) and the card certificate on the chip, followed by a signature made by the card. See [Trust chain](docs/TRUST_CHAIN.md) for an illustration and for what each factory checks.
+
+The reader makes a new random challenge for each read, and a verifier which gets the exchanges from a reader relies on that: see [The challenge is up to the reader](docs/TRUST_CHAIN.md#the-challenge-is-up-to-the-reader) before accepting exchanges from a reader which is not trusted.
 
 ## Threads and performance
 
