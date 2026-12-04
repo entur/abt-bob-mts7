@@ -58,6 +58,7 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: no more of the MTB is returned than the Le bytes
  * which the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with
  * {@linkplain Builder#withLeIgnored(boolean)}. The other responses are returned whole, whatever Le is.
+ * {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -425,6 +426,26 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		public Builder withLeIgnored(boolean leIgnored) {
 			resources.withLeIgnored(leIgnored);
+			return this;
+		}
+
+		/**
+		 * A card which answers as a card of Samtrafiken on a reader did (one card, with an EC key, ATR 3B 89 80 01 80 57 00 00 17 5F 96 B6 1D AA, in December
+		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
+		 * <ul>
+		 * <li>It accepts extended length for GET (NEXT) DATA and GET RESPONSE, but returns at most 256 bytes of data in a response, and the rest with response
+		 * chaining, as {@linkplain #withMaximumResponseLength(int)} of 256. Its application-related data says so: a command of at most 261 bytes, and a
+		 * response of at most 258.</li>
+		 * <li>It does not look at Le, as {@linkplain #withLeIgnored(boolean)}.</li>
+		 * </ul>
+		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
+		 * {@linkplain EmulatedMts7Card}). The key pair, the certificate and the serial are still those of the emulated card.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder asSamtrafikenCard() {
+			resources.asSamtrafikenCard();
 			return this;
 		}
 
