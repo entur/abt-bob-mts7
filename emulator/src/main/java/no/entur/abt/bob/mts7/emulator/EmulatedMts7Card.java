@@ -70,6 +70,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	// the length of the challenge of INTERNAL AUTHENTICATE (section 4.1.3)
 	private static final int CHALLENGE_LENGTH = 32;
 
+	// the longest application identifier (ISO/IEC 7816-4)
+	private static final int APPLICATION_IDENTIFIER_LENGTH = 16;
+
 	/**
 	 * A builder for a card whose certificate is issued by the issuer. By default it is a valid card.
 	 *
@@ -553,6 +556,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	// whether the MTB has been returned since the application was selected, or GET DATA started over: the card has one MTB, so there is no next
 	private boolean mobileTicketBundleReturned;
 
+	// whether the last response said that there is more of it (61xx), which GET RESPONSE gets
+	private boolean more;
+
 	private final List<byte[]> commands = new ArrayList<>();
 	private final List<byte[]> responses = new ArrayList<>();
 
@@ -590,13 +596,32 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		// what the card does when it is asked for something which a reader does not ask for is what a card on a reader did (see the class documentation)
+		if (selected && apdu.getCLA() != 0x00) {
+			// the application has its commands in the interindustry class only. Before it is selected, the class is not looked at
+			handler = null;
+			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
+		}
 		int ins = command.length > 1 ? command[1] & 0xFF : -1;
+		if (ins != 0xC0) {
+			// another command: what was left of the response to the last one is gone
+			more = false;
+		}
 		switch (ins) {
 		case 0xA4:
 			// whether the application is found or not, there is no response to get the rest of, and the MTB is the next again
 			handler = null;
 			mobileTicketBundleReturned = false;
+			if (apdu.getNc() > APPLICATION_IDENTIFIER_LENGTH) {
+				// longer than an application identifier
+				return StatusWords.WRONG_LENGTH;
+			}
+			if (apdu.isExtendedLength()) {
+				// Extended length is for the data which the card returns only. The application, once it is selected, says that the length is wrong;
+				// before that, nothing is found. What was selected still is.
+				return selected ? StatusWords.WRONG_LENGTH : StatusWords.FILE_NOT_FOUND;
+			}
 			if (!isApplication(apdu)) {
+				// what was selected still is
 				// what was selected still is
 				return StatusWords.FILE_NOT_FOUND;
 			}
@@ -630,7 +655,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			if (!selected) {
 				return notSelected();
 			}
-			if (apdu.getNc() != CHALLENGE_LENGTH) {
+			if (apdu.getNc() != CHALLENGE_LENGTH || apdu.isExtendedLength()) {
+				// extended length is for the data which the card returns only: the challenge and the signature fit without it
 				handler = null;
 				return StatusWords.WRONG_LENGTH;
 			}
@@ -640,7 +666,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			if (!selected) {
 				return notSelected();
 			}
-			if (handler == null) {
+			if (handler == null || !more) {
+				// there is nothing left of a response
+				handler = null;
 				return StatusWords.NO_PRECISE_DIAGNOSIS;
 			}
 			return returned(command, handler.getResponse(command));
@@ -661,6 +689,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		if (handler == getMobileTicketBundle && (StatusWords.isSuccess(response) || StatusWords.isMore(response))) {
 			mobileTicketBundleReturned = true;
 		}
+		// whether there is more of the response to get. A card which asks for the command again (as 6Cxx) is asked again by the command, not by GET RESPONSE
+		more = StatusWords.isMore(response);
 		return response;
 	}
 
