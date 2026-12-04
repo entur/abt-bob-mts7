@@ -13,8 +13,16 @@ on:
 
 jobs:
   deploy-maven:
-    uses: entur/gha-maven-central/.github/workflows/maven-publish.yml@main
-    secrets: inherit
+    # a release which has been looked at, by its commit: the workflow signs and publishes with the secrets below, and pushes to this repository
+    uses: entur/gha-maven-central/.github/workflows/maven-publish.yml@5110cc2182ab3a6e3d590ac45738b6f0105527ac # v1.4.0
+    # only the secrets which the workflow says it has
+    secrets:
+      GIT_SSH_KEY: ${{ secrets.GIT_SSH_KEY }}
+      SONATYPE_AUTH_USER: ${{ secrets.SONATYPE_AUTH_USER }}
+      SONATYPE_AUTH_TOKEN: ${{ secrets.SONATYPE_AUTH_TOKEN }}
+      SONATYPE_GPG_KEY_PUBLIC: ${{ secrets.SONATYPE_GPG_KEY_PUBLIC }}
+      SONATYPE_GPG_KEY: ${{ secrets.SONATYPE_GPG_KEY }}
+      SONATYPE_GPG_KEY_PASSWORD: ${{ secrets.SONATYPE_GPG_KEY_PASSWORD }}
     permissions:
       contents: write
       issues: write
