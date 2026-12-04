@@ -634,6 +634,24 @@ public class EmulatedMts7CardStateTest {
 	}
 
 	@Test
+	public void testGetResponseWithoutLeWhichIsIgnored() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(200)
+				.withLeIgnored(true)
+				.build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		card.transceive(SELECT);
+		card.transceive(GET_NEXT_DATA);
+
+		byte[] response = card.transceive(hexStringToByteArray("00C00000"));
+
+		assertThat(response).hasSize(mtb.length - 200 + 2);
+		assertThat(response).startsWith(Arrays.copyOfRange(mtb, 200, mtb.length));
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	@Test
 	public void testGetNextDataWithoutLe() throws Exception {
 		// nothing is expected, so nothing of the MTB is returned, and there is more
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
