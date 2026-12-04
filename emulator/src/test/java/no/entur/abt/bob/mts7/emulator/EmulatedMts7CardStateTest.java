@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.emulator;
 
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -9,24 +10,33 @@ import java.security.KeyPair;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 
 /**
- * What the card keeps track of from one command to the next, as a real card does: whether its application is selected, and whether its MTB has been
- * returned. And what a test is told when it asks for something which did not happen.
+ * What the card keeps track of from one command to the next: whether its application is selected, and whether its MTB has been returned. The answers are
+ * those of a card on a reader, to the same commands. And what a test is told when it asks for something which did not happen.
  */
 
 public class EmulatedMts7CardStateTest {
 
-	private static final byte[] APPLICATION = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
-
-	// the payment system environment of a contactless payment card (2PAY.SYS.DDF01)
-	private static final byte[] ANOTHER_APPLICATION = "2PAY.SYS.DDF01".getBytes();
-
 	private static final byte[] SUCCESS = { (byte) 0x90, 0x00 };
-	private static final byte[] CONDITIONS_OF_USE_NOT_SATISFIED = { 0x69, (byte) 0x85 };
+	private static final byte[] WRONG_LENGTH = { 0x67, 0x00 };
 	private static final byte[] FILE_NOT_FOUND = { 0x6A, (byte) 0x82 };
 	private static final byte[] REFERENCED_DATA_NOT_FOUND = { 0x6A, (byte) 0x88 };
+	private static final byte[] CLASS_NOT_SUPPORTED = { 0x6E, 0x00 };
+	private static final byte[] NO_PRECISE_DIAGNOSIS = { 0x6F, 0x00 };
+
+	// as a reader sends them
+	private static final byte[] SELECT = hexStringToByteArray("00A4040006A0000007810100");
+	private static final byte[] GET_APPLICATION_RELATED_DATA = hexStringToByteArray("00CA006E00");
+	private static final byte[] GET_NEXT_DATA = hexStringToByteArray("00CC7F2100");
+	private static final byte[] GET_NEXT_DATA_EXTENDED_LENGTH = hexStringToByteArray("00CC7F21000000");
+	private static final byte[] GET_RESPONSE = hexStringToByteArray("00C0000000");
+	private static final byte[] INTERNAL_AUTHENTICATE = hexStringToByteArray("0088000020" + "0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20" + "00");
+
+	// as a reader does not send them
+	private static final byte[] GET_DATA = hexStringToByteArray("00CA7F21000000");
+	// the payment system environment of a contactless payment card (2PAY.SYS.DDF01)
+	private static final byte[] SELECT_ANOTHER_APPLICATION = hexStringToByteArray("00A404000E325041592E5359532E444446303100");
 
 	private static EmulatedMts7CardIssuer issuer;
 	private static KeyPair rsaCardKeyPair;
@@ -43,28 +53,77 @@ public class EmulatedMts7CardStateTest {
 	public void testSelectOfTheApplication() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		byte[] response = card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
+		byte[] response = card.transceive(SELECT);
 
 		assertThat(response).endsWith(SUCCESS);
 		assertThat(response.length).isGreaterThan(SUCCESS.length);
 	}
 
 	@Test
-	public void testSelectOfAnotherApplication() throws Exception {
+	public void testSelectOfTheProvider() throws Exception {
+		// the registered application provider identifier only
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		byte[] response = card.transceive(Mts7Commands.newSelectBuilder(ANOTHER_APPLICATION).build().getBytes());
+		byte[] response = card.transceive(hexStringToByteArray("00A4040005A00000078100"));
+
+		assertThat(response).endsWith(SUCCESS);
+		assertThat(response.length).isGreaterThan(SUCCESS.length);
+	}
+
+	@Test
+	public void testSelectOfTheApplicationWithItsVersion() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(hexStringToByteArray("00A4040007A000000781010100"));
+
+		assertThat(response).endsWith(SUCCESS);
+		assertThat(response.length).isGreaterThan(SUCCESS.length);
+	}
+
+	@Test
+	public void testSelectOfTheApplicationWithAnotherVersion() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(hexStringToByteArray("00A4040007A000000781010200"));
 
 		assertThat(response).isEqualTo(FILE_NOT_FOUND);
 	}
 
 	@Test
-	public void testSelectOfTheProviderWithoutTheApplication() throws Exception {
-		// the registered application provider identifier only: it does not say which application
+	public void testSelectOfAnotherApplicationOfTheProvider() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		byte[] provider = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81 };
 
-		byte[] response = card.transceive(Mts7Commands.newSelectBuilder(provider).build().getBytes());
+		byte[] response = card.transceive(hexStringToByteArray("00A4040006A0000007810200"));
+
+		assertThat(response).isEqualTo(FILE_NOT_FOUND);
+	}
+
+	@Test
+	public void testSelectOfTheStartOfTheProvider() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(hexStringToByteArray("00A4040003A0000000"));
+
+		assertThat(response).isEqualTo(FILE_NOT_FOUND);
+	}
+
+	@Test
+	public void testSelectOfTheWholeApplicationIdentifier() throws Exception {
+		// with the participant identifier and the serial of the card: a card on a reader did not know itself by that name
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.build();
+
+		byte[] response = card.transceive(hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00"));
+
+		assertThat(response).isEqualTo(FILE_NOT_FOUND);
+	}
+
+	@Test
+	public void testSelectOfAnotherApplication() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(SELECT_ANOTHER_APPLICATION);
 
 		assertThat(response).isEqualTo(FILE_NOT_FOUND);
 	}
@@ -75,40 +134,69 @@ public class EmulatedMts7CardStateTest {
 	public void testGetApplicationRelatedDataWithoutSelect() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		byte[] response = card.transceive(Mts7Commands.newGetDataBuilder(0x6E).build().getBytes());
+		byte[] response = card.transceive(GET_APPLICATION_RELATED_DATA);
 
-		assertThat(response).isEqualTo(CONDITIONS_OF_USE_NOT_SATISFIED);
+		assertThat(response).isEqualTo(REFERENCED_DATA_NOT_FOUND);
+	}
+
+	@Test
+	public void testGetDataWithoutSelect() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(GET_DATA);
+
+		assertThat(response).isEqualTo(REFERENCED_DATA_NOT_FOUND);
 	}
 
 	@Test
 	public void testGetNextDataWithoutSelect() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		byte[] response = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).build().getBytes());
+		byte[] response = card.transceive(GET_NEXT_DATA);
 
-		assertThat(response).isEqualTo(CONDITIONS_OF_USE_NOT_SATISFIED);
+		assertThat(response).isEqualTo(CLASS_NOT_SUPPORTED);
 	}
 
 	@Test
 	public void testInternalAuthenticateWithoutSelect() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-		byte[] response = card.transceive(Mts7Commands.newInternalAuthenticateBuilder(new byte[32]).build().getBytes());
+		byte[] response = card.transceive(INTERNAL_AUTHENTICATE);
 
-		assertThat(response).isEqualTo(CONDITIONS_OF_USE_NOT_SATISFIED);
+		assertThat(response).isEqualTo(CLASS_NOT_SUPPORTED);
 		assertThat(card.getResources().getSignatureCounter()).isEqualTo(0);
 	}
 
 	@Test
-	public void testGetNextDataAfterSelectOfAnotherApplication() throws Exception {
-		// another application was selected after this one, so this one is no longer selected
+	public void testGetResponseWithoutSelect() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		card.transceive(Mts7Commands.newSelectBuilder(ANOTHER_APPLICATION).build().getBytes());
 
-		byte[] response = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).build().getBytes());
+		byte[] response = card.transceive(GET_RESPONSE);
 
-		assertThat(response).isEqualTo(CONDITIONS_OF_USE_NOT_SATISFIED);
+		assertThat(response).isEqualTo(CLASS_NOT_SUPPORTED);
+	}
+
+	@Test
+	public void testGetNextDataAfterSelectOfAnotherApplicationOnly() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT_ANOTHER_APPLICATION);
+
+		byte[] response = card.transceive(GET_NEXT_DATA);
+
+		assertThat(response).isEqualTo(CLASS_NOT_SUPPORTED);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataAfterSelectOfAnotherApplication() throws Exception {
+		// the card does not have the other application, so its own application is still selected
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		card.transceive(SELECT_ANOTHER_APPLICATION);
+
+		byte[] response = card.transceive(GET_APPLICATION_RELATED_DATA);
+
+		assertThat(response).endsWith(SUCCESS);
+		assertThat(response.length).isGreaterThan(SUCCESS.length);
 	}
 
 	// the card has one MTB
@@ -116,43 +204,77 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testGetNextDataAfterTheMobileTicketBundle() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		byte[] first = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes());
+		card.transceive(SELECT);
+		byte[] first = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
 
-		byte[] second = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes());
+		byte[] second = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
 
 		assertThat(first).endsWith(SUCCESS);
 		assertThat(second).isEqualTo(REFERENCED_DATA_NOT_FOUND);
 	}
 
 	@Test
-	public void testGetNextDataAfterTheMobileTicketBundleInParts() throws Exception {
-		// the MTB has been returned when the last part of it has
+	public void testGetNextDataAfterTheStartOfTheMobileTicketBundle() throws Exception {
+		// the card has started to return its MTB, and the reader does not get the rest of it: there is no next all the same
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withExtendedLength(false)
 				.withMaximumResponseLength(200)
 				.build();
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		byte[] part = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(256).build().getBytes());
-		while (part[part.length - 2] == 0x61) {
-			part = card.transceive(Mts7Commands.newGetResponseBuilder().withNe(256).build().getBytes());
-		}
+		card.transceive(SELECT);
+		byte[] start = card.transceive(GET_NEXT_DATA);
 
-		byte[] next = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(256).build().getBytes());
+		byte[] next = card.transceive(GET_NEXT_DATA);
 
-		assertThat(part).endsWith(SUCCESS);
+		assertThat(start[start.length - 2]).isEqualTo((byte) 0x61);
 		assertThat(next).isEqualTo(REFERENCED_DATA_NOT_FOUND);
+	}
+
+	@Test
+	public void testGetResponseAfterNoNextData() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+		card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+
+		byte[] response = card.transceive(GET_RESPONSE);
+
+		assertThat(response).isEqualTo(NO_PRECISE_DIAGNOSIS);
+	}
+
+	@Test
+	public void testGetNextDataAfterCardRejectedTheLength() throws Exception {
+		// the card has not started to return its MTB when it rejects the length of the command, so the reader gets it when it asks again
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.retried())
+				.build();
+
+		card.read();
+
+		assertThat(card.getResponses()).doesNotContain(REFERENCED_DATA_NOT_FOUND);
 	}
 
 	@Test
 	public void testGetNextDataAfterTheMobileTicketBundleAndSelect() throws Exception {
 		// select starts over, as when the card is read again
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		byte[] first = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes());
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
+		card.transceive(SELECT);
+		byte[] first = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+		card.transceive(SELECT);
 
-		byte[] again = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes());
+		byte[] again = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+
+		assertThat(again).isEqualTo(first);
+	}
+
+	@Test
+	public void testGetNextDataAfterTheMobileTicketBundleAndSelectOfAnotherApplication() throws Exception {
+		// also a select of something which the card does not have starts over
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		byte[] first = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+		card.transceive(SELECT_ANOTHER_APPLICATION);
+
+		byte[] again = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
 
 		assertThat(again).isEqualTo(first);
 	}
@@ -161,12 +283,23 @@ public class EmulatedMts7CardStateTest {
 	public void testGetDataAfterTheMobileTicketBundle() throws Exception {
 		// GET DATA is of the first occurrence, whatever was returned before
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		byte[] first = card.transceive(Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes());
+		card.transceive(SELECT);
+		byte[] first = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
 
-		byte[] again = card.transceive(Mts7Commands.newGetDataBuilder(0x7F21).withNe(65536).build().getBytes());
+		byte[] again = card.transceive(GET_DATA);
 
 		assertThat(again).isEqualTo(first);
+	}
+
+	@Test
+	public void testGetNextDataAfterGetData() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		card.transceive(GET_DATA);
+
+		byte[] next = card.transceive(GET_NEXT_DATA_EXTENDED_LENGTH);
+
+		assertThat(next).isEqualTo(REFERENCED_DATA_NOT_FOUND);
 	}
 
 	@Test
@@ -179,27 +312,60 @@ public class EmulatedMts7CardStateTest {
 		assertThat(card).hasStoppedTheReaderIn(2);
 	}
 
+	// the challenge is 32 bytes
+
+	@Test
+	public void testInternalAuthenticateWithChallengeOfSixteenBytes() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("0088000010" + "0102030405060708090A0B0C0D0E0F10" + "00"));
+
+		assertThat(response).isEqualTo(WRONG_LENGTH);
+		assertThat(card.getResources().getSignatureCounter()).isEqualTo(0);
+	}
+
+	@Test
+	public void testInternalAuthenticateWithoutChallenge() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("0088000000"));
+
+		assertThat(response).isEqualTo(WRONG_LENGTH);
+		assertThat(card.getResources().getSignatureCounter()).isEqualTo(0);
+	}
+
+	@Test
+	public void testInternalAuthenticateCountsTheSignature() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(INTERNAL_AUTHENTICATE);
+
+		assertThat(response).endsWith(SUCCESS);
+		assertThat(card.getResources().getSignatureCounter()).isEqualTo(1);
+	}
+
 	// the challenge is the data of the command, however its length is encoded
 
 	@Test
 	public void testInternalAuthenticateWithExtendedLength() throws Exception {
-		// an RSA signature without a digest is the same each time, so the same challenge gives the same signature
+		// a card which has extended length (the card on the reader answered 6700). An RSA signature without a digest is the same each time, so the same
+		// challenge gives the same signature
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withKeyPair(rsaCardKeyPair)
 				.build();
-		byte[] challenge = new byte[32];
-		for (int i = 0; i < challenge.length; i++) {
-			challenge[i] = (byte) (i + 1);
-		}
-		card.transceive(Mts7Commands.newSelectBuilder(APPLICATION).build().getBytes());
-		byte[] shortLength = card.transceive(Mts7Commands.newInternalAuthenticateBuilder(challenge).withNe(256).build().getBytes());
-		byte[] nothing = card.transceive(Mts7Commands.newInternalAuthenticateBuilder(new byte[0]).withNe(256).build().getBytes());
+		card.transceive(SELECT);
+		byte[] shortLength = card.transceive(INTERNAL_AUTHENTICATE);
+		byte[] otherChallenge = card.transceive(hexStringToByteArray("0088000020" + "0000000000000000000000000000000000000000000000000000000000000000" + "00"));
 
-		byte[] extendedLength = card.transceive(Mts7Commands.newInternalAuthenticateBuilder(challenge).withNe(65536).build().getBytes());
+		byte[] extendedLength = card
+				.transceive(hexStringToByteArray("00880000" + "000020" + "0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20" + "0000"));
 
 		assertThat(extendedLength).endsWith(SUCCESS);
 		assertThat(extendedLength).isEqualTo(shortLength);
-		assertThat(extendedLength).isNotEqualTo(nothing);
+		assertThat(extendedLength).isNotEqualTo(otherChallenge);
 	}
 
 	// a test which asks for something which does not happen is told
