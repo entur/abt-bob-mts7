@@ -160,7 +160,7 @@ Implementation:
  * Create `InFlightMts7Card` from `InFlightMts7CardFactory.create(..)` which contains the `Mts7ApduExchanges`. It is `Closeable`: close it when done (try-with-resources), or the processor keeps waiting for the card (for at most a minute).
  * Post the exchanges to the backend. If this fails, then
  * Call on `InFlightMts7Card.getMts7Card(timeout)` (in milliseconds; zero waits until the processing has finished) to obtain a `Mts7Card`
- * Process card details (thumbprint, serial etc) locally
+ * Process card details (thumbprint, serial etc) locally. Identify the card by its thumbprint: the serial is not signed by the issuer, see [what identifies a verified card](docs/TRUST_CHAIN.md#what-identifies-a-verified-card)
 
 `getMts7Card(..)` tells whose problem it is when a card is not verified: the card's, the reader's or the verifier's (see [Who is to blame](docs/WHO_IS_TO_BLAME.md) for every problem).
 
@@ -169,7 +169,7 @@ Implementation:
      * `UnknownIssuerKeyInvalidCardMts7Exception` (a subclass) if the issuer key is not among the public keys, with `getIssuerId()` and `getKeyId()`, and the `UnknownIssuerKeyPolicy` blames the card (see [Unknown issuer keys](docs/WHO_IS_TO_BLAME.md#unknown-issuer-keys)).
    * `KeyPairInvalidCardMts7Exception` if the card did not prove that it has the private key, as for a cloned card, or its signature is malformed.
    * `NonCompliantIccKeyInvalidCardMts7Exception` if the public key of the card (`tpk` in its certificate) is not as MTS7 specifies it: missing, of a type which is not in MTS7 (EC with P-256, or RSA with a modulus of 2048 bits), or malformed.
-   * `InvalidCardMts7Exception` itself if what the card returned is malformed: an issuer signature algorithm `alg` which is missing or not `ES256` or `RS256` (checked by all factories and processors before the issuer key is looked up), or application-related data (6E) without a valid application identifier, which has the serial and the participant identifier.
+   * `InvalidCardMts7Exception` itself if what the card returned is malformed: an issuer signature algorithm `alg` which is missing or not `ES256` or `RS256` (checked by all factories and processors before the issuer key is looked up), or application-related data (6E) without a valid application identifier, which has the serial and the participant identifier, or with a participant identifier which is not the issuer (`iid`) of the card certificate.
  * `ReaderMts7Exception` if the card was not completely read, as the processor was closed or the card was not read in time (`MissingCardCommandsException`), or the input was not as a reader following MTS7 provides it: no application-related data, neither in the select application response nor from GET DATA (`InsufficientCardCommandsException`), or a challenge for internal authenticate which is not a SHA-256 hash of 32 bytes (`MalformedCardCommandException`).
  * `TimeoutException` if the processing did not finish within the timeout. Nobody is to blame; the processing goes on, so it can be waited for again. After `close()`, a processing which has begun is still waited for: it stops waiting for more input, but goes on with the input which has arrived. If the executor has not begun it yet, `waitForVerify(0)` runs it on the calling thread, while a wait with a timeout only waits.
  * `ExecutionException` if the processing failed because of a problem with the verifier, which is the cause: a `VerifierMts7Exception`, namely

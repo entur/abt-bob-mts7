@@ -80,7 +80,7 @@ public class EmulatedMts7CardResources {
 		private String keyType;
 		private String curve;
 
-		private int participantId = 10;
+		private int participantId;
 		private long serial = 1;
 		private int signatureCounter = 0;
 		private boolean extendedLength = true;
@@ -91,6 +91,8 @@ public class EmulatedMts7CardResources {
 			this.signer = issuer;
 			this.issuerId = Long.toString(issuer.getIssuerId());
 			this.keyId = issuer.getKeyId();
+			// a card is of the participant which issued it
+			this.participantId = (int) issuer.getIssuerId();
 		}
 
 		/**
@@ -320,7 +322,7 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param participantId the participant identifier in the application identifier (two bytes)
+		 * @param participantId the participant identifier in the application identifier (two bytes); by default the id of the issuer
 		 * @return this builder
 		 */
 

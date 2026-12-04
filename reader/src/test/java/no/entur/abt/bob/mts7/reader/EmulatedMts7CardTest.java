@@ -437,23 +437,44 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testWhatAVerifierReadsFromTheCard() throws Exception {
+		// the participant identifier is that of the issuer (10), as for any card which is valid
 		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withParticipantId(36)
 				.withSerial(0x0114C5C31EBBL)
 				.build();
 		Mts7Card backend = verifiers.verifyOnBackend(onBackend);
-		assertThat(backend).hasParticipantIdentifier(36)
+		assertThat(backend).hasParticipantIdentifier(10)
 				.hasSerial(new byte[] { 0x00, 0x01, 0x14, (byte) 0xC5, (byte) 0xC3, 0x1E, (byte) 0xBB })
 				// the card says what a verifier is to find, so that a test need not have it as constants
 				.isOf(onBackend);
 
 		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withParticipantId(36)
 				.withSerial(0x0114C5C31EBBL)
 				.build();
 		Mts7Card device = verifiers.verifyOnDevice(onDevice);
-		assertThat(device).hasParticipantIdentifier(36)
+		assertThat(device).hasParticipantIdentifier(10)
 				.isOf(onDevice);
+	}
+
+	// the application identifier is not signed, so its participant identifier must be the issuer of the certificate, which is
+
+	@Test
+	public void testCardOfAnotherParticipantThanItsIssuer() throws Exception {
+		// a valid certificate from issuer 10, on a card which says that it is of participant 36
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withParticipantId(36)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testRsaCardOfAnotherParticipantThanItsIssuer() throws Exception {
+		// a valid certificate from issuer 11, on a card which says that it is of participant 10, which is also an issuer
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withParticipantId(10)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
