@@ -143,13 +143,24 @@ public class GetMobileTicketBundleBuilder {
 
 	/**
 	 * Sabotage: the card returns a part of its MTB, with response chaining, and then stops responding.
+	 * <p>
+	 * The card must have more to return when it stops, so its MTB must take at least that many GET RESPONSE commands: let it return less in each response
+	 * ({@linkplain #inParts(int)}, or a maximum response length without extended length). A card which has returned everything before then throws
+	 * {@linkplain IllegalStateException}, instead of being a valid card.
 	 *
 	 * @param lostAt which GET RESPONSE the card first does not respond to, from one
 	 * @return this builder
 	 */
 
 	public GetMobileTicketBundleBuilder lostInTheMiddle(int lostAt) {
-		this.choice = () -> new LostInTheMiddleGetMobileTicketBundle(new ValidGetMobileTicketBundle(resources), lostAt);
+		this.choice = () -> {
+			// in parts, if that is chosen too, before the card is lost: it is lost at a GET RESPONSE which the reader sends
+			GetMobileTicketBundle valid = new ValidGetMobileTicketBundle(resources);
+			if (partLength != null) {
+				valid = new InPartsGetMobileTicketBundle(valid, partLength);
+			}
+			return new LostInTheMiddleGetMobileTicketBundle(valid, lostAt);
+		};
 		return this;
 	}
 
@@ -232,10 +243,16 @@ public class GetMobileTicketBundleBuilder {
 
 	public GetMobileTicketBundle build() {
 		GetMobileTicketBundle chosen = choice.get();
+		// a card which is lost in the middle has its parts already
+		boolean inParts = partLength != null && !(chosen instanceof LostInTheMiddleGetMobileTicketBundle);
 		if (later != null) {
-			chosen = new ChangingGetMobileTicketBundle(chosen, new ValidGetMobileTicketBundle(resources, later));
+			GetMobileTicketBundle laterChosen = new ValidGetMobileTicketBundle(resources, later);
+			if (partLength != null && !inParts) {
+				laterChosen = new InPartsGetMobileTicketBundle(laterChosen, partLength);
+			}
+			chosen = new ChangingGetMobileTicketBundle(chosen, laterChosen);
 		}
-		if (partLength != null) {
+		if (inParts) {
 			chosen = new InPartsGetMobileTicketBundle(chosen, partLength);
 		}
 		return chosen;

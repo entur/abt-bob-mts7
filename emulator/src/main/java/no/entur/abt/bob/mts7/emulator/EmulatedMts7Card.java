@@ -43,12 +43,32 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * <p>
  * A handler is created when it is chosen, from the resources of the card, so the resources come first, and whatever goes wrong in creating a handler is
  * thrown there. A handler may keep track of what it has been asked, so it is for one card: build one card with a builder.
+ * <p>
+ * The handlers are asked when a reader does as MTS7 says. For what a reader is not to do, the card answers as a card on a reader did (one card, of one
+ * maker, in December 2026), whatever handlers it has:
+ * <ul>
+ * <li>SELECT by another name than the provider (A0 00 00 07 81), its application (.. 01) or that with its version (.. 01 01) is answered with 6A82. What
+ * was selected still is. The whole application identifier is another name, too.</li>
+ * <li>Without the application selected, GET DATA is answered with 6A88, and GET NEXT DATA, INTERNAL AUTHENTICATE and GET RESPONSE with 6E00.</li>
+ * <li>The card has one MTB, so GET NEXT DATA after it is answered with 6A88, from when the card has started to return the MTB. SELECT, of anything, and
+ * GET DATA of the MTB start over.</li>
+ * <li>INTERNAL AUTHENTICATE with a challenge which is not 32 bytes is answered with 6700, and nothing is signed.</li>
+ * <li>GET RESPONSE after a command which nothing is left of (SELECT of another name, GET NEXT DATA with no next) is answered with 6F00.</li>
+ * </ul>
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
+
+	// the registered application provider identifier of Samtrafiken (five bytes), the application of MTS7, which a reader selects, and its version
+	// (section 3.1.2)
+	private static final byte[] APPLICATION = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x01 };
+	private static final int PROVIDER_LENGTH = 5;
+
+	// the length of the challenge of INTERNAL AUTHENTICATE (section 4.1.3)
+	private static final int CHALLENGE_LENGTH = 32;
 
 	/**
 	 * A builder for a card whose certificate is issued by the issuer. By default it is a valid card.
@@ -505,6 +525,12 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	// the handler of the last command which was not GET RESPONSE
 	private CardCommandHandler handler;
 
+	// whether the application is selected, which it is from a SELECT of it: a SELECT of something which the card does not have changes nothing
+	private boolean selected;
+
+	// whether the MTB has been returned since the application was selected, or GET DATA started over: the card has one MTB, so there is no next
+	private boolean mobileTicketBundleReturned;
+
 	private final List<byte[]> commands = new ArrayList<>();
 	private final List<byte[]> responses = new ArrayList<>();
 
@@ -541,26 +567,94 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			return StatusWords.WRONG_LENGTH;
 		}
 
+		// what the card does when it is asked for something which a reader does not ask for is what a card on a reader did (see the class documentation)
 		int ins = command.length > 1 ? command[1] & 0xFF : -1;
 		switch (ins) {
 		case 0xA4:
+			// whether the application is found or not, there is no response to get the rest of, and the MTB is the next again
+			handler = null;
+			mobileTicketBundleReturned = false;
+			if (!isApplication(apdu)) {
+				// what was selected still is
+				return StatusWords.FILE_NOT_FOUND;
+			}
+			selected = true;
 			handler = selectApplication;
 			break;
-		case 0xCA: // get data: of the application-related data (6E), or of the MTB
-			handler = command.length > 3 && command[2] == 0x00 && (command[3] & 0xFF) == 0x6E ? getApplicationRelatedData : getMobileTicketBundle;
+		case 0xCA: // get data: of the application-related data (6E), or of the MTB, from its first occurrence
+			if (!selected) {
+				handler = null;
+				return StatusWords.REFERENCED_DATA_NOT_FOUND;
+			}
+			if (command[2] == 0x00 && (command[3] & 0xFF) == 0x6E) {
+				handler = getApplicationRelatedData;
+			} else {
+				mobileTicketBundleReturned = false;
+				handler = getMobileTicketBundle;
+			}
 			break;
 		case 0xCC: // get next data
+			if (!selected) {
+				return notSelected();
+			}
+			if (mobileTicketBundleReturned) {
+				// the card has one MTB
+				handler = null;
+				return StatusWords.REFERENCED_DATA_NOT_FOUND;
+			}
 			handler = getMobileTicketBundle;
 			break;
 		case 0x88:
+			if (!selected) {
+				return notSelected();
+			}
+			if (apdu.getNc() != CHALLENGE_LENGTH) {
+				handler = null;
+				return StatusWords.WRONG_LENGTH;
+			}
 			handler = internalAuthenticate;
 			break;
 		case 0xC0: // get response: of the handler which it follows
-			return handler != null ? handler.getResponse(command) : StatusWords.INSTRUCTION_NOT_SUPPORTED;
+			if (!selected) {
+				return notSelected();
+			}
+			if (handler == null) {
+				return StatusWords.NO_PRECISE_DIAGNOSIS;
+			}
+			return returned(command, handler.getResponse(command));
 		default:
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
-		return handler.command(command);
+		return returned(command, handler.command(command));
+	}
+
+	private byte[] notSelected() {
+		handler = null;
+		return StatusWords.CLASS_NOT_SUPPORTED;
+	}
+
+	// the MTB is returned, so that there is no next, from when the card starts to return it: also if the reader does not get the rest of it. A card which
+	// answers that the command was wrong (as 6Cxx, for another Le) has not started
+	private byte[] returned(byte[] command, byte[] response) {
+		if (handler == getMobileTicketBundle && (StatusWords.isSuccess(response) || StatusWords.isMore(response))) {
+			mobileTicketBundleReturned = true;
+		}
+		return response;
+	}
+
+	// SELECT by name (P1 04) of the provider, of its application of MTS7, or of that application with its version: the start of the application identifier,
+	// but not more of it
+	private static boolean isApplication(CommandAPDU apdu) {
+		byte[] name = apdu.getData();
+		if (apdu.getP1() != 0x04 || name.length < PROVIDER_LENGTH || name.length > APPLICATION.length) {
+			return false;
+		}
+		for (int i = 0; i < name.length; i++) {
+			if (name[i] != APPLICATION[i]) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

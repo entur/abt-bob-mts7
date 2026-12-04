@@ -1,11 +1,11 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
 import java.security.PrivateKey;
-import java.util.Arrays;
 
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
@@ -14,8 +14,6 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
  */
 
 public class SigningInternalAuthenticate implements InternalAuthenticate {
-
-	private static final int CHALLENGE_OFFSET = 5;
 
 	protected final EmulatedMts7CardResources resources;
 	private final PrivateKey privateKey;
@@ -40,9 +38,8 @@ public class SigningInternalAuthenticate implements InternalAuthenticate {
 	}
 
 	protected byte[] sign(byte[] command) {
-		int from = Math.min(CHALLENGE_OFFSET, command.length);
-		int length = command.length > 4 ? Math.min(command[4] & 0xFF, command.length - from) : 0;
-		byte[] challenge = Arrays.copyOfRange(command, from, from + length);
+		// the data of the command, whether its length is short or extended
+		byte[] challenge = new CommandAPDU(command).getData();
 
 		resources.countSignature();
 		return EmulatedMts7CardIssuer.sign(resources.isEc() ? "NONEwithECDSA" : "NONEwithRSA", privateKey, challenge, resources.getRandom());

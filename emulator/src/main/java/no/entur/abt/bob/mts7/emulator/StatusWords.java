@@ -11,6 +11,10 @@ public final class StatusWords {
 	public static final byte[] SUCCESS = statusWord(0x9000);
 	public static final byte[] WRONG_LENGTH = statusWord(0x6700);
 	public static final byte[] INSTRUCTION_NOT_SUPPORTED = statusWord(0x6D00);
+	public static final byte[] CLASS_NOT_SUPPORTED = statusWord(0x6E00);
+	public static final byte[] FILE_NOT_FOUND = statusWord(0x6A82);
+	public static final byte[] REFERENCED_DATA_NOT_FOUND = statusWord(0x6A88);
+	public static final byte[] NO_PRECISE_DIAGNOSIS = statusWord(0x6F00);
 
 	/**
 	 * @param count the number of bytes which there is more of (61xx), or zero for not saying how many
