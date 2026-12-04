@@ -23,7 +23,6 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 
 public class IccPublicKey {
 
-	// TOOD key id
 	private final PublicKey publicKey;
 	private final String algorithm;
 	private final Provider provider;

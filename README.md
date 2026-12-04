@@ -1,14 +1,14 @@
 [![Maven Central](https://img.shields.io/maven-central/v/no.entur.abt.bob.mts7/mts7-parent.svg)](https://mvnrepository.com/artifact/no.entur.abt.bob.mts7/mts7-parent)
 
 # abt-bob-mts7
-This project hosts a set of modules for [MTS7](https://samtrafiken.atlassian.net/wiki/spaces/BOB/pages/5192286235/MTS+7+Travel+Card+Application) NFC tag reader support. Supports two client modes:
+This project hosts a set of modules for [MTS7](https://samtrafiken.atlassian.net/wiki/spaces/BOB/pages/5192286235/MTS+7+Travel+Card+Application) NFC tag reader support. Supports two kinds of client:
 
  * Thin client
    * issues commands and collects resulting response APDUs
    * relies on the backend to do the heavy lifting (i.e. parsing etc)
  * Regular client
    * issues commands and collects resulting response APDUs
-   * attempts to make the server do the heavy lifiting
+   * attempts to make the server do the heavy lifting
    * falls back to parsing locally
      * verify the card has private key
      * verify keychain
@@ -20,7 +20,7 @@ This project hosts a set of modules for [MTS7](https://samtrafiken.atlassian.net
 
 > **The guides are for clients only**, i.e. the code which talks to the card (for example a mobile app or a terminal). They do not cover the server which receives the commands and responses. Parsing and verifying those on a server is done with `core`.
 
-Select between three approaches:
+Select between three approaches: the first is the thin client, and the other two are the regular client.
 
  * [online only](#online-only)
  * [online with offline fallback](#online-with-offline-fallback)
@@ -31,7 +31,7 @@ Select between three approaches:
  * Add the artifact which you need (group id `no.entur.abt.bob.mts7`, use the latest release):
    * `simple-reader` for online only. It only depends on `api` and `simple-api`, so there is no parsing or crypto in the client.
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
-   * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways. See the [example](examples/mts7-reader-example/README.md).
+   * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways.
  * On Android, the artifacts need Android 8 (API level 26) or later, and no core library desugaring. The build checks this with Animal Sniffer for `api`, `mtb`, `simple-api`, `simple-reader`, `core` and `reader`.
  * Implement your own class of type `Mts7Exchange` for talking to the card (`getTagId()` and `transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
@@ -344,6 +344,7 @@ An `emulator` artifact has an emulated card for tests, see [above](#before-you-s
     }
   }, { }, "A5D45B265A806B649F19432F05F91FAB5854AEAFCFC1B75A63072B88F2EB35BA5A7A3B53B5FC71A3C3DCC7727E9C8C9845F7DEF2756179D54D111E46E58C4603" ]
 }
+```
 </details>
 
 ## Links:
