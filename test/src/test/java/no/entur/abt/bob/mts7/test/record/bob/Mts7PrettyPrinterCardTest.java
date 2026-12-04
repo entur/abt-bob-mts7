@@ -1,7 +1,9 @@
 package no.entur.abt.bob.mts7.test.record.bob;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -55,6 +57,46 @@ public class Mts7PrettyPrinterCardTest {
 		for (int i = 0; i < commandsAndResponses.length; i += 2) {
 			assertArrayEquals(commandsAndResponses[i + 1], printer.transceive(commandsAndResponses[i]));
 		}
+	}
+
+	@Test
+	public void testGetApplicationRelatedData() throws Exception {
+		// the select application response has nothing but that the application was selected, so the reader asks for the application-related data
+		ListResponseCard card = new ListResponseCard();
+		card.add(ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		card.add(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000"));
+		Mts7PrettyPrinterCard printer = Mts7PrettyPrinterCard.newBuilder()
+				.withCard(card)
+				.withPrettyPrinter(Mts7TlvPrettyPrinter.getInstance())
+				.withSilent(false)
+				.build();
+		printer.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810100"));
+
+		byte[] response = printer.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"));
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000"),
+				response);
+		assertEquals(10, printer.analyzer.getParticipantIdentifier());
+		assertEquals(1, printer.analyzer.getVersion());
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("0000175F96B61D"), printer.analyzer.getSerial());
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataWhichTheCardDoesNotHave() throws Exception {
+		ListResponseCard card = new ListResponseCard();
+		card.add(ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		card.add(ByteArrayHexStringConverter.hexStringToByteArray("6A88"));
+		Mts7PrettyPrinterCard printer = Mts7PrettyPrinterCard.newBuilder()
+				.withCard(card)
+				.withPrettyPrinter(Mts7TlvPrettyPrinter.getInstance())
+				.withSilent(false)
+				.build();
+		printer.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810100"));
+
+		byte[] response = printer.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"));
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6A88"), response);
+		assertNull(printer.analyzer.getParticipantIdentifier());
 	}
 
 	@Test

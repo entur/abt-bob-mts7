@@ -16,6 +16,24 @@ public class Mts7CardRecordingAnalyzer extends AbstractCardRecordingAnalyzer {
 
 		void onSelectApplicationResponse(byte[] responseApdu) throws IOException;
 
+		/**
+		 * GET DATA of the application-related data (6E), which a reader sends when the select application response does not have it.
+		 *
+		 * @param commandApdu the command
+		 * @throws IOException if the command cannot be handled
+		 */
+
+		default void onGetApplicationRelatedDataCommand(byte[] commandApdu) throws IOException {
+		}
+
+		/**
+		 * @param responseApdu the response to GET DATA of the application-related data (6E)
+		 * @throws IOException if the response cannot be handled
+		 */
+
+		default void onGetApplicationRelatedDataResponse(byte[] responseApdu) throws IOException {
+		}
+
 		void onGetNextDataCommand(byte[] commandApdu) throws IOException;
 
 		void onGetNextDataResponse(byte[] responseApdu) throws IOException;
@@ -63,6 +81,10 @@ public class Mts7CardRecordingAnalyzer extends AbstractCardRecordingAnalyzer {
 				listener.onSelectApplicationCommand(commandApdu);
 				break;
 			}
+			case GET_APPLICATION_RELATED_DATA: {
+				listener.onGetApplicationRelatedDataCommand(commandApdu);
+				break;
+			}
 			case GET_DATA_COMMAND:
 			case GET_NEXT_DATA_COMMAND: {
 				listener.onGetNextDataCommand(commandApdu);
@@ -90,6 +112,10 @@ public class Mts7CardRecordingAnalyzer extends AbstractCardRecordingAnalyzer {
 		switch (command) {
 		case SELECT_APPLICATION: {
 			listener.onSelectApplicationResponse(responseApdu);
+			break;
+		}
+		case GET_APPLICATION_RELATED_DATA: {
+			listener.onGetApplicationRelatedDataResponse(responseApdu);
 			break;
 		}
 		case GET_DATA_COMMAND:

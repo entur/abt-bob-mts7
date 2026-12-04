@@ -44,31 +44,41 @@ public class Mts7PrettyPrintCardRecordingAnalyzer extends Mts7CardRecordingAnaly
 		tlvParser.setResponseApduPayload(responseApdu);
 		LenientTlvPullParser fciTemplate = tlvParser.parseTagLengthValuePayload(FILE_MANAGEMENT_TEMPLATE);
 		if (fciTemplate != null) {
-			LenientTlvPullParser applicationRelatedData = fciTemplate.parseTagLengthValuePayload(APPLICATION_RELATED_DATA);
-			if (applicationRelatedData != null) {
-				if (applicationRelatedData.skipTo(APPLICATION_IDENTIFIER)) {
+			readApplicationIdentifier(fciTemplate.parseTagLengthValuePayload(APPLICATION_RELATED_DATA));
+		}
+	}
 
-					byte[] payload = applicationRelatedData.getPayload();
+	@Override
+	public void onGetApplicationRelatedDataResponse(byte[] responseApdu) throws IOException {
+		// the application-related data on its own, not in a File Management Template
+		tlvParser.setResponseApduPayload(responseApdu);
+		readApplicationIdentifier(tlvParser.parseTagLengthValuePayload(APPLICATION_RELATED_DATA));
+	}
 
-					// Version – This version, one byte; 0x01
-					int version = payload[6] & 0xFF;
-
-					// PID – Participant Identifier, two bytes, big endian byte order
-					int pid = ((payload[7] & 0xFF) << 8) + (payload[8] & 0xFF);
-
-					// Serial – Serial number of the PICC, 7 bytes. 7 bytes. It set by the issuer and SHOULD be discontinuous to
-					// preclude guessing. . The serial number MAY be printed on the token and used as a reference for
-					// the token. In the conversion between the byte and integer format, big endian byte order SHALL be
-					// used.
-
-					byte[] serial = new byte[7];
-					System.arraycopy(payload, 9, serial, 0, 7);
-
-					this.version = version;
-					this.participantIdentifier = pid;
-					this.serial = serial;
-				}
+	private void readApplicationIdentifier(LenientTlvPullParser applicationRelatedData) throws IOException {
+		if (applicationRelatedData != null && applicationRelatedData.skipTo(APPLICATION_IDENTIFIER)) {
+			byte[] payload = applicationRelatedData.getPayload();
+			if (payload == null || payload.length < 16) {
+				return;
 			}
+
+			// Version – This version, one byte; 0x01
+			int version = payload[6] & 0xFF;
+
+			// PID – Participant Identifier, two bytes, big endian byte order
+			int pid = ((payload[7] & 0xFF) << 8) + (payload[8] & 0xFF);
+
+			// Serial – Serial number of the PICC, 7 bytes. 7 bytes. It set by the issuer and SHOULD be discontinuous to
+			// preclude guessing. . The serial number MAY be printed on the token and used as a reference for
+			// the token. In the conversion between the byte and integer format, big endian byte order SHALL be
+			// used.
+
+			byte[] serial = new byte[7];
+			System.arraycopy(payload, 9, serial, 0, 7);
+
+			this.version = version;
+			this.participantIdentifier = pid;
+			this.serial = serial;
 		}
 	}
 

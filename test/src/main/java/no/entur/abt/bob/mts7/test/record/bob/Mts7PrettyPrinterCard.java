@@ -134,7 +134,8 @@ public class Mts7PrettyPrinterCard implements no.entur.abt.bob.mts7.test.nfc.Car
 			String responseCode = ResponseApduStatusCodes.getResponseCode(response);
 
 			switch (command) {
-			case SELECT_APPLICATION: {
+			case SELECT_APPLICATION:
+			case GET_APPLICATION_RELATED_DATA: {
 				String responseAPDU = analyzer.getPrettyPrinter().responseAPDU(response);
 				if (responseCode != null) {
 					LOGGER.info(

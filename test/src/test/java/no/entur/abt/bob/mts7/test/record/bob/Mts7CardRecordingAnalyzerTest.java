@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,16 @@ public class Mts7CardRecordingAnalyzerTest {
 		}
 
 		@Override
+		public void onGetApplicationRelatedDataCommand(byte[] commandApdu) throws IOException {
+			events.add("get application-related data command");
+		}
+
+		@Override
+		public void onGetApplicationRelatedDataResponse(byte[] responseApdu) throws IOException {
+			events.add("get application-related data response");
+		}
+
+		@Override
 		public void onGetNextDataCommand(byte[] commandApdu) throws IOException {
 			events.add("get data command");
 		}
@@ -63,6 +74,34 @@ public class Mts7CardRecordingAnalyzerTest {
 		invocation.setCommand(ByteArrayHexStringConverter.hexStringToByteArray(command));
 		invocation.setResponse(ByteArrayHexStringConverter.hexStringToByteArray(response));
 		return invocation;
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataIsAKnownCommand() {
+		Mts7CardCommandType type = Mts7CardCommandType.parseCommandApdu(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"));
+
+		assertEquals(Mts7CardCommandType.GET_APPLICATION_RELATED_DATA, type);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataWithExtendedLengthIsAKnownCommand() {
+		Mts7CardCommandType type = Mts7CardCommandType.parseCommandApdu(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E000000"));
+
+		assertEquals(Mts7CardCommandType.GET_APPLICATION_RELATED_DATA, type);
+	}
+
+	@Test
+	public void testEventsOfGetApplicationRelatedData() throws Exception {
+		Events events = new Events();
+		Mts7CardRecordingAnalyzer analyzer = new Mts7CardRecordingAnalyzer(events);
+		List<CardInvocation> invocations = new ArrayList<>();
+		invocations.add(invocation(SELECT, "9000"));
+		invocations.add(invocation("00CA006E00", "6E009000"));
+
+		analyzer.process(invocations);
+
+		assertEquals(Arrays.asList("select command", "select response", "get application-related data command", "get application-related data response"),
+				events.events);
 	}
 
 	@Test
