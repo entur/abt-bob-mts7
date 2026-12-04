@@ -42,11 +42,22 @@ The application identifier, with the participant identifier and the serial (MTS7
  * The participant identifier must be the issuer of the certificate (`iid`), which all factories and processors check: a card which says that it is of another participant is rejected with `InvalidCardMts7Exception`. With the trust chain verified, `Mts7Card.getParticipantIdentifier()` is thus the issuer which signed the certificate.
  * The serial cannot be checked against anything. Do not use `Mts7Card.getSerial()` alone to tell cards apart, or to look up what a card is worth: use the thumbprint, and treat the serial as a label, as the number printed on the card is.
 
+## The challenge is up to the reader
+
+Door 3 shows that the card has its private key **now** only if the challenge was made for this read: 32 bytes which nobody could know beforehand, and which are not used again. That is up to the reader. `Mts7ApduExchangesFactory` and the processors in `reader` make a new challenge for each read, with `SecureRandom` unless another `Random` is given; give it one only for tests.
+
+A verifier which is handed the exchanges (`VerifyMts7CardFactory.create(Mts7ApduExchanges)`, or the payloads) sees a challenge and a signature, and cannot tell who chose the challenge, or when. It verifies that they belong together, and nothing more. So the verifier relies on the reader:
+
+ * **Replay.** The exchanges of a genuine card, once recorded, verify again every time they are sent. Whoever has them, such as an app which has read the card once, or someone listening between the reader and the backend, has a card which verifies without the card being there.
+ * **A challenge which was not chosen by the reader.** For a card with an EC key, a challenge and a signature which belong together can be made from the public key alone, which is in the certificate, when the challenge may be anything: the card signs the 32 bytes as they are, they are not hashed first. So exchanges which nobody read from a card can verify.
+
+Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as an app on a phone which sends exchanges to a backend, the backend must know the challenge of each read by other means: make it on the backend, hand it to the reader, and compare it with the challenge of INTERNAL AUTHENTICATE in the exchanges (the 32 bytes of data of the last command) before the card is accepted, and accept each challenge once. This library does not do that.
+
 ## Not checked by this library
 
 The specifications describe a few more checks, which are not done in `core`:
 
- * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
+ * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
  * revocation of the token identifier (MTS7, appendix A, which says that the terminal checks it against revocation information, and not where that comes from). The token identifier is the thumbprint of the card (MTS1, section 2.4): `Mts7Card.getThumbprint()`, which is to be looked up in whatever is known about revoked cards, once the trust chain is verified
 
 ## Sources
