@@ -24,6 +24,8 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
  * out is left out. Does not throw exceptions.
  * <p>
  * Note that no info can be trusted unless all checks are completed.
+ * <p>
+ * For the tests of this module: it is not part of the library.
  */
 
 public class LenientMts7ApduPayloadsFactory {
