@@ -634,20 +634,56 @@ public class EmulatedMts7CardStateTest {
 	}
 
 	@Test
-	public void testGetNextDataWithoutLeIsAnsweredTheSameWhenLeIsIgnored() throws Exception {
-		// not seen from a card on a reader, so not changed
+	public void testGetNextDataWithoutLe() throws Exception {
+		// nothing is expected, so nothing of the MTB is returned, and there is more
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		EmulatedMts7Card ignoring = EmulatedMts7Card.newBuilder(issuer)
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("00CC7F21"));
+
+		assertThat(response).hasSize(2);
+		assertThat(response[0]).isEqualTo((byte) 0x61);
+	}
+
+	@Test
+	public void testGetNextDataWithoutLeWhichIsIgnored() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withLeIgnored(true)
+				.build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		int length = Math.min(mtb.length, 256);
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("00CC7F21"));
+
+		assertThat(response).hasSize(length + 2);
+		assertThat(response).startsWith(Arrays.copyOf(mtb, length));
+	}
+
+	@Test
+	public void testResponsesWithinLengthsOfACardWhichIgnoresLe() throws Exception {
+		// more than the Le of 16, and within what a command in short length has room for
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withLeIgnored(true)
 				.build();
 		card.transceive(SELECT);
-		ignoring.transceive(SELECT);
 
-		byte[] response = card.transceive(hexStringToByteArray("00CC7F21"));
-		byte[] ignoringResponse = ignoring.transceive(hexStringToByteArray("00CC7F21"));
+		card.transceive(GET_NEXT_DATA_WITH_LE_OF_SIXTEEN);
 
-		assertThat(ignoringResponse).hasSize(2);
-		assertThat(ignoringResponse[0]).isEqualTo(response[0]);
+		assertThat(card).hasResponsesWithinLengths();
+	}
+
+	@Test
+	public void testResponsesNotWithinLengths() throws Exception {
+		// a card which is not built to ignore Le, with a handler which returns more than Le
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.response(new byte[] { 1, 2, 3, 4, (byte) 0x90, 0x00 }))
+				.build();
+		card.transceive(SELECT);
+
+		card.transceive(hexStringToByteArray("00CC7F2102"));
+
+		assertThatThrownBy(() -> assertThat(card).hasResponsesWithinLengths()).isInstanceOf(AssertionError.class);
 	}
 
 	@Test

@@ -398,11 +398,14 @@ public class EmulatedMts7CardResources {
 
 		/**
 		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
-		 * requires the commands of), which is the default here. A card on a reader did not look at the value of Le: it returned 256 bytes of its MTB to GET
-		 * NEXT DATA with an Le of 16, and said that there is more (61xx).
+		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader
+		 * did not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
+		 * <p>
+		 * The other responses (select application, the application-related data and the signature) are returned whole whatever Le is, also without this, as
+		 * that card did.
 		 *
-		 * @param leIgnored true if the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has: at most the maximum response
-		 *                  length, and at most 256 bytes to a command in short length. A command without Le is answered as before.
+		 * @param leIgnored true if the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has, and without Le: at most the
+		 *                  maximum response length, and at most 256 bytes to a command in short length
 		 * @return this builder
 		 */
 

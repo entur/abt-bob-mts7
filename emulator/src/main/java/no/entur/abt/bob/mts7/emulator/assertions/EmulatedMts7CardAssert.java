@@ -122,7 +122,7 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 			try {
 				CommandAPDU apdu = new CommandAPDU(command);
 				ne = apdu.getNe();
-				if (actual.getResources().isLeIgnored() && ne > 0) {
+				if (actual.getResources().isLeIgnored()) {
 					// the card answers as to an Le of 00
 					ne = apdu.isExtendedLength() ? 65536 : 256;
 				}

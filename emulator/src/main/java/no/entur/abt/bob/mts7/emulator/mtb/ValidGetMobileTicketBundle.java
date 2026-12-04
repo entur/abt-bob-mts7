@@ -71,8 +71,8 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	private byte[] next(byte[] command) {
 		CommandAPDU apdu = new CommandAPDU(command);
 		int ne = apdu.getNe();
-		if (leIgnored && ne > 0) {
-			// as much as the form of the command has room for, as for an Le of 00
+		if (leIgnored) {
+			// as much as the form of the command has room for, as for an Le of 00, also without Le
 			ne = apdu.isExtendedLength() ? 65536 : 256;
 		}
 		int length = Math.min(Math.min(maximumResponseLength, ne), current.length - offset);
