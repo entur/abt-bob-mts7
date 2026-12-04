@@ -414,25 +414,24 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected static boolean hasApplicationRelatedData(byte[] selectApplicationResponse) {
-		LenientTlvPullParser parser = new LenientTlvPullParser(selectApplicationResponse, 0, selectApplicationResponse.length - 2);
-		parser.setPaddingFF(true);
+		LenientTlvPullParser pullParser = new LenientTlvPullParser(selectApplicationResponse, 0, selectApplicationResponse.length - 2);
+		pullParser.setPaddingFF(true);
 
-		int tag;
-		while ((tag = parser.nextTag()) != -1) {
+		do {
+			int tag = pullParser.nextTag();
+			if (tag == -1) {
+				return false;
+			}
 			if (tag == APPLICATION_RELATED_DATA) {
 				return true;
 			}
 			if (tag == FILE_MANAGEMENT_TEMPLATE) {
-				LenientTlvPullParser fileManagementData = parser.parseTagLengthValuePayload();
-				int nested;
-				while ((nested = fileManagementData.nextTag()) != -1) {
-					if (nested == APPLICATION_RELATED_DATA) {
-						return true;
-					}
+				LenientTlvPullParser fileManagementData = pullParser.parseTagLengthValuePayload();
+				if (fileManagementData.skipTo(APPLICATION_RELATED_DATA)) {
+					return true;
 				}
 			}
-		}
-		return false;
+		} while (true);
 	}
 
 	/**
