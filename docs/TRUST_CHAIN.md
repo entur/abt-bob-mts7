@@ -53,12 +53,26 @@ A verifier which is handed the exchanges (`VerifyMts7CardFactory.create(Mts7Apdu
 
 Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as an app on a phone which sends exchanges to a backend, the backend must know the challenge of each read by other means: make it on the backend, hand it to the reader, and compare it with the challenge of INTERNAL AUTHENTICATE in the exchanges (the 32 bytes of data of the last command) before the card is accepted, and accept each challenge once. This library does not do that.
 
+## Revoked cards
+
+MTS7 (appendix A) has the terminal check the token identifier of a card against revocation information. None of MTS1, MTS4, MTS7 and MTS8 says where that information comes from or what it looks like, so it is given to this library by whoever uses it, as a `RevokedCards`:
+
+```java
+VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+	.withParticipantPublicKeys(keys)
+	.withRevokedCards(thumbprint -> revoked.contains(Base64.getUrlEncoder().withoutPadding().encodeToString(thumbprint)))
+	.build();
+```
+
+The token identifier is the thumbprint of the public key of the card (MTS1, section 2.4), 16 bytes. A card which is revoked is rejected with `RevokedCardInvalidCardMts7Exception` (the card is to blame), after the issuer signature of its certificate is verified. `VerifyTrustChainMts7ProcessorFactory` and `UpdatableVerifyMts7CardFactorySupplier` have the same option on their builders. Without it, no card is revoked. The factories which verify the key pair only do not have it.
+
+`RevokedCards` is asked for every card, while the card is on the reader, so it answers from what it has at hand, and is thread safe.
+
 ## Not checked by this library
 
-The specifications describe a few more checks, which are not done in `core`:
+The specifications describe one more check, which is not done in `core`:
 
  * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
- * revocation of the token identifier (MTS7, appendix A, which says that the terminal checks it against revocation information, and not where that comes from). The token identifier is the thumbprint of the card (MTS1, section 2.4): `Mts7Card.getThumbprint()`, which is to be looked up in whatever is known about revoked cards, once the trust chain is verified
 
 ## Sources
 
