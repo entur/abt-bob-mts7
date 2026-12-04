@@ -1,17 +1,19 @@
 package no.entur.abt.bob.mts7.test.atr;
 
+import java.util.Arrays;
+
 import javax.smartcardio.ATR;
 
 public interface TagTypeDetector<R> {
 
+	/** The answer to reset which a contactless reader makes up for a MIFARE DESFire EV1: 3B 81 80 01 80 80. */
+	byte[] DESFIRE_EV1_ATR = { 0x3B, (byte) 0x81, (byte) 0x80, 0x01, (byte) 0x80, (byte) 0x80 };
+
 	default TagType parseAtr(R reader, byte[] atrBytes) {
 
 		// match against known 'important types' first
-		if (atrBytes.length == 6) {
-
-			if (atrBytes[0] == 0x3B && atrBytes[1] == 0x81 && atrBytes[2] == 0x80 && atrBytes[3] == 0x01 && atrBytes[4] == 0x80 && atrBytes[5] == 0x80) {
-				return TagType.DESFIRE_EV1;
-			}
+		if (Arrays.equals(atrBytes, DESFIRE_EV1_ATR)) {
+			return TagType.DESFIRE_EV1;
 		}
 
 		ATR atr = new ATR(atrBytes);

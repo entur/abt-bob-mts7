@@ -14,6 +14,32 @@ public class DefaultTagTypeDetectorTest {
 		return detector.parseHistoricalBytes(null, ByteArrayHexStringConverter.hexStringToByteArray(historicalBytes));
 	}
 
+	// the answer to reset
+
+	@Test
+	public void testAtrOfDesfireEv1() {
+		// its bytes of 80 and 81 are negative as bytes
+		byte[] atr = ByteArrayHexStringConverter.hexStringToByteArray("3B8180018080");
+
+		assertEquals(TagType.DESFIRE_EV1, detector.parseAtr(null, atr));
+	}
+
+	@Test
+	public void testAtrWhichDiffersFromDesfireEv1InItsLastByte() {
+		// one historical byte, of another category
+		byte[] atr = ByteArrayHexStringConverter.hexStringToByteArray("3B8180010081");
+
+		assertEquals(TagType.ISO_DEP, detector.parseAtr(null, atr));
+	}
+
+	@Test
+	public void testAtrWithHistoricalBytesOfKnownTag() {
+		// 3B 8F 80 01, the historical bytes of a MIFARE Ultralight, and the check byte
+		byte[] atr = ByteArrayHexStringConverter.hexStringToByteArray("3B8F8001804F0CA0000003060300030000000068");
+
+		assertEquals(TagType.MIFARE_ULTRALIGHT, detector.parseAtr(null, atr));
+	}
+
 	// historical bytes which are valid, and which gave the same result before the checks of the length were added
 
 	@Test
