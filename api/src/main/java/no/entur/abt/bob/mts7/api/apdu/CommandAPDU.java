@@ -23,6 +23,15 @@
  * have any questions.
  */
 
+/*
+ * This file is from OpenJDK (javax.smartcardio.CommandAPDU), and is licensed as its header above says: the GNU General Public License version 2 with the
+ * "Classpath" exception, which is in LICENSE-GPL2-CLASSPATH.txt (in META-INF of the jar file). The rest of this library has another licence, see
+ * LICENSE.txt.
+ *
+ * It has been changed for this library: another package, and a builder. The changes are in the history of https://github.com/entur/abt-bob-mts7, from
+ * 2025-11-07.
+ */
+
 package no.entur.abt.bob.mts7.api.apdu;
 
 import java.nio.ByteBuffer;

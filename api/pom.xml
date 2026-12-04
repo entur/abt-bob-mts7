@@ -11,6 +11,19 @@
     <packaging>jar</packaging>
     <name>MTS7 api</name>
     <description>MTS7 api classes</description>
+    <licenses>
+        <license>
+            <name>EUPL-1.2</name>
+            <url>https://joinup.ec.europa.eu/software/page/eupl</url>
+            <distribution>repo</distribution>
+        </license>
+        <license>
+            <name>GPL-2.0-only WITH Classpath-exception-2.0</name>
+            <url>https://openjdk.org/legal/gplv2+ce.html</url>
+            <distribution>repo</distribution>
+            <comments>CommandAPDU and ResponseAPDU, which are from OpenJDK</comments>
+        </license>
+    </licenses>
     <dependencies>
         <dependency>
             <groupId>org.assertj</groupId>
@@ -29,6 +42,19 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- the licence of CommandAPDU and ResponseAPDU, which are from OpenJDK, goes with them -->
+            <resource>
+                <directory>..</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE-GPL2-CLASSPATH.txt</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>

@@ -14,7 +14,9 @@ This project hosts a set of modules for [MTS7](https://samtrafiken.atlassian.net
      * verify keychain
 
 # License
-[European Union Public Licence v1.2](https://eupl.eu/).
+[European Union Public Licence v1.2](https://eupl.eu/), see [LICENSE.txt](LICENSE.txt).
+
+Two files in the `api` module are from OpenJDK, and keep its licence, the GNU General Public License version 2 with the "Classpath" exception, see [LICENSE-GPL2-CLASSPATH.txt](LICENSE-GPL2-CLASSPATH.txt): [CommandAPDU.java](api/src/main/java/no/entur/abt/bob/mts7/api/apdu/CommandAPDU.java) and [ResponseAPDU.java](api/src/main/java/no/entur/abt/bob/mts7/api/apdu/ResponseAPDU.java).
 
 ## Implementation guide
 
