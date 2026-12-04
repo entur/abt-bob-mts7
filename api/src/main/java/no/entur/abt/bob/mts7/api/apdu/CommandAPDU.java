@@ -28,8 +28,8 @@
  * "Classpath" exception, which is in LICENSE-GPL2-CLASSPATH.txt (in META-INF of the jar file). The rest of this library has another licence, see
  * LICENSE.txt.
  *
- * It has been changed for this library: another package, and a builder. The changes are in the history of https://github.com/entur/abt-bob-mts7, from
- * 2025-11-07.
+ * It has been changed for this library: another package, a builder and isExtendedLength() added, and the layout of the code. It came into
+ * https://github.com/entur/abt-bob-mts7 on 2025-11-07, already changed; what was changed after that is in the history there.
  */
 
 package no.entur.abt.bob.mts7.api.apdu;
