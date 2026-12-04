@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.api;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -19,6 +20,12 @@ public class Mts7Card {
 	private int maximumResponseApduLength = -1;
 
 	private byte[] thumbprint;
+
+	// from the certificate of the card (the Issuer Signature Protected Header)
+	private String issuerIdentifier;
+	private String issuerKeyIdentifier;
+	private Instant notBefore;
+	private Instant expires;
 
 	public Mts7Card() {
 	}
@@ -41,6 +48,10 @@ public class Mts7Card {
 		this.maximumCommandApduLength = other.maximumCommandApduLength;
 		this.maximumResponseApduLength = other.maximumResponseApduLength;
 		this.thumbprint = other.thumbprint != null ? other.thumbprint.clone() : null;
+		this.issuerIdentifier = other.issuerIdentifier;
+		this.issuerKeyIdentifier = other.issuerKeyIdentifier;
+		this.notBefore = other.notBefore;
+		this.expires = other.expires;
 	}
 
 	public boolean isVerifiedPrivateKeyPresent() {
@@ -155,6 +166,71 @@ public class Mts7Card {
 		return participantIdentifier != null;
 	}
 
+	/**
+	 * The issuer of the certificate of the card (<code>iid</code> in the Issuer Signature Protected Header, MTS1), as it is in the certificate.
+	 * <p>
+	 * This, {@linkplain #getIssuerKeyIdentifier()}, {@linkplain #getNotBefore()} and {@linkplain #getExpires()} are from the certificate, which the issuer
+	 * signed. They are only as the issuer wrote them if {@linkplain #isVerifiedTrustChain()}: otherwise the issuer signature was not checked, and whoever made
+	 * the card may have written anything.
+	 *
+	 * @return the issuer identifier, or null if the certificate was not read
+	 */
+
+	public String getIssuerIdentifier() {
+		return issuerIdentifier;
+	}
+
+	public void setIssuerIdentifier(String issuerIdentifier) {
+		this.issuerIdentifier = issuerIdentifier;
+	}
+
+	/**
+	 * The key which the issuer signed the certificate of the card with (<code>kid</code> in the Issuer Signature Protected Header, MTS1), for example to tell
+	 * which cards were signed with a key which is no longer to be trusted. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 *
+	 * @return the identifier of the issuer key, or null if the certificate was not read
+	 */
+
+	public String getIssuerKeyIdentifier() {
+		return issuerKeyIdentifier;
+	}
+
+	public void setIssuerKeyIdentifier(String issuerKeyIdentifier) {
+		this.issuerKeyIdentifier = issuerKeyIdentifier;
+	}
+
+	/**
+	 * From when the certificate of the card is valid (<code>nbf</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject
+	 * the card before this time (MTS1), but this library does not check it against the time: a card whose certificate is not valid yet is verified like any
+	 * other, so check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 *
+	 * @return the time from which the certificate is valid, or null if the certificate does not say, or was not read
+	 */
+
+	public Instant getNotBefore() {
+		return notBefore;
+	}
+
+	public void setNotBefore(Instant notBefore) {
+		this.notBefore = notBefore;
+	}
+
+	/**
+	 * When the certificate of the card expires (<code>exp</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject the
+	 * card after this time (MTS1), but this library does not check it against the time: a card whose certificate has expired is verified like any other, so
+	 * check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 *
+	 * @return the time at which the certificate expires, or null if the certificate does not say, or was not read
+	 */
+
+	public Instant getExpires() {
+		return expires;
+	}
+
+	public void setExpires(Instant expires) {
+		this.expires = expires;
+	}
+
 	@Override
 	public int hashCode() {
 		final int prime = 31;
@@ -162,7 +238,7 @@ public class Mts7Card {
 		result = prime * result + Arrays.hashCode(serial);
 		result = prime * result + Arrays.hashCode(thumbprint);
 		result = prime * result + Objects.hash(lifecycleStatus, maximumCommandApduLength, maximumResponseApduLength, participantIdentifier, signatureCounter,
-				verifiedPrivateKeyPresent, verifiedTrustChain, version);
+				verifiedPrivateKeyPresent, verifiedTrustChain, version, issuerIdentifier, issuerKeyIdentifier, notBefore, expires);
 		return result;
 	}
 
@@ -179,7 +255,9 @@ public class Mts7Card {
 				&& maximumResponseApduLength == other.maximumResponseApduLength && Objects.equals(participantIdentifier, other.participantIdentifier)
 				&& Arrays.equals(serial, other.serial) && Objects.equals(signatureCounter, other.signatureCounter)
 				&& Arrays.equals(thumbprint, other.thumbprint) && verifiedPrivateKeyPresent == other.verifiedPrivateKeyPresent
-				&& verifiedTrustChain == other.verifiedTrustChain && Objects.equals(version, other.version);
+				&& verifiedTrustChain == other.verifiedTrustChain && Objects.equals(version, other.version)
+				&& Objects.equals(issuerIdentifier, other.issuerIdentifier) && Objects.equals(issuerKeyIdentifier, other.issuerKeyIdentifier)
+				&& Objects.equals(notBefore, other.notBefore) && Objects.equals(expires, other.expires);
 	}
 
 }

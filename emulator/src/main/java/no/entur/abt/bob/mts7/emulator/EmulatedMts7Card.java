@@ -162,6 +162,28 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
+		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate does not say. It need
+		 *                  not be a timestamp.
+		 * @return this builder
+		 */
+
+		public Builder withNotBefore(String notBefore) {
+			resources.withNotBefore(notBefore);
+			return this;
+		}
+
+		/**
+		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not say. It need not
+		 *                be a timestamp.
+		 * @return this builder
+		 */
+
+		public Builder withExpires(String expires) {
+			resources.withExpires(expires);
+			return this;
+		}
+
+		/**
 		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
 		 *                  be one which MTS1 has. The issuer signature is valid.
 		 * @return this builder

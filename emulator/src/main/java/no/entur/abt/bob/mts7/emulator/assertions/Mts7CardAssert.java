@@ -1,6 +1,8 @@
 package no.entur.abt.bob.mts7.emulator.assertions;
 
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.Objects;
 
 import org.assertj.core.api.AbstractAssert;
 
@@ -114,6 +116,66 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 		isNotNull();
 		if (actual.getParticipantIdentifier() == null || actual.getParticipantIdentifier() != participantIdentifier) {
 			failWithMessage("Expected participant identifier %s, but it was %s", participantIdentifier, actual.getParticipantIdentifier());
+		}
+		return this;
+	}
+
+	/**
+	 * The issuer of the certificate of the card (iid), as the verifier read it.
+	 *
+	 * @param issuerIdentifier the expected issuer identifier, or null for none
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasIssuerIdentifier(String issuerIdentifier) {
+		isNotNull();
+		if (!Objects.equals(issuerIdentifier, actual.getIssuerIdentifier())) {
+			failWithMessage("Expected issuer identifier %s, but it was %s", issuerIdentifier, actual.getIssuerIdentifier());
+		}
+		return this;
+	}
+
+	/**
+	 * The key which the issuer signed the certificate of the card with (kid), as the verifier read it.
+	 *
+	 * @param issuerKeyIdentifier the expected identifier of the issuer key, or null for none
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasIssuerKeyIdentifier(String issuerKeyIdentifier) {
+		isNotNull();
+		if (!Objects.equals(issuerKeyIdentifier, actual.getIssuerKeyIdentifier())) {
+			failWithMessage("Expected issuer key identifier %s, but it was %s", issuerKeyIdentifier, actual.getIssuerKeyIdentifier());
+		}
+		return this;
+	}
+
+	/**
+	 * From when the certificate of the card is valid (nbf), as the verifier read it.
+	 *
+	 * @param notBefore the expected time, or null if the certificate does not say
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasNotBefore(Instant notBefore) {
+		isNotNull();
+		if (!Objects.equals(notBefore, actual.getNotBefore())) {
+			failWithMessage("Expected a certificate which is valid from %s, but it was %s", notBefore, actual.getNotBefore());
+		}
+		return this;
+	}
+
+	/**
+	 * When the certificate of the card expires (exp), as the verifier read it.
+	 *
+	 * @param expires the expected time, or null if the certificate does not say
+	 * @return this
+	 */
+
+	public Mts7CardAssert hasExpires(Instant expires) {
+		isNotNull();
+		if (!Objects.equals(expires, actual.getExpires())) {
+			failWithMessage("Expected a certificate which expires at %s, but it was %s", expires, actual.getExpires());
 		}
 		return this;
 	}

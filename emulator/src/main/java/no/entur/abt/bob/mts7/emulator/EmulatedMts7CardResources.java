@@ -63,6 +63,8 @@ public class EmulatedMts7CardResources {
 		private KeyPair keyPair;
 		private String issuerId;
 		private String keyId;
+		private String notBefore;
+		private String expires;
 		private String algorithm;
 		private boolean withoutAlgorithm;
 		private TokenPublicKey tokenPublicKey;
@@ -147,6 +149,28 @@ public class EmulatedMts7CardResources {
 
 		public Builder withKeyId(String keyId) {
 			this.keyId = keyId;
+			return this;
+		}
+
+		/**
+		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate does not say. It need
+		 *                  not be a timestamp.
+		 * @return this builder
+		 */
+
+		public Builder withNotBefore(String notBefore) {
+			this.notBefore = notBefore;
+			return this;
+		}
+
+		/**
+		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not say. It need not
+		 *                be a timestamp.
+		 * @return this builder
+		 */
+
+		public Builder withExpires(String expires) {
+			this.expires = expires;
 			return this;
 		}
 
@@ -384,6 +408,8 @@ public class EmulatedMts7CardResources {
 			header.setIid(issuerId);
 			header.setKid(keyId);
 			header.setMiv("1");
+			header.setNbf(notBefore);
+			header.setExp(expires);
 			TokenPublicKey tpk = tokenPublicKey != null ? tokenPublicKey : toTokenPublicKey(keyPair);
 			if (keyType != null) {
 				tpk.setKty(keyType);

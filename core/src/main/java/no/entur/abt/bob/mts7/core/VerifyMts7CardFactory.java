@@ -407,6 +407,7 @@ public class VerifyMts7CardFactory {
 
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
+		setCertificate(result, header);
 
 		verifyPrivateKey(enricher, card, iccPublicKey);
 
@@ -460,6 +461,42 @@ public class VerifyMts7CardFactory {
 					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
 		}
 		iccPublicKey.verify(challenge, card.getInternalAuthenticateOutput());
+	}
+
+	/**
+	 * Note on the card what its certificate (the Issuer Signature Protected Header) says about itself: who issued it, with which key, and for how long it is
+	 * valid. The period is not checked against the time by this library (see {@linkplain Mts7Card#getExpires()}), so it is passed on to whoever uses the
+	 * card. What is noted is only as the issuer wrote it if the trust chain of the card is verified.
+	 *
+	 * @param card   the card
+	 * @param header the Issuer Signature Protected Header of the card
+	 * @throws InvalidCardMts7Exception if <code>nbf</code> or <code>exp</code> is not a timestamp in the basic format of MTS8 (section 2.2), so that it
+	 *                                  cannot be told for how long the certificate is valid (a problem on the card side). The issuer and its key are
+	 *                                  then noted on the card, and neither end of the validity period
+	 */
+
+	public static void setCertificate(Mts7Card card, IssuerSignatureProtectedHeader header) throws InvalidCardMts7Exception {
+		card.setIssuerIdentifier(header.getIid());
+		card.setIssuerKeyIdentifier(header.getKid());
+
+		// both, or neither: a card is not to have half of a validity period, if this throws and the card is used all the same (as the lenient factory does)
+		Instant notBefore = parseTimestamp("nbf", header.getNbf());
+		Instant expires = parseTimestamp("exp", header.getExp());
+
+		card.setNotBefore(notBefore);
+		card.setExpires(expires);
+	}
+
+	private static Instant parseTimestamp(String name, String timestamp) throws InvalidCardMts7Exception {
+		if (timestamp == null) {
+			// the certificate need not say
+			return null;
+		}
+		try {
+			return Mts8Timestamp.parse(timestamp);
+		} catch (IllegalArgumentException e) {
+			throw new InvalidCardMts7Exception("Invalid " + name + " of the card certificate: " + e.getMessage(), e);
+		}
 	}
 
 	/**

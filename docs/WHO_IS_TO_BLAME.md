@@ -169,6 +169,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | The major version (`v`) of the Mobile Ticket Bundle is missing, or not 1 (MTS1 2.6). The issuer signature covers the Issuer Signed Ticket Bundle (`p`), not `v`, so the major version is checked on its own | `InvalidCardMts7Exception` | ✅ | | |
 | `alg` is missing, or not `ES256` or `RS256` (MTS1 2.4) | `InvalidCardMts7Exception` | ✅ | | |
 | `iid` is not a number | `InvalidCardMts7Exception` | ✅ | | |
+| `exp` or `nbf` is not a timestamp in the basic format of MTS8 (section 2.2) | `InvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key (`iid` and `kid`) is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | `UnableToConstructIssuerKeyException` | | | ✅ |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | `UnknownIssuerKeyInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | `OutdatedIssuerKeysException` | | | ✅ |

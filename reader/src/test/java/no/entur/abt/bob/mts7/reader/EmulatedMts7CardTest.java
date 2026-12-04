@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigInteger;
 import java.security.KeyPair;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
@@ -25,6 +26,7 @@ import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
@@ -453,6 +455,164 @@ public class EmulatedMts7CardTest {
 		Mts7Card device = verifiers.verifyOnDevice(onDevice);
 		assertThat(device).hasParticipantIdentifier(10)
 				.isOf(onDevice);
+	}
+
+	// what the certificate of the card says about itself, which the library does not check against the time, so it is passed on with the card
+
+	@Test
+	public void testIssuerAndIssuerKeyOfTheCertificateOnTheBackend() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasIssuerIdentifier("10")
+				.hasIssuerKeyIdentifier("10:1");
+	}
+
+	@Test
+	public void testIssuerAndIssuerKeyOfTheCertificateOnTheDevice() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+
+		Mts7Card device = verifiers.verifyOnDevice(card);
+
+		assertThat(device).isVerified()
+				.hasIssuerIdentifier("11")
+				.hasIssuerKeyIdentifier("11:1");
+	}
+
+	@Test
+	public void testCertificateWithoutValidityPeriod() throws Exception {
+		// the default: the certificate does not say from when it is valid, or when it expires
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasNotBefore(null)
+				.hasExpires(null);
+	}
+
+	@Test
+	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheBackend() throws Exception {
+		// expired long ago: the library does not check that, but whoever uses the card can
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("20200101T000000Z")
+				.withExpires("20201231T235959Z")
+				.build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
+				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
+	}
+
+	@Test
+	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheDevice() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("20200101T000000Z")
+				.withExpires("20201231T235959Z")
+				.build();
+
+		Mts7Card device = verifiers.verifyOnDevice(card);
+
+		assertThat(device).isVerified()
+				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
+				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
+	}
+
+	@Test
+	public void testCertificateWhichIsNotValidYetIsVerifiedAndSaysFromWhen() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("29990101T000000Z")
+				.build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasNotBefore(Instant.parse("2999-01-01T00:00:00Z"))
+				.hasExpires(null);
+	}
+
+	@Test
+	public void testCertificateWhichExpiresAtATimeWithAnOffsetAndAFraction() throws Exception {
+		// the timestamps need not be in UTC, and may have a fraction of a second (MTS8 section 2.2)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("20301231T235959.5+0100")
+				.build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasExpires(Instant.parse("2030-12-31T22:59:59.500Z"));
+	}
+
+	@Test
+	public void testCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		// signed by the issuer, but it cannot be told when the certificate expires
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testCertificateWhichIsValidFromSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("tomorrow")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testForgedCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		// the issuer signature comes first: what a forged certificate says about when it expires is not looked at
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testFactoryWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(InvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testProcessorWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0))
+				.blamesTheCardWith(InvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testCertificateOfACardWhichIsVerifiedByItsKeyPairOnly() throws Exception {
+		// the issuer signature is not checked, so the certificate says what whoever made the card wrote: here a validity period, signed by an impostor
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.withExpires("20301231T235959Z")
+				.build();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerifiedWithoutTrustChain()
+				.hasIssuerIdentifier("10")
+				.hasIssuerKeyIdentifier("10:1")
+				.hasExpires(Instant.parse("2030-12-31T23:59:59Z"));
 	}
 
 	// the application identifier is not signed, so its participant identifier must be the issuer of the certificate, which is

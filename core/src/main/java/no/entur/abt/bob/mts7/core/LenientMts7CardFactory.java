@@ -96,6 +96,12 @@ public class LenientMts7CardFactory {
 				IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
 				if (header != null) {
 					try {
+						VerifyMts7CardFactory.setCertificate(result, header);
+					} catch (InvalidCardMts7Exception e) {
+						LOGGER.info("Unable to read the validity period of the certificate", e);
+					}
+
+					try {
 						iccPublicKey = iccPublicKeyFactory.create(header);
 					} catch (InvalidCardMts7Exception | VerifierMts7Exception e) {
 						LOGGER.info("Unable to create ICC public key", e);
