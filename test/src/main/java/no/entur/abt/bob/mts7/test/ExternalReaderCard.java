@@ -17,6 +17,10 @@ public class ExternalReaderCard implements no.entur.abt.bob.mts7.test.nfc.Card, 
 
 	private final static Logger LOGGER = LoggerFactory.getLogger(ExternalReaderCard.class);
 
+	// the longest response there is: 65536 bytes of data, which an extended Le asks for, and the status word. A card with extended length may return its
+	// MTB in one response, which is longer than a kilobyte with an RSA key
+	private static final int MAXIMUM_RESPONSE_APDU_LENGTH = 65536 + 2;
+
 	private final Card card;
 	private final CardChannel cardChannel;
 
@@ -28,7 +32,7 @@ public class ExternalReaderCard implements no.entur.abt.bob.mts7.test.nfc.Card, 
 	@Override
 	public byte[] transceive(byte[] command) throws IOException {
 
-		ByteBuffer outputBuffer = ByteBuffer.allocate(1024);
+		ByteBuffer outputBuffer = ByteBuffer.allocate(MAXIMUM_RESPONSE_APDU_LENGTH);
 
 		try {
 			int count = cardChannel.transmit(ByteBuffer.wrap(command), outputBuffer);
