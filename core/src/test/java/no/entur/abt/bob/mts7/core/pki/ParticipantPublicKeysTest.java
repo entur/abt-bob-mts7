@@ -13,7 +13,9 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -415,4 +417,38 @@ public class ParticipantPublicKeysTest {
 		assertNull(keys.getLoadedFromSourceAt());
 		assertEquals(checked, keys.getConfirmedUpToDateAt());
 	}
+	@Test
+	public void testParticipantAfterParticipantsWhichCannotBeModified() throws Exception {
+		ParticipantMetadata first = new ParticipantMetadata().pid(10L).organisationName("First");
+		ParticipantMetadata second = new ParticipantMetadata().pid(11L).organisationName("Second");
+
+		// a list which cannot be added to, as from parsing the participant metadata
+		List<ParticipantMetadata> participants = Collections.unmodifiableList(Arrays.asList(first));
+
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(participants)
+				.withParticipant(second)
+				.build();
+
+		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
+	}
+
+	@Test
+	public void testParticipantIsNotAddedToTheListOfTheCaller() throws Exception {
+		ParticipantMetadata first = new ParticipantMetadata().pid(10L).organisationName("First");
+		ParticipantMetadata second = new ParticipantMetadata().pid(11L).organisationName("Second");
+
+		List<ParticipantMetadata> participants = new ArrayList<>();
+		participants.add(first);
+
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(participants)
+				.withParticipant(second)
+				.build();
+
+		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
+		// the list of the caller is as it was
+		assertEquals(1, participants.size());
+	}
+
 }

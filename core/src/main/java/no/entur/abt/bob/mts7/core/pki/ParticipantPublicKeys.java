@@ -75,10 +75,21 @@ public class ParticipantPublicKeys {
 			return this;
 		}
 
+		/**
+		 * @param items the participants, which replace those given so far. The list is copied, so it can be one which cannot be modified, and is not modified
+		 *              by {@linkplain #withParticipant(ParticipantMetadata)}.
+		 * @return this builder
+		 */
+
 		public Builder withParticipants(List<ParticipantMetadata> items) {
-			this.items = items;
+			this.items = new ArrayList<>(items);
 			return this;
 		}
+
+		/**
+		 * @param p a participant, in addition to those given so far
+		 * @return this builder
+		 */
 
 		public Builder withParticipant(ParticipantMetadata p) {
 			items.add(p);
