@@ -24,7 +24,11 @@ import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
 
 /**
  * 
- * Extracts as much info as possible, also for partial reads. Does not throw exceptions.
+ * Extracts as much info as possible from the payloads of a card, also if some of them are missing. Does not throw exceptions.
+ * <p>
+ * The payloads are those which {@linkplain Mts7ApduPayloadsFactory} makes from the exchanges with a card, for the details of a card which is then not
+ * verified. That factory rejects exchanges which are not complete or not as MTS7 says, so for those the caller sets what it has on a
+ * {@linkplain Mts7ApduPayloads} itself.
  *
  * Note that no info can be trusted unless all checks are completed.
  * <p>
