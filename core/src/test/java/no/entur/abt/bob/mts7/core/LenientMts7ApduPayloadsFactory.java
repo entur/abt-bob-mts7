@@ -11,7 +11,6 @@ import static no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory.isSelectApplica
 import static no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory.isSuccess;
 
 import java.io.ByteArrayOutputStream;
-import java.util.ArrayList;
 import java.util.List;
 
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
@@ -43,19 +42,20 @@ public class LenientMts7ApduPayloadsFactory {
 		}
 		payloads.setTagId(mts7ApduExchanges.getTagId());
 
-		// what can be read: an exchange without a command with a header, or without a response with a status word, says nothing
-		List<Mts7ApduExchange> exchanges = new ArrayList<>();
-		if (mts7ApduExchanges.getExchanges() != null) {
-			for (Mts7ApduExchange exchange : mts7ApduExchanges.getExchanges()) {
-				if (isReadable(exchange)) {
-					exchanges.add(exchange);
-				}
-			}
+		List<Mts7ApduExchange> exchanges = mts7ApduExchanges.getExchanges();
+		if (exchanges == null) {
+			return payloads;
 		}
 
 		int index = 0;
 		while (index < exchanges.size()) {
 			Mts7ApduExchange first = exchanges.get(index);
+			if (!isReadable(first)) {
+				// An exchange without a command with a header, or without a response with a status word, says nothing. It is kept in its place, so that
+				// the parts of a response before it and after it are not taken for one response.
+				index++;
+				continue;
+			}
 
 			// iterate over continue / "response" commands
 			int endIndex = index + 1; // exclusive
@@ -63,6 +63,10 @@ public class LenientMts7ApduPayloadsFactory {
 				Mts7ApduExchange previous = exchanges.get(endIndex - 1);
 				Mts7ApduExchange current = exchanges.get(endIndex);
 				if (!isContinue(previous.getResponse())) {
+					break;
+				}
+				if (!isReadable(current)) {
+					// a part of the response is missing: the response ends with "there is more", so it is discarded below
 					break;
 				}
 				if (!isResponseCommand(current.getCommand())) {
