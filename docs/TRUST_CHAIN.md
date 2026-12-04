@@ -47,7 +47,7 @@ The application identifier, with the participant identifier and the serial (MTS7
 The specifications describe a few more checks, which are not done in `core`:
 
  * the signature constraint `bob_sc` of the issuer key (MTS4)
- * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
+ * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
  * revocation of the token identifier (MTS7, appendix A)
 
 ## Sources
