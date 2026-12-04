@@ -240,10 +240,13 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
 				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
-				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
 				.build();
 
-		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(GET_NEXT_DATA_COMMAND, exception.getCommand());
+		assertArrayEquals(REFERENCED_DATA_NOT_FOUND, exception.getResponse());
 	}
 
 	@Test
