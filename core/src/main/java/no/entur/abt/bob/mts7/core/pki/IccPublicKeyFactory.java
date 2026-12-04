@@ -35,6 +35,9 @@ public class IccPublicKeyFactory {
 
 	public static final int RSA_MODULUS_BITS = 2048;
 
+	// the length of a coordinate of a point on P-256
+	private static final int P_256_COORDINATE_LENGTH = 32;
+
 	protected final Provider provider;
 
 	public IccPublicKeyFactory() {
@@ -96,6 +99,9 @@ public class IccPublicKeyFactory {
 		} catch (RuntimeException e) {
 			throw new NonCompliantIccKeyInvalidCardMts7Exception("Invalid EC token public key", e);
 		}
+		// RFC 7518 section 6.2.1.2: a coordinate is the full size of the field, 32 bytes for P-256
+		checkCanonical("x", tpk.getX(), P_256_COORDINATE_LENGTH);
+		checkCanonical("y", tpk.getY(), P_256_COORDINATE_LENGTH);
 		ECPoint point = new ECPoint(key.getX().decodeToBigInteger(), key.getY().decodeToBigInteger());
 		return new ECPublicKeySpec(point, Curve.P_256.toECParameterSpec());
 	}
@@ -116,7 +122,29 @@ public class IccPublicKeyFactory {
 		if (exponent.compareTo(BigInteger.ONE) <= 0 || !exponent.testBit(0) || exponent.compareTo(modulus) >= 0) {
 			throw new NonCompliantIccKeyInvalidCardMts7Exception("Invalid RSA public exponent");
 		}
+		// RFC 7518 sections 6.3.1.1 and 6.3.1.2: no more bytes than the number needs
+		checkCanonical("n", tpk.getN(), (modulus.bitLength() + 7) / 8);
+		checkCanonical("e", tpk.getE(), (exponent.bitLength() + 7) / 8);
 		return new RSAPublicKeySpec(modulus, exponent);
+	}
+
+	/**
+	 * Check that a member of the token public key is written in the one way which RFC 7518 has for it: base64url without padding, of exactly the bytes of the
+	 * number. The thumbprint of the card, which is its token identifier, is a hash of the members as they are written (MTS1 section 2.4, RFC 7638). A key
+	 * which could be written in more than one way would be one card with more than one identifier.
+	 *
+	 * @param name   the name of the member
+	 * @param value  the member
+	 * @param length the number of bytes
+	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the member is written in another way (a problem on the card side)
+	 */
+
+	private static void checkCanonical(String name, String value, int length) throws NonCompliantIccKeyInvalidCardMts7Exception {
+		byte[] bytes = new Base64URL(value).decode();
+		if (bytes.length != length || !Base64URL.encode(bytes).toString().equals(value)) {
+			throw new NonCompliantIccKeyInvalidCardMts7Exception(
+					"Token public key member " + name + " is not base64url without padding of " + length + " bytes, as RFC 7518 has it");
+		}
 	}
 
 	private IccPublicKey create(KeySpec spec, String keyAlgorithm, String signatureAlgorithm)
