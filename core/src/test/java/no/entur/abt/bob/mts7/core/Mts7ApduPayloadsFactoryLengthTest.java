@@ -49,6 +49,17 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 			.build()
 			.getBytes();
 
+	private static final byte[] EXTENDED_SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
+			.withNe(65536)
+			.build()
+			.getBytes();
+
+	// the application is terminated (62 85)
+	private static final byte[] TERMINATED = ResponseAPDU.newBuilder()
+			.withStatusWord(0x62, 0x85)
+			.build()
+			.getBytes();
+
 	private static final byte[] GET_NEXT_DATA_SHORT_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
 			.withNe(256)
 			.build()
@@ -105,6 +116,137 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 				.build();
 
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
+	}
+
+	// Select application in extended length, which a card need not support, and which a card on a reader answered with 6A82 (application not found)
+	// before its application was selected
+
+	@Test
+	public void testExtendedSelectAnsweredWithApplicationNotFoundIsReaderProblem() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		InsufficientCardCommandsException exception = assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(EXTENDED_SELECT_BOB_COMMAND, exception.getCommand());
+		assertArrayEquals(FILE_NOT_FOUND, exception.getResponse());
+	}
+
+	@Test
+	public void testExtendedSelectAnsweredWithApplicationNotFoundWhichIsSentAgainIsAccepted() throws Exception {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		Mts7ApduPayloads payloads = factory.createCard(exchanges);
+
+		assertArrayEquals(SELECT_APPLICATION_OUTPUT, payloads.getSelectApplicationOutput());
+		assertArrayEquals(MOBILE_TICKET_BUNDLE, payloads.getGetDataOutput());
+		assertArrayEquals(SIGNATURE, payloads.getInternalAuthenticateOutput());
+	}
+
+	@Test
+	public void testShortSelectAnsweredWithApplicationNotFoundIsCardProblem() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(SELECT_BOB_COMMAND, exception.getCommand());
+	}
+
+	@Test
+	public void testExtendedSelectAndThenShortSelectAnsweredWithApplicationNotFoundIsCardProblem() {
+		// the reader went on to the lengths which every card must accept, and the card does not have the application
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(SELECT_BOB_COMMAND, exception.getCommand());
+	}
+
+	@Test
+	public void testShortSelectAndThenExtendedSelectAnsweredWithApplicationNotFoundIsCardProblem() {
+		// the card had already answered the lengths which every card must accept
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(SELECT_BOB_COMMAND, exception.getCommand());
+	}
+
+	@Test
+	public void testExtendedSelectAnsweredWithApplicationNotFoundAndThenShortSelectRejectedWithWrongLengthIsCardProblem() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, FILE_NOT_FOUND)
+				.withExchange(SELECT_BOB_COMMAND, WRONG_LENGTH)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(SELECT_BOB_COMMAND, exception.getCommand());
+	}
+
+	@Test
+	public void testExtendedSelectAnsweredWithAnotherErrorIsReaderProblem() {
+		// whatever error the card answers a command which it need not make anything of
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, NOT_SATISFIED)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testExtendedSelectAnsweredWithAWarningIsCardProblem() {
+		// 6285: the application is terminated. The card made out the command, so the response is about the application
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(EXTENDED_SELECT_BOB_COMMAND, TERMINATED)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, NOT_SATISFIED)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(EXTENDED_SELECT_BOB_COMMAND, exception.getCommand());
+	}
+
+	@Test
+	public void testExtendedGetNextDataAnsweredWithReferencedDataNotFoundIsCardProblem() {
+		// only select application: once the application is selected, a card which has no MTB says so
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, REFERENCED_DATA_NOT_FOUND)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		UnexpectedCardResponseException exception = assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+
+		assertArrayEquals(GET_NEXT_DATA_COMMAND, exception.getCommand());
+		assertArrayEquals(REFERENCED_DATA_NOT_FOUND, exception.getResponse());
 	}
 
 	@Test
