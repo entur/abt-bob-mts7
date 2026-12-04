@@ -46,9 +46,30 @@ public class AbstractCardInvocation implements CardInvocation {
 		return exception;
 	}
 
+	/**
+	 * What an exception is in a recording: the name of its class. An exception which was read from a recording says which class it was recorded as.
+	 *
+	 * @param exception an exception, or null
+	 * @return the name of its class, or null
+	 */
+
+	public static String getExceptionType(Exception exception) {
+		if (exception == null) {
+			return null;
+		}
+		if (exception instanceof RecordedCardException) {
+			return ((RecordedCardException) exception).getType();
+		}
+		return exception.getClass().getName();
+	}
+
+	private static String getExceptionMessage(Exception exception) {
+		return exception != null ? exception.getMessage() : null;
+	}
+
 	@Override
 	public int hashCode() {
-		return Objects.hash(completed, duration, exception, timestamp);
+		return Objects.hash(completed, duration, getExceptionType(exception), getExceptionMessage(exception), timestamp);
 	}
 
 	@Override
@@ -60,7 +81,10 @@ public class AbstractCardInvocation implements CardInvocation {
 		if (getClass() != obj.getClass())
 			return false;
 		AbstractCardInvocation other = (AbstractCardInvocation) obj;
-		return completed == other.completed && duration == other.duration && Objects.equals(exception, other.exception) && timestamp == other.timestamp;
+		// exceptions do not have equals: an invocation is the same as the one which is read from its recording if the exception is of the same class, with
+		// the same message
+		return completed == other.completed && duration == other.duration && Objects.equals(getExceptionType(exception), getExceptionType(other.exception))
+				&& Objects.equals(getExceptionMessage(exception), getExceptionMessage(other.exception)) && timestamp == other.timestamp;
 	}
 
 }

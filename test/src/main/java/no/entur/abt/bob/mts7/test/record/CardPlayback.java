@@ -44,9 +44,14 @@ public class CardPlayback implements Card {
 
 	@Override
 	public byte[] transceive(byte[] data) throws IOException {
-		if (offset < invocations.size()) {
+		while (offset < invocations.size()) {
 			CardInvocation cardInvocation = invocations.get(offset);
 			offset++;
+
+			if (!(cardInvocation instanceof TransceiveInvocation)) {
+				// connect or close, which is not a command
+				continue;
+			}
 
 			if (!ignoreDuration) {
 				long duration = cardInvocation.getDuration();
@@ -54,36 +59,39 @@ public class CardPlayback implements Card {
 					Thread.sleep(duration / 1000_000, (int) (duration % 1000_000));
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
-
 					throw new RuntimeException();
 				}
 			}
+			TransceiveInvocation transceiveInvocation = (TransceiveInvocation) cardInvocation;
 
-			if (cardInvocation instanceof TransceiveInvocation) {
-				TransceiveInvocation transceiveInvocation = (TransceiveInvocation) cardInvocation;
+			byte[] command = transceiveInvocation.getCommand();
 
-				byte[] command = transceiveInvocation.getCommand();
-
-				// add rudimentary safeguard
-				if (data[0] != command[0] || data[1] != command[1]) {
-					throw new IllegalStateException("Expected command start CLA + INS " + ByteArrayHexStringConverter.toHexString(command, 0, 2) + ", got "
-							+ ByteArrayHexStringConverter.toHexString(data, 0, 2));
-				}
-
-				if (exactCommands && !Arrays.equals(command, data)) {
-					throw new IllegalStateException(
-							"Expected command " + ByteArrayHexStringConverter.toHexString(command) + ", got " + ByteArrayHexStringConverter.toHexString(data));
-				}
-
-				if (transceiveInvocation.response != null) {
-					return transceiveInvocation.response;
-				}
-				if (transceiveInvocation.exception instanceof IOException) {
-					throw new IOException();
-				}
+			// add rudimentary safeguard
+			if (data[0] != command[0] || data[1] != command[1]) {
+				throw new IllegalStateException("Expected command start CLA + INS " + ByteArrayHexStringConverter.toHexString(command, 0, 2) + ", got "
+						+ ByteArrayHexStringConverter.toHexString(data, 0, 2));
 			}
+
+			if (exactCommands && !Arrays.equals(command, data)) {
+				throw new IllegalStateException(
+						"Expected command " + ByteArrayHexStringConverter.toHexString(command) + ", got " + ByteArrayHexStringConverter.toHexString(data));
+			}
+
+			if (transceiveInvocation.response != null) {
+				return transceiveInvocation.response;
+			}
+			Exception exception = transceiveInvocation.exception;
+			if (exception != null) {
+				// the card did not respond, as when it was recorded. A card throws IOException, so an exception which was something else is thrown as one
+				// which says what it was
+				if (exception.getClass() == IOException.class) {
+					throw new IOException(exception.getMessage());
+				}
+				throw new RecordedCardException(AbstractCardInvocation.getExceptionType(exception), exception.getMessage());
+			}
+			throw new IllegalStateException("Expected a response or an exception for command " + ByteArrayHexStringConverter.toHexString(command));
 		}
-		throw new IllegalStateException();
+		throw new IllegalStateException("Expected no more commands, got " + ByteArrayHexStringConverter.toHexString(data));
 	}
 
 	public List<CardInvocation> getInvocations() {

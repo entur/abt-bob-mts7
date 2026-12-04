@@ -67,7 +67,10 @@ public class CardInvocationSerializer extends StdSerializer<CardInvocation> {
 
 		Exception exception = value.getException();
 		if (exception != null) {
-			writer.writeStringField("exception", exception.getClass().getName());
+			writer.writeStringField("exception", AbstractCardInvocation.getExceptionType(exception));
+			if (exception.getMessage() != null) {
+				writer.writeStringField("exceptionMessage", exception.getMessage());
+			}
 		}
 
 		writer.writeEndObject();
