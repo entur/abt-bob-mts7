@@ -311,6 +311,48 @@ public class LenientMts7ApduPayloadsFactoryTest {
 	}
 
 	@Test
+	public void testMobileTicketBundleWithAPartWhichTheCardDidNotRespondWith() throws Exception {
+		// the parts before and after the missing one are not one MTB
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A161" + "6102"));
+		exchanges.add(GET_RESPONSE_COMMAND, null);
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasGetDataOutput());
+	}
+
+	@Test
+	public void testMobileTicketBundleAfterOneWithAPartWhichTheCardDidNotRespondWith() throws Exception {
+		// the first which the card returned all of
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A161" + "6102"));
+		exchanges.add(GET_RESPONSE_COMMAND, null);
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617602" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617602"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testPartOfAResponseWithoutTheCommandWhichItIsAResponseTo() throws Exception {
+		// GET RESPONSE with the rest of a response which is not there
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasGetDataOutput());
+		assertArrayEquals(new byte[0], decoded.getSelectApplicationOutput());
+	}
+
+	@Test
 	public void testInternalAuthenticateWhoseLengthsDoNotAddUp() throws Exception {
 		// the command says that it has 32 bytes of challenge, and has four: the challenge is not known, so the signature says nothing
 		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
