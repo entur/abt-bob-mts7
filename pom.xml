@@ -55,7 +55,7 @@
         <assertj.version>3.27.7</assertj.version>
         <animal-sniffer-maven-plugin.version>1.29.2</animal-sniffer-maven-plugin.version>
         <gummy-bears.version>0.16.0</gummy-bears.version>
-        <nimbus-jose-jwt.version>10.10</nimbus-jose-jwt.version>
+        <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <slf4j.version>2.0.20</slf4j.version>
