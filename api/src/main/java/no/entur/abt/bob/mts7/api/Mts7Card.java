@@ -202,7 +202,7 @@ public class Mts7Card {
 	/**
 	 * From when the certificate of the card is valid (<code>nbf</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject
 	 * the card before this time (MTS1), but this library does not check it against the time: a card whose certificate is not valid yet is verified like any
-	 * other, so check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 * other, so check it, with {@linkplain #isCertificateValidAt(Instant)}. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
 	 *
 	 * @return the time from which the certificate is valid, or null if the certificate does not say, or was not read
 	 */
@@ -218,7 +218,7 @@ public class Mts7Card {
 	/**
 	 * When the certificate of the card expires (<code>exp</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject the
 	 * card after this time (MTS1), but this library does not check it against the time: a card whose certificate has expired is verified like any other, so
-	 * check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 * check it, with {@linkplain #isCertificateValidAt(Instant)}. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
 	 *
 	 * @return the time at which the certificate expires, or null if the certificate does not say, or was not read
 	 */
@@ -229,6 +229,30 @@ public class Mts7Card {
 
 	public void setExpires(Instant expires) {
 		this.expires = expires;
+	}
+
+	/**
+	 * Whether the certificate of the card is valid at a time, which this library does not check when it verifies a card: not before
+	 * {@linkplain #getNotBefore()}, and not after {@linkplain #getExpires()} (MTS1 section 2.4, which says that a validator MUST reject the card otherwise).
+	 * A certificate which does not say from when it is valid is valid from when it was issued, and one which does not say when it expires does not expire,
+	 * so a card without a certificate which was read is valid at any time: this is about the time only, and says nothing about whether the card is
+	 * verified. See {@linkplain #getIssuerIdentifier()} for when the validity period can be trusted.
+	 *
+	 * <pre>
+	 * if (!card.isCertificateValidAt(Instant.now())) {
+	 * 	// reject the card
+	 * }
+	 * </pre>
+	 *
+	 * @param time the time, usually now
+	 * @return false if the time is before the certificate is valid, or after it has expired
+	 */
+
+	public boolean isCertificateValidAt(Instant time) {
+		if (notBefore != null && time.isBefore(notBefore)) {
+			return false;
+		}
+		return expires == null || !time.isAfter(expires);
 	}
 
 	@Override
