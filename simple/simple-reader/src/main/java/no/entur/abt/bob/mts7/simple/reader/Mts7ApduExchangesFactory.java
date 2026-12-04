@@ -1,9 +1,8 @@
 package no.entur.abt.bob.mts7.simple.reader;
 
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.hasExampleLengths;
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.hasNoOtherLengths;
 import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLength;
 import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -329,7 +328,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param command  the command
 	 * @param response the complete response to it
 	 * @throws UnexpectedCardResponseException   if not (a problem on the card side). That goes for wrong length (6700) too, if there are no other lengths to
-	 *                                           send the command with (see {@linkplain Mts7CommandLengths#hasNoOtherLengths(byte[])})
+	 *                                           send the command with (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])})
 	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept (6700), and there are other lengths to
 	 *                                           send it with (a problem with the reader)
 	 */
@@ -338,7 +337,7 @@ public class Mts7ApduExchangesFactory {
 		if (isSuccess(response)) {
 			return;
 		}
-		if (isWrongLength(response) && !hasExampleLengths(command) && !hasNoOtherLengths(command)) {
+		if (isWrongLength(response) && !mustBeAccepted(command)) {
 			throw new InsufficientCardCommandsException("Command rejected with wrong length (6700), and not sent again with other lengths", command, response);
 		}
 		throw new UnexpectedCardResponseException(command, response);

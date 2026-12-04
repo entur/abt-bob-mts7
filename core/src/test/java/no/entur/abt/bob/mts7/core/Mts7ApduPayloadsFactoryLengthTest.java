@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -162,6 +163,31 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 				.build();
 
 		assertEquals(expectedPayloads, factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testRejectedSelectApplicationWhichIsSentAgainIsAccepted() throws Exception {
+		// as for the MTB: not held against the card if it then selects the application
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, WRONG_LENGTH)
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertEquals(expectedPayloads, factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testSelectApplicationRejectedWithShortLeIsCardProblem() {
+		// lengths which every card must accept, whatever the card then responds to a reader which goes on
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, WRONG_LENGTH)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test

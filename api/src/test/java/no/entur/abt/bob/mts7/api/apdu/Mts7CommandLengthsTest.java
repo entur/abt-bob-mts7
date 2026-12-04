@@ -8,119 +8,103 @@ import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 public class Mts7CommandLengthsTest {
 
-	// lengths which every card must accept: the examples in MTS7
+	// lengths which every card must accept: short ones which ask for all of the response, as response chaining is required and extended length is not
 
 	@Test
-	public void testSelectApplicationWithShortLeHasExampleLengths() {
+	public void testSelectApplicationWithShortLeMustBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810100");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isTrue();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isTrue();
 	}
 
 	@Test
-	public void testSelectApplicationWithoutLeHasExampleLengths() {
+	public void testSelectApplicationWithoutLeMustBeAccepted() {
+		// it need not return anything
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A00000078101");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isTrue();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isTrue();
 	}
 
 	@Test
-	public void testSelectApplicationWithExactLeHasNotExampleLengths() {
+	public void testSelectApplicationWithExactLeNeedNotBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810129");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	@Test
-	public void testSelectOfAFileHasNotExampleLengths() {
-		// the same instruction, and not select application: the reader took it for one, and the verifier did not
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A40000023F0000");
+	public void testSelectOfAFileWithoutLeNeedNotBeAccepted() {
+		// the same instruction, and not select application
+		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A40000023F00");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	@Test
-	public void testInternalAuthenticateWithShortLeHasExampleLengths() {
+	public void testInternalAuthenticateWithShortLeMustBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter
 				.hexStringToByteArray("0088000020" + "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F" + "00");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isTrue();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isTrue();
 	}
 
 	@Test
-	public void testInternalAuthenticateWithoutLeHasNotExampleLengths() {
+	public void testInternalAuthenticateWithoutLeNeedNotBeAccepted() {
+		// there is a response, which is not asked for
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	@Test
-	public void testInternalAuthenticateWithAKeyReferenceHasNotExampleLengths() {
-		// P2 is not 00
-		byte[] command = ByteArrayHexStringConverter
-				.hexStringToByteArray("0088000120" + "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F" + "00");
-
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
-	}
-
-	@Test
-	public void testInternalAuthenticateWithExtendedLengthHasNotExampleLengths() {
+	public void testInternalAuthenticateWithExtendedLengthNeedNotBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter
 				.hexStringToByteArray("00880000000020" + "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F" + "0000");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	@Test
-	public void testGetNextDataHasNotExampleLengths() {
+	public void testGetNextDataWithShortLeMustBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2100");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isTrue();
 	}
 
 	@Test
-	public void testCommandWhoseLengthsDoNotAddUpHasNotExampleLengths() {
+	public void testGetNextDataWithExtendedLeNeedNotBeAccepted() {
+		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F21000000");
+
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
+	}
+
+	@Test
+	public void testGetNextDataWithExactLeNeedNotBeAccepted() {
+		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2140");
+
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
+	}
+
+	@Test
+	public void testGetResponseWithShortLeMustBeAccepted() {
+		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00C0000000");
+
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isTrue();
+	}
+
+	@Test
+	public void testCommandWhoseLengthsDoNotAddUpNeedNotBeAccepted() {
 		// Lc says 32 bytes, and there are four
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "01020304");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	@Test
-	public void testCommandShorterThanAHeaderHasNotExampleLengths() {
+	public void testCommandShorterThanAHeaderNeedNotBeAccepted() {
 		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00A4");
 
-		assertThat(Mts7CommandLengths.hasExampleLengths(command)).isFalse();
-	}
-
-	// no other lengths to send the command with: a short Le of 00
-
-	@Test
-	public void testShortLeOfZeroHasNoOtherLengths() {
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2100");
-
-		assertThat(Mts7CommandLengths.hasNoOtherLengths(command)).isTrue();
-	}
-
-	@Test
-	public void testExtendedLeHasOtherLengths() {
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F21000000");
-
-		assertThat(Mts7CommandLengths.hasNoOtherLengths(command)).isFalse();
-	}
-
-	@Test
-	public void testExactLeHasOtherLengths() {
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2140");
-
-		assertThat(Mts7CommandLengths.hasNoOtherLengths(command)).isFalse();
-	}
-
-	@Test
-	public void testCommandWhoseLengthsDoNotAddUpHasOtherLengths() {
-		byte[] command = ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "01020304");
-
-		assertThat(Mts7CommandLengths.hasNoOtherLengths(command)).isFalse();
+		assertThat(Mts7CommandLengths.mustBeAccepted(command)).isFalse();
 	}
 
 	// extended length
