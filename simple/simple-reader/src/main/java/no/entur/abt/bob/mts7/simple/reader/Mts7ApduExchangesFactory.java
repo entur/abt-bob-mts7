@@ -31,6 +31,9 @@ import no.entur.tlv.parser.LenientTlvPullParser;
 
 public class Mts7ApduExchangesFactory {
 
+	// The commands are sent, recorded in the exchanges and put in exceptions as copies (clone), as all of those are handed to others: the card which is read,
+	// and whoever gets the exchanges. A change to one of them is then not a change to what this library sends from then on.
+
 	// with Le, so that a card which can returns its File Management Data (MTS7 section 4.1.1)
 	private static final byte[] SELECT_BOB_COMMAND = new byte[] { 0x00, (byte) 0xA4, 0x04, 0x00, 0x06, (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01, 0x00 };
 	// GET DATA of the application-related data (6E), for a card whose select application response does not have it (MTS7 section 4.1.1)
@@ -58,9 +61,18 @@ public class Mts7ApduExchangesFactory {
 
 	protected final Random random;
 
+	/**
+	 * @param random where the challenge of each read comes from. A verifier of the exchanges relies on the challenge being new for each read, and impossible
+	 *               to know beforehand (see <code>docs/TRUST_CHAIN.md</code>), so this is to be a {@linkplain SecureRandom}, or for tests only
+	 */
+
 	public Mts7ApduExchangesFactory(Random random) {
 		this.random = random;
 	}
+
+	/**
+	 * A factory which makes the challenge of each read with a new {@linkplain SecureRandom}.
+	 */
 
 	public Mts7ApduExchangesFactory() {
 		this(new SecureRandom());
@@ -135,12 +147,13 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected byte[] handleGetNextData(Mts7Exchange card) throws IOException, Mts7Exception {
-		byte[] getNextDataResponse = transceive(card, GET_NEXT_DATA_COMMAND);
+		byte[] getNextData = GET_NEXT_DATA_COMMAND.clone();
+		byte[] getNextDataResponse = transceive(card, getNextData);
 
 		if (isWrongLength(getNextDataResponse)) {
 			// The card does not support extended length. Wrong length is a checking error, so the command was not executed (ISO 7816-4 section 5.6) and the
 			// current MTB is still the first; try again with short length, also for GET RESPONSE.
-			return transceiveAll(card, GET_NEXT_DATA_SHORT_LENGTH_COMMAND, null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
+			return transceiveAll(card, GET_NEXT_DATA_SHORT_LENGTH_COMMAND.clone(), null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 		}
 
 		/**
@@ -148,7 +161,7 @@ public class Mts7ApduExchangesFactory {
 		 * can be retrieved using GET RESPONSE
 		 */
 
-		return transceiveAll(card, GET_NEXT_DATA_COMMAND, getNextDataResponse, GET_RESPONSE_COMMAND);
+		return transceiveAll(card, getNextData, getNextDataResponse, GET_RESPONSE_COMMAND);
 	}
 
 	/**
@@ -165,13 +178,14 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected byte[] handleSelectApplication(byte[] selectApplicationResponse, DefaultMts7Exchange card) throws IOException, Mts7Exception {
+		byte[] selectApplication = SELECT_BOB_COMMAND.clone();
 		if (selectApplicationResponse != null) {
-			checkResponse(SELECT_BOB_COMMAND, selectApplicationResponse);
-			card.add(SELECT_BOB_COMMAND, selectApplicationResponse);
+			checkResponse(selectApplication, selectApplicationResponse);
+			card.add(selectApplication, selectApplicationResponse);
 		}
 		try {
 			// File Management Data, if the card returns it, possibly in parts (MTS7 section 2.1)
-			return transceiveAll(card, SELECT_BOB_COMMAND, selectApplicationResponse, GET_RESPONSE_SHORT_LENGTH_COMMAND);
+			return transceiveAll(card, selectApplication, selectApplicationResponse, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 		} catch (UnexpectedCardResponseException e) {
 			if ((e.getCommand()[1] & 0xFF) == 0xC0 && isWrongLength(e.getResponse())) {
 				// The card has selected the application (61xx), but rejects GET RESPONSE with every length. Only the application-related data is needed
@@ -219,7 +233,7 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected byte[] handleGetApplicationRelatedData(Mts7Exchange card) throws IOException, Mts7Exception {
-		return transceiveAll(card, GET_APPLICATION_RELATED_DATA_COMMAND, null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
+		return transceiveAll(card, GET_APPLICATION_RELATED_DATA_COMMAND.clone(), null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 	}
 
 	/**
@@ -229,7 +243,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param card               the card
 	 * @param command            the command
 	 * @param response           the response to the command, if it has already been sent, otherwise null
-	 * @param getResponseCommand GET RESPONSE, with the Le to use
+	 * @param getResponseCommand GET RESPONSE, with the Le to use, which is copied for each time it is sent
 	 * @return the complete response: the payloads of all the parts, and the status word of the last part, which is success
 	 * @throws IOException                       if the card cannot be reached
 	 * @throws MalformedCardResponseException    if a response is shorter than a status word, which no card returns (a problem with the reader)
@@ -261,7 +275,8 @@ public class Mts7ApduExchangesFactory {
 				throw new UnexpectedCardResponseException(command, response);
 			}
 
-			exchange = transceiveWithLengths(card, getResponseCommand, null);
+			// a copy for each GET RESPONSE, as each is recorded
+			exchange = transceiveWithLengths(card, getResponseCommand.clone(), null);
 			command = exchange[0];
 			response = exchange[1];
 		} while (isContinue(response));

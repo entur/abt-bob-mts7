@@ -134,15 +134,36 @@ public class EmulatedMts7CardIssuer {
 	private final KeyPair keyPair;
 	private final SecureRandom random;
 
+	// the signature constraint of the key (bob_sc), as the issuer publishes it, or null for none
+	private final MtbJwkPublic.BobScEnum signatureConstraint;
+
 	public EmulatedMts7CardIssuer(long issuerId, String keyId, KeyPair keyPair) {
 		this(issuerId, keyId, keyPair, new SecureRandom());
 	}
 
 	public EmulatedMts7CardIssuer(long issuerId, String keyId, KeyPair keyPair, SecureRandom random) {
+		this(issuerId, keyId, keyPair, random, null);
+	}
+
+	private EmulatedMts7CardIssuer(long issuerId, String keyId, KeyPair keyPair, SecureRandom random, MtbJwkPublic.BobScEnum signatureConstraint) {
 		this.issuerId = issuerId;
 		this.keyId = keyId;
 		this.keyPair = keyPair;
 		this.random = random;
+		this.signatureConstraint = signatureConstraint;
+	}
+
+	/**
+	 * The same issuer, with the same key pair, which publishes its key with a signature constraint (<code>bob_sc</code>, MTS4 section 2.1): for the
+	 * certificates of cards only (<code>id</code>), or for tickets only (<code>ticket</code>). The issuer signs the certificate of a card all the same: a
+	 * card from an issuer whose key is for tickets only has a valid signature, and is to be rejected.
+	 *
+	 * @param signatureConstraint the signature constraint, or null for none
+	 * @return the issuer with the constraint
+	 */
+
+	public EmulatedMts7CardIssuer withSignatureConstraint(MtbJwkPublic.BobScEnum signatureConstraint) {
+		return new EmulatedMts7CardIssuer(issuerId, keyId, keyPair, random, signatureConstraint);
 	}
 
 	/**
@@ -150,7 +171,7 @@ public class EmulatedMts7CardIssuer {
 	 */
 
 	public ParticipantMetadata toParticipantMetadata() {
-		MtbJwkPublic key = new MtbJwkPublic().kty(getKty()).kid(keyId).crv(getCrv()).x(getX()).y(getY()).n(getN()).e(getE());
+		MtbJwkPublic key = new MtbJwkPublic().kty(getKty()).kid(keyId).crv(getCrv()).x(getX()).y(getY()).n(getN()).e(getE()).bobSc(signatureConstraint);
 
 		return new ParticipantMetadata().pid(issuerId).organisationName("Test issuer " + issuerId).mtbPublicKeys(Collections.singletonList(key));
 	}
@@ -175,7 +196,7 @@ public class EmulatedMts7CardIssuer {
 	 */
 
 	public EmulatedMts7CardIssuer impostor() {
-		return new EmulatedMts7CardIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(random), random);
+		return new EmulatedMts7CardIssuer(issuerId, keyId, isEc() ? generateEcKeyPair(random) : generateRsaKeyPair(random), random, signatureConstraint);
 	}
 
 	/**

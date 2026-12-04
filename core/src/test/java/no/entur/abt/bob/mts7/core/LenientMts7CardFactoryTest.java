@@ -95,6 +95,24 @@ public class LenientMts7CardFactoryTest {
 	}
 
 	@Test
+	public void testEmulatedCardWhoseSelectApplicationResponseIsEmpty() throws Exception {
+		// the reader asks for the application-related data, which has the participant identifier and the serial
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.withSelectApplication(select -> select.empty())
+				.build();
+
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(card.read());
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		assertThat(details).isVerifiedWithoutTrustChain()
+				.hasParticipantIdentifier(10);
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
+	}
+
+	@Test
 	public void testNoInteralAuthenticate() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)

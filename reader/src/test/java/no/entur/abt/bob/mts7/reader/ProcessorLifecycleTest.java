@@ -8,9 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -21,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
@@ -129,8 +127,14 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			InFlightMts7CardFactory factory = newFactory(processorFactory);
 
-			Card card = mock(Card.class);
-			when(card.transceive(any(byte[].class))).thenReturn(SELECT_APPLICATION_RESPONSE).thenThrow(new IOException("card gone"));
+			// a card which responds to the first command, and then is gone
+			AtomicInteger commands = new AtomicInteger();
+			Card card = command -> {
+				if (commands.getAndIncrement() == 0) {
+					return SELECT_APPLICATION_RESPONSE;
+				}
+				throw new IOException("card gone");
+			};
 
 			assertThrows(IOException.class, () -> factory.create(new DefaultMts7Card(card), null));
 
@@ -145,8 +149,8 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 			InFlightMts7CardFactory factory = newFactory(processorFactory);
 
-			Card card = mock(Card.class);
-			when(card.transceive(any(byte[].class))).thenReturn(ByteArrayHexStringConverter.hexStringToByteArray("6A82"));
+			// a card without the application
+			Card card = command -> ByteArrayHexStringConverter.hexStringToByteArray("6A82");
 
 			assertThrows(UnableToSelectApplicationException.class, () -> factory.create(new DefaultMts7Card(card), null));
 
