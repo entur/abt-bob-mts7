@@ -313,7 +313,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param participantId the participant identifier in the application identifier (two bytes)
+		 * @param participantId the participant identifier in the application identifier (two bytes); by default the id of the issuer
 		 * @return this builder
 		 */
 

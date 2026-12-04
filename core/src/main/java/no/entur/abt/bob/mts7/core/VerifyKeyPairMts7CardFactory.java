@@ -164,6 +164,8 @@ public class VerifyKeyPairMts7CardFactory {
 
 		VerifyMts7CardFactory.enrich(enricher, result, card);
 
+		VerifyMts7CardFactory.checkParticipantIdentifier(result, header);
+
 		// last, as the card has passed all of the checks
 		result.setVerifiedPrivateKeyPresent(true);
 

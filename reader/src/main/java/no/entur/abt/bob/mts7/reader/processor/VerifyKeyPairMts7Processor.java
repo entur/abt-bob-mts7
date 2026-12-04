@@ -12,6 +12,7 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
+import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -131,6 +132,9 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 		}
 
 		LOGGER.info("Processed 'select application' response");
+
+		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
+		updateResult(card -> VerifyMts7CardFactory.checkParticipantIdentifier(card, header));
 
 		// last, as the card has passed all of the checks
 		updateResult(card -> card.setVerifiedPrivateKeyPresent(true));

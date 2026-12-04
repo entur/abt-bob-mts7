@@ -95,6 +95,14 @@ public class Mts7Card {
 		this.maximumResponseApduLength = maximumResponseApduLength;
 	}
 
+	/**
+	 * The participant identifier in the application identifier of the card (MTS7 section 3.1.2). The application identifier is not signed, but the factories
+	 * and processors which verify cards only accept a participant identifier which is the issuer of the card certificate. So for a card whose trust chain is
+	 * verified, this is the issuer which signed its certificate.
+	 *
+	 * @return the participant identifier, or null if not read
+	 */
+
 	public Integer getParticipantIdentifier() {
 		return participantIdentifier;
 	}
@@ -110,6 +118,14 @@ public class Mts7Card {
 	public void setVersion(Integer version) {
 		this.version = version;
 	}
+
+	/**
+	 * The serial in the application identifier of the card (MTS7 section 3.1.2). The application identifier is not signed, and there is nothing to check the
+	 * serial against, so it is as the card (or whoever is between the card and the verifier) says, also for a verified card. Use the
+	 * {@linkplain #getThumbprint() thumbprint} to identify a card.
+	 *
+	 * @return the serial (7 bytes), or null if not read
+	 */
 
 	public byte[] getSerial() {
 		return serial;

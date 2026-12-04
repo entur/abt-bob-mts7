@@ -412,6 +412,8 @@ public class VerifyMts7CardFactory {
 
 		enrich(enricher, result, card);
 
+		checkParticipantIdentifier(result, header);
+
 		// last, as the card has passed all of the checks
 		result.setVerifiedPrivateKeyPresent(true);
 
@@ -458,6 +460,35 @@ public class VerifyMts7CardFactory {
 					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
 		}
 		iccPublicKey.verify(challenge, card.getInternalAuthenticateOutput());
+	}
+
+	/**
+	 * Check that the participant identifier in the application identifier of the card is the issuer of its certificate (<code>iid</code> in the Issuer
+	 * Signature Protected Header).
+	 * <p>
+	 * The application identifier (version, participant identifier and serial, MTS7 section 3.1.2) is returned by the card as it is: no signature covers it.
+	 * The issuer in the certificate is covered by the issuer signature, when the trust chain is verified. So the participant identifier is only worth
+	 * something if it is the same as the issuer, and a card which says that it is of one participant, with a certificate from another, contradicts itself:
+	 * the card is to blame. This does not make the serial any more trustworthy: nothing which the issuer signed has it, so only the thumbprint identifies a
+	 * verified card.
+	 *
+	 * @param card   the card, which has been enriched with its application-related data
+	 * @param header the Issuer Signature Protected Header of the card
+	 * @throws InvalidCardMts7Exception if the issuer is not a number, or not the participant identifier of the card (a problem on the card side)
+	 */
+
+	public static void checkParticipantIdentifier(Mts7Card card, IssuerSignatureProtectedHeader header) throws InvalidCardMts7Exception {
+		long iid;
+		try {
+			iid = Long.parseLong(header.getIid());
+		} catch (NumberFormatException e) {
+			throw new InvalidCardMts7Exception("Invalid issuer id " + header.getIid(), e);
+		}
+		Integer participantIdentifier = card.getParticipantIdentifier();
+		if (participantIdentifier == null || participantIdentifier.longValue() != iid) {
+			throw new InvalidCardMts7Exception(
+					"Participant identifier " + participantIdentifier + " in the application identifier is not the issuer " + iid + " of the card certificate");
+		}
 	}
 
 	/**

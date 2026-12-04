@@ -33,6 +33,15 @@ For a step-by-step version, which also shows an edited and a cloned card, see th
 
 The same goes for `VerifyTrustChainMts7ProcessorFactory` and `VerifyKeyPairMts7ProcessorFactory` in `reader`. A card which fails at door 2 is rejected with `TrustChainInvalidCardMts7Exception`: the issuer signature is not valid, or its algorithm does not match the issuer key, or, as the subclass `UnknownIssuerKeyInvalidCardMts7Exception`, the issuer key is unknown and the `UnknownIssuerKeyPolicy` blames the card rather than the issuer keys, which may be out of date (then `OutdatedIssuerKeysException`). A card which fails at door 3 is rejected with `KeyPairInvalidCardMts7Exception`, or `NonCompliantIccKeyInvalidCardMts7Exception` if its public key is not as MTS7 specifies it. All of these are subclasses of `InvalidCardMts7Exception`, which is only for problems on the card side. If the issuer key is known but cannot be used (its type is not supported, or the security provider does not accept it), that is a problem with the verifier, not the card's: `UnableToConstructIssuerKeyException`, a `VerifierMts7Exception`. A problem with the reader which read the card, such as a challenge which is not 32 bytes, is a `ReaderMts7Exception`. A card is checked at the doors before a problem with the reader is reported which does not stop them, such as missing application-related data, so that a card which fails at a door is to blame for that, whatever else it did. See [Who is to blame](WHO_IS_TO_BLAME.md) for every problem.
 
+## What identifies a verified card
+
+Only what is in the card certificate is covered by the issuer signature: the issuer (`iid`), its key (`kid`) and the public key of the card (`tpk`). So a verified card is identified by its **thumbprint** (`Mts7Card.getThumbprint()`), which is made from `tpk`.
+
+The application identifier, with the participant identifier and the serial (MTS7, section 3.1.2), is not: the card returns it as it is, in the application-related data (`6E`), and no signature covers it. Whoever is between the card and the verifier can change it, also for a genuine card, and the doors still open.
+
+ * The participant identifier must be the issuer of the certificate (`iid`), which all factories and processors check: a card which says that it is of another participant is rejected with `InvalidCardMts7Exception`. With the trust chain verified, `Mts7Card.getParticipantIdentifier()` is thus the issuer which signed the certificate.
+ * The serial cannot be checked against anything. Do not use `Mts7Card.getSerial()` alone to tell cards apart, or to look up what a card is worth: use the thumbprint, and treat the serial as a label, as the number printed on the card is.
+
 ## Not checked by this library
 
 The specifications describe a few more checks, which are not done in `core`:
