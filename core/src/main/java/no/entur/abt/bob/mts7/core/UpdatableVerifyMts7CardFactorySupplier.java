@@ -75,6 +75,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	public static class Builder {
 
 		private Provider provider;
+		private RevokedCards revokedCards;
 		private int minimumValidKeys = DEFAULT_MINIMUM_VALID_KEYS;
 		private int maximumInvalidKeys = DEFAULT_MAXIMUM_INVALID_KEYS;
 		private int minimumParticipants = DEFAULT_MINIMUM_PARTICIPANTS;
@@ -157,6 +158,16 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		 * @throws IllegalArgumentException if a limit is out of range
 		 */
 
+		/**
+		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier; by default no card is
+		 * @return this
+		 */
+
+		public Builder withRevokedCards(RevokedCards revokedCards) {
+			this.revokedCards = revokedCards;
+			return this;
+		}
+
 		public UpdatableVerifyMts7CardFactorySupplier build() {
 			if (minimumValidKeys < 1) {
 				// a set of keys which cannot be used would be accepted
@@ -169,7 +180,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 				throw new IllegalArgumentException("The minimum number of participants must be at least 1, not " + minimumParticipants);
 			}
 			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants,
-					unknownIssuerKeyPolicy);
+					unknownIssuerKeyPolicy, revokedCards);
 		}
 	}
 
@@ -179,6 +190,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	private final int minimumParticipants;
 	private final Set<Long> requiredParticipants;
 	private final UnknownIssuerKeyPolicy unknownIssuerKeyPolicy;
+	private final RevokedCards revokedCards;
 
 	// replaced as a whole, so that the set, the keys and the factory always belong together
 	private volatile Current current;
@@ -196,6 +208,12 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
 			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
+		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, null);
+	}
+
+	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
+			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards) {
+		this.revokedCards = revokedCards;
 		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.provider = provider;
 		this.minimumValidKeys = minimumValidKeys;
@@ -363,6 +381,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 					.withParticipantPublicKeys(keys)
 					.withProvider(provider)
 					.withUnknownIssuerKeyPolicy(policy)
+					.withRevokedCards(revokedCards)
 					.build();
 			return new Current(participants, keys, factory);
 		} catch (Exception e) {

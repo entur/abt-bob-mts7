@@ -27,9 +27,11 @@ import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
@@ -921,6 +923,104 @@ public class EmulatedMts7CardTest {
 
 		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
+	}
+
+	// cards which are revoked, as the verifier is told
+
+	@Test
+	public void testRevokedCardOnTheBackend() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
+				.build();
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testRevokedCardWithAProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(verifiers.getExecutor())
+				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
+				.build();
+
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0))
+				.blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testCardWhichIsNotRevokedOnTheBackend() throws Exception {
+		// another card of the same issuer is revoked
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getThumbprint();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
+				.build();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
+	public void testCardWhichIsNotRevokedWithAProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getThumbprint();
+		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(verifiers.getExecutor())
+				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
+				.build();
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
+	public void testRevokedCardSaysWhichCardItIs() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withRevokedCards(thumbprint -> true)
+				.build();
+
+		RevokedCardInvalidCardMts7Exception exception = assertThrows(RevokedCardInvalidCardMts7Exception.class, () -> factory.create(card.read()));
+
+		assertArrayEquals(revoked, exception.getThumbprint());
+	}
+
+	@Test
+	public void testForgedCardWithTheKeyOfARevokedCard() throws Exception {
+		// not signed by the issuer: rejected for that, before anyone is asked whether it is revoked
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withRevokedCards(thumbprint -> true)
+				.build();
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testRevokedCardWithTheUpdatableSupplier() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
+				.build();
+		supplier.update(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer));
+
+		assertThatRead(() -> supplier.getVerifyMts7CardFactory().create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
 	}
 
 	// more certificates which the other tests do not have

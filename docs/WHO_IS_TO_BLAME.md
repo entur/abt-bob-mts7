@@ -174,6 +174,7 @@ The device sends GET NEXT DATA with an extended Le first, which saves GET RESPON
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | `OutdatedIssuerKeysException` | | | ✅ |
 | Door 2: `alg` does not match the issuer key, or the issuer signature is not valid or malformed | `TrustChainInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key has the signature constraint `ticket` (`bob_sc`, MTS4 section 2.1), so it is not for the certificate of a card | `TrustChainInvalidCardMts7Exception` | ✅ | | |
+| The card is revoked: its token identifier is among the `RevokedCards` which the verifier was given | `RevokedCardInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the security provider does not have the issuer signature algorithm | `NoSuchAlgorithmMts7Exception` | | | ✅ |
 | The public key of the card (`tpk`) is missing, not EC with P-256 or RSA with a modulus of 2048 bits (MTS7 2.1), or malformed | `NonCompliantIccKeyInvalidCardMts7Exception` | ✅ | | |
 | `tpk` is as MTS7 specifies it, but the security provider does not accept it | `UnableToConstructIccKeyException` | | | ✅ |

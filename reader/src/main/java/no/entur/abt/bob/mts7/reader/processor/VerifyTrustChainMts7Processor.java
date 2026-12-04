@@ -12,6 +12,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
@@ -55,6 +56,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 	protected final Mts7CardEnricher enricher;
 
 	protected final ThumbprintFactory thumbprintFactory;
+	protected final RevokedCards revokedCards;
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, IccPublicKeyFactory factory, Mts7CardEnricher enricher,
 			CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
@@ -69,7 +71,15 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
 			UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper,
 			ThumbprintFactory thumbprintFactory, Executor executor) {
+		this(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, factory, enricher, cborMapper, thumbprintFactory, executor, null);
+	}
+
+	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
+			UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper,
+			ThumbprintFactory thumbprintFactory, Executor executor, RevokedCards revokedCards) {
 		super(executor);
+
+		this.revokedCards = revokedCards;
 
 		this.participantPublicKeys = participantPublicKeys;
 		this.trustUnknownRootKeys = trustUnknownRootKeys;
@@ -165,6 +175,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		byte[] thumbprint = thumbprintFactory.create(header);
 		updateResult(card -> card.setThumbprint(thumbprint));
+		VerifyMts7CardFactory.checkNotRevoked(revokedCards, thumbprint);
 		updateResult(card -> VerifyMts7CardFactory.setCertificate(card, header));
 
 		LOGGER.info("Processed 'get (next) data' response");
