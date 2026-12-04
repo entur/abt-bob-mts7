@@ -25,6 +25,9 @@ public class Mts7PrettyPrintCardRecordingAnalyzer extends Mts7CardRecordingAnaly
 	public Mts7PrettyPrintCardRecordingAnalyzer(TlvPrettyPrinter prettyPrinter) {
 		this.prettyPrinter = prettyPrinter;
 
+		// MTS7 data is ISO/IEC 7816-4 data, where 'FF' is padding (section 5.2.2), as the verifier reads it
+		this.tlvParser.setPaddingFF(true);
+
 		this.listener = this;
 	}
 

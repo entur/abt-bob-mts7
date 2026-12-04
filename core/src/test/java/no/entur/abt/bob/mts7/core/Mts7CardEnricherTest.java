@@ -17,6 +17,7 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.emulator.ApplicationRelatedDataBuilder;
+import no.entur.tlv.parser.LenientTlvPullParser;
 
 /**
  * The application-related data of a card, from the select application response or from GET DATA. Which data is well-formed, and what is checked of a card
@@ -31,7 +32,7 @@ public class Mts7CardEnricherTest {
 	// the parsing does not fail with a RuntimeException, so one is a bug (here in a subclass), not a problem on the card side
 	private final Mts7CardEnricher failingEnricher = new Mts7CardEnricher() {
 		@Override
-		protected boolean parseApplicationRelatedData(Mts7Card card, byte[] data, int offset, int end) {
+		protected boolean parseApplicationRelatedData(Mts7Card card, LenientTlvPullParser payloadParser) {
 			throw new ArrayIndexOutOfBoundsException(-1);
 		}
 	};

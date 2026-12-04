@@ -12,6 +12,7 @@ import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.tlv.parser.LenientTlvPullParser;
 
 /**
  * 
@@ -44,6 +45,10 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected static final int MAX_GET_RESPONSE_COMMANDS = 256;
+
+	// the File Management Data (64), and the application-related data (6E), in it or as such
+	private static final int FILE_MANAGEMENT_TEMPLATE = 0x64;
+	private static final int APPLICATION_RELATED_DATA = 0x6E;
 
 	protected final Random random;
 
@@ -399,63 +404,34 @@ public class Mts7ApduExchangesFactory {
 	/**
 	 * Whether a select application response has the application-related data (6E), as such or in File Management Data (64). When in doubt, it has not, so that
 	 * the reader rather retrieves it once too often.
+	 * <p>
+	 * The response is read as the verifier reads it: with padding ('00' or 'FF') before, between and after the data objects (ISO/IEC 7816-4 section 5.2.2), and
+	 * up to the first data object which is malformed. Otherwise a card could make the reader think that the application-related data is there, so that it is
+	 * not retrieved, and the reader blamed for that.
 	 *
 	 * @param selectApplicationResponse the response, with the status word
 	 * @return true if the application-related data is there
 	 */
 
 	protected static boolean hasApplicationRelatedData(byte[] selectApplicationResponse) {
-		return hasApplicationRelatedData(selectApplicationResponse, 0, selectApplicationResponse.length - 2, true);
-	}
+		LenientTlvPullParser pullParser = new LenientTlvPullParser(selectApplicationResponse, 0, selectApplicationResponse.length - 2);
+		pullParser.setPaddingFF(true);
 
-	private static boolean hasApplicationRelatedData(byte[] data, int offset, int end, boolean outer) {
-		int i = offset;
-		while (i < end) {
-			int tag = data[i++] & 0xFF;
-			if (tag == 0x00 || tag == 0xFF) {
-				// padding
-				continue;
-			}
-			if ((tag & 0x1F) == 0x1F) {
-				// a tag of more than one byte, which is neither of those looked for
-				int b;
-				do {
-					if (i >= end) {
-						return false;
-					}
-					b = data[i++] & 0xFF;
-				} while ((b & 0x80) != 0);
-				tag = -1;
-			}
-			if (i >= end) {
+		do {
+			int tag = pullParser.nextTag();
+			if (tag == -1) {
 				return false;
 			}
-			int first = data[i++] & 0xFF;
-			long length;
-			if (first < 0x80) {
-				length = first;
-			} else {
-				int count = first & 0x7F;
-				if (count == 0 || count > 4 || count > end - i) {
-					return false;
-				}
-				length = 0;
-				for (int k = 0; k < count; k++) {
-					length = (length << 8) | (data[i++] & 0xFF);
-				}
-			}
-			if (length > end - i) {
-				return false;
-			}
-			if (tag == 0x6E) {
+			if (tag == APPLICATION_RELATED_DATA) {
 				return true;
 			}
-			if (outer && tag == 0x64 && hasApplicationRelatedData(data, i, i + (int) length, false)) {
-				return true;
+			if (tag == FILE_MANAGEMENT_TEMPLATE) {
+				LenientTlvPullParser fileManagementData = pullParser.parseTagLengthValuePayload();
+				if (fileManagementData.skipTo(APPLICATION_RELATED_DATA)) {
+					return true;
+				}
 			}
-			i += (int) length;
-		}
-		return false;
+		} while (true);
 	}
 
 	/**

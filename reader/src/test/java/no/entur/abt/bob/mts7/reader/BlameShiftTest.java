@@ -235,6 +235,19 @@ public class BlameShiftTest {
 	}
 
 	@Test
+	public void testSelectApplicationResponseWithPaddingFFIsMadeUpForByGetData() throws Exception {
+		// FF, which is padding (ISO/IEC 7816-4 section 5.2.2), then 5F01 with 6E 00 as its value: there is no application-related data. Read with FF as the
+		// first byte of a tag, it is FF5F and then 6E, so a reader which reads it so would not retrieve it with GET DATA, and be blamed for that.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSelectApplication(select -> select.response(new byte[] { (byte) 0xFF, 0x5F, 0x01, 0x02, 0x6E, 0x00, (byte) 0x90, 0x00 }))
+				.build();
+
+		Mts7Card verified = verifiers.verifyOnDevice(card);
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
 	public void testCardWhichDoesNotReturnTheRestOfItsSelectApplicationResponseIsVerified() throws Exception {
 		// there is more, but not with any length of GET RESPONSE: the card returns its application-related data to GET DATA
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)

@@ -34,6 +34,10 @@
 	        <artifactId>simple-api</artifactId>
 		</dependency>        
         <dependency>
+            <groupId>no.entur.tlv</groupId>
+            <artifactId>parser</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.nimbusds</groupId>
             <artifactId>nimbus-jose-jwt</artifactId>
         </dependency>
