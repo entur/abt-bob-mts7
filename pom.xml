@@ -62,7 +62,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <spotless.version>3.12.0</spotless.version>
         <truth.version>1.4.5</truth.version>
-        <tlv-pull-parser.version>1.1.0</tlv-pull-parser.version>
+        <tlv-pull-parser.version>2.0.0-SNAPSHOT</tlv-pull-parser.version>
         <commons-csv.version>1.14.1</commons-csv.version>
     </properties>
     <dependencyManagement>
