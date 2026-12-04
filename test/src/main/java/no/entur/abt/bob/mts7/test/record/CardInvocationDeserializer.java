@@ -166,16 +166,28 @@ public class CardInvocationDeserializer extends StdDeserializer<CardInvocation> 
 			break;
 		}
 		case "exception": {
-			String text = parser.getText();
-			if (text.equals(IOException.class.getName())) {
-				invocation.setException(new IOException());
-			} else {
-				throw new IllegalStateException();
+			invocation.setException(newException(parser.getText(), null));
+			break;
+		}
+		case "exceptionMessage": {
+			// after the exception, which it is the message of
+			Exception exception = invocation.getException();
+			if (exception == null) {
+				throw new IllegalStateException("Expected the exception before its message");
 			}
+			invocation.setException(newException(AbstractCardInvocation.getExceptionType(exception), parser.getText()));
 			break;
 		}
 		}
 
+	}
+
+	// the class of the exception is not loaded: a recording is a file, which is not to say which classes are created
+	private static Exception newException(String type, String message) {
+		if (type.equals(IOException.class.getName())) {
+			return new IOException(message);
+		}
+		return new RecordedCardException(type, message);
 	}
 
 	// override to encrypt

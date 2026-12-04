@@ -16,6 +16,9 @@ public class CardInvocationRecorder implements CardInvocationListener {
 	public ConnectInvocation onConnect() {
 		ConnectInvocation connectInvocation = new ConnectInvocation();
 		connectInvocation.setTimestamp(System.nanoTime());
+		synchronized (invocations) {
+			this.invocations.add(connectInvocation);
+		}
 		return connectInvocation;
 	}
 
@@ -23,6 +26,9 @@ public class CardInvocationRecorder implements CardInvocationListener {
 	public CloseInvocation onClose() {
 		CloseInvocation invocation = new CloseInvocation();
 		invocation.setTimestamp(System.nanoTime());
+		synchronized (invocations) {
+			this.invocations.add(invocation);
+		}
 		return invocation;
 	}
 

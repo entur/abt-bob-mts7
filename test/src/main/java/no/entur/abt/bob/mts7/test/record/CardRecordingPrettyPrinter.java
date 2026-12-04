@@ -59,7 +59,15 @@ public class CardRecordingPrettyPrinter {
 				if (cardInvocation instanceof TransceiveInvocation) {
 					TransceiveInvocation transceiveInvocation = (TransceiveInvocation) cardInvocation;
 
-					card.transceive(transceiveInvocation.getCommand());
+					try {
+						card.transceive(transceiveInvocation.getCommand());
+					} catch (IOException e) {
+						if (transceiveInvocation.getException() == null) {
+							throw e;
+						}
+						// as it was recorded: the card did not respond
+						card.getLogger().info("<- " + e);
+					}
 				} else if (cardInvocation instanceof CloseInvocation) {
 					card.getLogger().info("Close");
 				} else if (cardInvocation instanceof ConnectInvocation) {
