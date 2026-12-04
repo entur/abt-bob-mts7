@@ -8,6 +8,7 @@ import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
+import no.entur.tlv.parser.LenientTlvPullParser;
 
 /**
  * Enrich a card with its application-related data (6E), from the select application response or from GET DATA of it: the application identifier (version,
@@ -159,106 +160,20 @@ public class Mts7CardEnricher {
 	}
 
 	/**
-	 * Reads BER-TLV data objects one at a time, skipping padding ('00' or 'FF') before, between and after them (ISO/IEC 7816-4 section 5.2.2), as a reader
-	 * does. It stops at the first data object which is malformed.
+	 * A parser of the BER-TLV data objects in data, which skips padding ('00' or 'FF') before, between and after them (ISO/IEC 7816-4 section 5.2.2), as the
+	 * readers do, so that they find the same data objects. It stops at the first data object which is malformed (see
+	 * {@linkplain LenientTlvPullParser#isMalformed()}).
+	 *
+	 * @param data   the data
+	 * @param offset the start of the data objects
+	 * @param end    the end of the data objects
+	 * @return the parser
 	 */
 
-	protected static final class DataObjectReader {
-
-		private static final int MAXIMUM_TAG_BYTES = 3;
-
-		private final byte[] data;
-		private final int end;
-		private int position;
-
-		private int tag;
-		private int valueOffset;
-		private int valueLength;
-		private boolean malformed;
-
-		public DataObjectReader(byte[] data, int offset, int end) {
-			this.data = data;
-			this.position = offset;
-			this.end = end;
-		}
-
-		/**
-		 * @return true if there is another data object, false at the end or at a data object which is malformed (see {@linkplain #isMalformed()})
-		 */
-
-		public boolean next() {
-			while (position < end && (data[position] == 0x00 || data[position] == (byte) 0xFF)) {
-				position++;
-			}
-			if (position >= end) {
-				return false;
-			}
-			int i = position;
-			int t = data[i++] & 0xFF;
-			if ((t & 0x1F) == 0x1F) {
-				// subsequent tag bytes, the last one with b8 = 0
-				int count = 0;
-				int b;
-				do {
-					if (i >= end || ++count > MAXIMUM_TAG_BYTES) {
-						return malformed();
-					}
-					b = data[i++] & 0xFF;
-					t = (t << 8) | b;
-				} while ((b & 0x80) != 0);
-			}
-			if (i >= end) {
-				return malformed();
-			}
-			int first = data[i++] & 0xFF;
-			long length;
-			if (first < 0x80) {
-				length = first;
-			} else {
-				int count = first & 0x7F;
-				if (count == 0 || count > 4 || count > end - i) {
-					return malformed();
-				}
-				length = 0;
-				for (int k = 0; k < count; k++) {
-					length = (length << 8) | (data[i++] & 0xFF);
-				}
-			}
-			if (length > end - i) {
-				return malformed();
-			}
-			tag = t;
-			valueOffset = i;
-			valueLength = (int) length;
-			position = i + valueLength;
-			return true;
-		}
-
-		private boolean malformed() {
-			malformed = true;
-			position = end;
-			return false;
-		}
-
-		public int getTag() {
-			return tag;
-		}
-
-		public int getValueOffset() {
-			return valueOffset;
-		}
-
-		public int getValueLength() {
-			return valueLength;
-		}
-
-		public int getValueEnd() {
-			return valueOffset + valueLength;
-		}
-
-		public boolean isMalformed() {
-			return malformed;
-		}
+	protected static LenientTlvPullParser newParser(byte[] data, int offset, int end) {
+		LenientTlvPullParser parser = new LenientTlvPullParser(data, offset, end - offset);
+		parser.setPaddingFF(true);
+		return parser;
 	}
 
 	/**
@@ -270,19 +185,20 @@ public class Mts7CardEnricher {
 	 */
 
 	static boolean isWellFormed(byte[] data) {
-		DataObjectReader reader = new DataObjectReader(data, 0, data.length);
-		while (reader.next()) {
-			if (reader.getTag() == FILE_MANAGEMENT_TEMPLATE) {
-				DataObjectReader nested = new DataObjectReader(data, reader.getValueOffset(), reader.getValueEnd());
-				while (nested.next()) {
+		LenientTlvPullParser parser = newParser(data, 0, data.length);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			if (tag == FILE_MANAGEMENT_TEMPLATE) {
+				LenientTlvPullParser fileManagementData = parser.parseTagLengthValuePayload();
+				while (fileManagementData.nextTag() != -1) {
 					// check them all
 				}
-				if (nested.isMalformed()) {
+				if (fileManagementData.isMalformed()) {
 					return false;
 				}
 			}
 		}
-		return !reader.isMalformed();
+		return !parser.isMalformed();
 	}
 
 	/**
@@ -293,12 +209,15 @@ public class Mts7CardEnricher {
 
 	protected int parseTemplates(Mts7Card card, byte[] data) {
 		int status = NOT_FOUND;
-		DataObjectReader reader = new DataObjectReader(data, 0, data.length);
-		while (reader.next()) {
-			if (reader.getTag() == FILE_MANAGEMENT_TEMPLATE) {
-				status = Math.max(status, parseFileManagementTemplate(card, data, reader.getValueOffset(), reader.getValueEnd()));
-			} else if (reader.getTag() == APPLICATION_RELATED_DATA) {
-				status = Math.max(status, parseApplicationRelatedData(card, data, reader.getValueOffset(), reader.getValueEnd()) ? VALID : INVALID);
+		LenientTlvPullParser parser = newParser(data, 0, data.length);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			int value = parser.getBufferPayloadOffset();
+			int length = parser.getBufferPayloadLength();
+			if (tag == FILE_MANAGEMENT_TEMPLATE) {
+				status = Math.max(status, parseFileManagementTemplate(card, data, value, value + length));
+			} else if (tag == APPLICATION_RELATED_DATA) {
+				status = Math.max(status, parseApplicationRelatedData(card, data, value, value + length) ? VALID : INVALID);
 			}
 		}
 		return status;
@@ -306,10 +225,12 @@ public class Mts7CardEnricher {
 
 	private int parseFileManagementTemplate(Mts7Card card, byte[] data, int offset, int end) {
 		int status = NOT_FOUND;
-		DataObjectReader reader = new DataObjectReader(data, offset, end);
-		while (reader.next()) {
-			if (reader.getTag() == APPLICATION_RELATED_DATA) {
-				status = Math.max(status, parseApplicationRelatedData(card, data, reader.getValueOffset(), reader.getValueEnd()) ? VALID : INVALID);
+		LenientTlvPullParser parser = newParser(data, offset, end);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			if (tag == APPLICATION_RELATED_DATA) {
+				int value = parser.getBufferPayloadOffset();
+				status = Math.max(status, parseApplicationRelatedData(card, data, value, value + parser.getBufferPayloadLength()) ? VALID : INVALID);
 			}
 		}
 		return status;
@@ -327,12 +248,14 @@ public class Mts7CardEnricher {
 
 	protected boolean parseApplicationRelatedData(Mts7Card card, byte[] data, int offset, int end) {
 		boolean applicationIdentifier = false;
-		DataObjectReader reader = new DataObjectReader(data, offset, end);
-		while (reader.next()) {
-			int value = reader.getValueOffset();
-			switch (reader.getTag()) {
+		LenientTlvPullParser parser = newParser(data, offset, end);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			int value = parser.getBufferPayloadOffset();
+			int length = parser.getBufferPayloadLength();
+			switch (tag) {
 			case APPLICATION_IDENTIFIER: {
-				if (!isApplicationIdentifier(data, value, reader.getValueLength())) {
+				if (!isApplicationIdentifier(data, value, length)) {
 					// not an application identifier of MTS7; ignore it
 					break;
 				}
@@ -357,11 +280,11 @@ public class Mts7CardEnricher {
 				break;
 			}
 			case SECURITY_SUPPORT_DATA: {
-				parseSecuritySupportData(card, data, value, reader.getValueEnd());
+				parseSecuritySupportData(card, data, value, value + length);
 				break;
 			}
 			case LIFECYCLE_STATUS_BYTE: {
-				if (reader.getValueLength() < 1) {
+				if (length < 1) {
 					// there is no status byte
 					break;
 				}
@@ -369,7 +292,7 @@ public class Mts7CardEnricher {
 				break;
 			}
 			case EXTENDED_LENGTH_INFORMATION: {
-				parseExtendedLengthInformation(card, data, value, reader.getValueEnd());
+				parseExtendedLengthInformation(card, data, value, value + length);
 				break;
 			}
 			default:
@@ -397,19 +320,21 @@ public class Mts7CardEnricher {
 	}
 
 	private void parseSecuritySupportData(Mts7Card card, byte[] data, int offset, int end) {
-		DataObjectReader reader = new DataObjectReader(data, offset, end);
-		while (reader.next()) {
-			if (reader.getTag() == DIGITAL_SIGNATURE_COUNTER) {
-				card.setSignatureCounter(readNumber(data, reader.getValueOffset(), reader.getValueLength()));
+		LenientTlvPullParser parser = newParser(data, offset, end);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			if (tag == DIGITAL_SIGNATURE_COUNTER) {
+				card.setSignatureCounter(readNumber(data, parser.getBufferPayloadOffset(), parser.getBufferPayloadLength()));
 			}
 		}
 	}
 
 	private void parseExtendedLengthInformation(Mts7Card card, byte[] data, int offset, int end) {
-		DataObjectReader reader = new DataObjectReader(data, offset, end);
-		while (reader.next()) {
-			if (reader.getTag() == MAXIMUM_APDU_LENGTH) {
-				int value = readNumber(data, reader.getValueOffset(), reader.getValueLength());
+		LenientTlvPullParser parser = newParser(data, offset, end);
+		int tag;
+		while ((tag = parser.nextTag()) != -1) {
+			if (tag == MAXIMUM_APDU_LENGTH) {
+				int value = readNumber(data, parser.getBufferPayloadOffset(), parser.getBufferPayloadLength());
 
 				if (card.hasMaximumCommandApduLength()) {
 					card.setMaximumResponseApduLength(value);
