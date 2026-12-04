@@ -568,6 +568,37 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
+	public void testForgedCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		// the issuer signature comes first: what a forged certificate says about when it expires is not looked at
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testFactoryWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(InvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testProcessorWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0))
+				.blamesTheCardWith(InvalidCardMts7Exception.class);
+	}
+
+	@Test
 	public void testCertificateOfACardWhichIsVerifiedByItsKeyPairOnly() throws Exception {
 		// the issuer signature is not checked, so the certificate says what whoever made the card wrote: here a validity period, signed by an impostor
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)

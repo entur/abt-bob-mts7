@@ -54,6 +54,26 @@ public class LenientMts7CardFactoryTest {
 	}
 
 	@Test
+	public void testCertificateWhichIsValidFromSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withNotBefore("tomorrow")
+				.withExpires("20301231T235959Z")
+				.build();
+
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		// the card is read as far as it goes: the validity period is left out, also the part of it which is a timestamp
+		assertThat(details).isVerifiedWithoutTrustChain()
+				.hasIssuerIdentifier("10")
+				.hasIssuerKeyIdentifier("10:1")
+				.hasNotBefore(null)
+				.hasExpires(null);
+	}
+
+	@Test
 	public void testNoInteralAuthenticate() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
