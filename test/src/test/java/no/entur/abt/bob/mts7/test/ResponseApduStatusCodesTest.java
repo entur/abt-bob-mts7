@@ -2,7 +2,6 @@ package no.entur.abt.bob.mts7.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +38,12 @@ public class ResponseApduStatusCodesTest {
 	public void testSecureMessagingCodes() {
 		// as listed in MTS7 table 7
 		assertEquals("Secure Messaging DOs incorrect", code(0x62, 0x88));
-		assertTrue(code(0x62, 0x87).startsWith("Expected Secure Messaging DOs missing"));
+	}
+
+	@Test
+	public void testDescriptionWithComma() {
+		// the whole description, also after its comma
+		assertEquals("Expected Secure Messaging DOs missing (keys, etc)", code(0x62, 0x87));
 	}
 
 	@Test
