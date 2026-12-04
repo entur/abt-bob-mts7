@@ -29,7 +29,7 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	}
 
 	/**
-	 * Whatever the card answered, the reader stopped asking.
+	 * Whatever the card answered, the reader stopped asking. A card which was not read at all fails.
 	 *
 	 * @return this
 	 */
@@ -48,6 +48,10 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	public EmulatedMts7CardAssert hasStoppedTheReaderIn(int reads) {
 		isNotNull();
 		int commands = actual.getCommands().size();
+		if (commands < reads) {
+			// each read sends at least one command
+			failWithMessage("Expected the card to have been read %s times, but it got %s commands", reads, commands);
+		}
 		if (commands > MAXIMUM_COMMANDS * reads) {
 			failWithMessage("Expected the reader to stop asking within %s commands in %s reads, but the card got %s", MAXIMUM_COMMANDS * reads, reads, commands);
 		}
@@ -240,6 +244,9 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 
 	private void hasStoppedTheReader(String way, EmulatedMts7Card card, int commandsBefore) {
 		int commands = card.getCommands().size() - commandsBefore;
+		if (commands <= 0) {
+			failWithMessage("Expected the card to have been read on the %s, but it got no commands", way);
+		}
 		if (commands > MAXIMUM_COMMANDS) {
 			failWithMessage("Expected the reader to stop asking within %s commands on the %s, but the card got %s", MAXIMUM_COMMANDS, way, commands);
 		}

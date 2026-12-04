@@ -50,6 +50,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	/** The message of the {@linkplain IOException} which the reader gets from a card which does not respond. */
 	public static final String LOST_MESSAGE = "Tag was lost";
 
+	// the registered application provider identifier of Samtrafiken and the application of MTS7 (section 3.1.2), which a reader selects
+	private static final byte[] APPLICATION = { (byte) 0xA0, 0x00, 0x00, 0x07, (byte) 0x81, 0x01 };
+
 	/**
 	 * A builder for a card whose certificate is issued by the issuer. By default it is a valid card.
 	 *
@@ -505,6 +508,12 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	// the handler of the last command which was not GET RESPONSE
 	private CardCommandHandler handler;
 
+	// whether the application is selected, which it is from a SELECT of it until a SELECT of something else
+	private boolean selected;
+
+	// whether the MTB has been returned since the application was selected, or GET DATA started over: the card has one MTB, so there is no next
+	private boolean mobileTicketBundleReturned;
+
 	private final List<byte[]> commands = new ArrayList<>();
 	private final List<byte[]> responses = new ArrayList<>();
 
@@ -544,23 +553,78 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		int ins = command.length > 1 ? command[1] & 0xFF : -1;
 		switch (ins) {
 		case 0xA4:
+			handler = null;
+			mobileTicketBundleReturned = false;
+			selected = isApplication(apdu);
+			if (!selected) {
+				return StatusWords.FILE_NOT_FOUND;
+			}
 			handler = selectApplication;
 			break;
-		case 0xCA: // get data: of the application-related data (6E), or of the MTB
-			handler = command.length > 3 && command[2] == 0x00 && (command[3] & 0xFF) == 0x6E ? getApplicationRelatedData : getMobileTicketBundle;
+		case 0xCA: // get data: of the application-related data (6E), or of the MTB, from its first occurrence
+			if (!selected) {
+				return notSelected();
+			}
+			if (command[2] == 0x00 && (command[3] & 0xFF) == 0x6E) {
+				handler = getApplicationRelatedData;
+			} else {
+				mobileTicketBundleReturned = false;
+				handler = getMobileTicketBundle;
+			}
 			break;
 		case 0xCC: // get next data
+			if (!selected) {
+				return notSelected();
+			}
+			if (mobileTicketBundleReturned) {
+				// the card has one MTB
+				handler = null;
+				return StatusWords.REFERENCED_DATA_NOT_FOUND;
+			}
 			handler = getMobileTicketBundle;
 			break;
 		case 0x88:
+			if (!selected) {
+				return notSelected();
+			}
 			handler = internalAuthenticate;
 			break;
 		case 0xC0: // get response: of the handler which it follows
-			return handler != null ? handler.getResponse(command) : StatusWords.INSTRUCTION_NOT_SUPPORTED;
+			if (handler == null) {
+				return StatusWords.INSTRUCTION_NOT_SUPPORTED;
+			}
+			return returned(handler.getResponse(command));
 		default:
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
-		return handler.command(command);
+		return returned(handler.command(command));
+	}
+
+	private byte[] notSelected() {
+		handler = null;
+		return StatusWords.CONDITIONS_OF_USE_NOT_SATISFIED;
+	}
+
+	// the MTB has been returned when its handler says that the command was successful, with nothing more to get
+	private byte[] returned(byte[] response) {
+		if (handler == getMobileTicketBundle && StatusWords.isSuccess(response)) {
+			mobileTicketBundleReturned = true;
+		}
+		return response;
+	}
+
+	// SELECT by name (P1 04) of the application of MTS7, or of a longer name of it, as its application identifier
+	private static boolean isApplication(CommandAPDU apdu) {
+		byte[] name = apdu.getData();
+		if (apdu.getP1() != 0x04 || name.length < APPLICATION.length) {
+			return false;
+		}
+		for (int i = 0; i < APPLICATION.length; i++) {
+			if (name[i] != APPLICATION[i]) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

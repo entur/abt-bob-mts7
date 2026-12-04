@@ -5,6 +5,7 @@ import java.io.IOException;
 import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
+import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 /**
  * Sabotage: the card returns a part of its MTB as a valid card does, with response chaining, and then stops responding.
@@ -29,7 +30,8 @@ public class LostInTheMiddleGetMobileTicketBundle implements GetMobileTicketBund
 
 	@Override
 	public byte[] command(byte[] command) throws IOException {
-		return valid.command(command);
+		getResponses = 0;
+		return inTheMiddle(valid.command(command));
 	}
 
 	@Override
@@ -37,6 +39,16 @@ public class LostInTheMiddleGetMobileTicketBundle implements GetMobileTicketBund
 		if (++getResponses >= lostAt) {
 			throw new IOException(EmulatedMts7Card.LOST_MESSAGE);
 		}
-		return valid.getResponse(command);
+		return inTheMiddle(valid.getResponse(command));
+	}
+
+	// the card is to stop responding before it has returned everything: if it has nothing more to return, it would be a valid card, which the test did
+	// not ask for
+	private byte[] inTheMiddle(byte[] response) {
+		if (!StatusWords.isMore(response)) {
+			throw new IllegalStateException("The card is to stop responding at GET RESPONSE " + lostAt + ", but it has returned everything after "
+					+ getResponses + ": let it return less in each response, with a maximum response length, and without extended length");
+		}
+		return response;
 	}
 }

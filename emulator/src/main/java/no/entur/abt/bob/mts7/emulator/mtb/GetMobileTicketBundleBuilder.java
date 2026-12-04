@@ -143,6 +143,10 @@ public class GetMobileTicketBundleBuilder {
 
 	/**
 	 * Sabotage: the card returns a part of its MTB, with response chaining, and then stops responding.
+	 * <p>
+	 * The card must have more to return when it stops, so its MTB must take at least that many GET RESPONSE commands: let it return less in each response
+	 * (a maximum response length, without extended length). A card which has returned everything before then throws {@linkplain IllegalStateException},
+	 * instead of being a valid card.
 	 *
 	 * @param lostAt which GET RESPONSE the card first does not respond to, from one
 	 * @return this builder
