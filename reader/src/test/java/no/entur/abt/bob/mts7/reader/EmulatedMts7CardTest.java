@@ -9,7 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigInteger;
+import java.security.interfaces.RSAPublicKey;
+import java.security.interfaces.ECPublicKey;
 import java.security.KeyPair;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +40,7 @@ import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -1051,6 +1055,131 @@ public class EmulatedMts7CardTest {
 				.build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	// The key of the card is written in one way only (RFC 7518): its thumbprint, which is the token identifier, is a hash of the key as it is written.
+	// These cards have their own key, and both signatures are valid.
+
+	@Test
+	public void testEcKeyWithACoordinateWithALeadingZeroByte() throws Exception {
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair();
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
+		key.setX(EmulatedMts7CardIssuer.toBase64Url(((ECPublicKey) keyPair.getPublic()).getW().getAffineX(), 33));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWithoutItsLeadingZeroByte() throws Exception {
+		// about one key in 128 has a coordinate which starts with a zero byte, which an issuer which writes numbers with as few bytes as they need
+		// leaves out: 31 bytes, where RFC 7518 has 32
+		SecureRandom random = EmulatedMts7CardIssuer.random(1);
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		while (((ECPublicKey) keyPair.getPublic()).getW().getAffineX().bitLength() > 248) {
+			keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		}
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
+		key.setX(EmulatedMts7CardIssuer.toBase64Url(((ECPublicKey) keyPair.getPublic()).getW().getAffineX(), 0));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWhichStartsWithAZeroByte() throws Exception {
+		// the same kind of key, written with all of its 32 bytes
+		SecureRandom random = EmulatedMts7CardIssuer.random(1);
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		while (((ECPublicKey) keyPair.getPublic()).getW().getAffineX().bitLength() > 248) {
+			keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		}
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.build();
+
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWithPadding() throws Exception {
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair();
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
+		key.setY(key.getY() + "=");
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWithALineBreak() throws Exception {
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair();
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
+		key.setX(key.getX().substring(0, 20) + "\n" + key.getX().substring(20));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testRsaKeyWithAModulusWithALeadingZeroByte() throws Exception {
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(rsaCardKeyPair);
+		key.setN(EmulatedMts7CardIssuer.toBase64Url(((RSAPublicKey) rsaCardKeyPair.getPublic()).getModulus(), 257));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testRsaKeyWithAnExponentWithALeadingZeroByte() throws Exception {
+		// AAEAAQ, where AQAB is the one way to write 65537
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(rsaCardKeyPair);
+		key.setE(EmulatedMts7CardIssuer.toBase64Url(((RSAPublicKey) rsaCardKeyPair.getPublic()).getPublicExponent(), 4));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testKeysAsTheEmulatorWritesThemAreVerified() throws Exception {
+		// and the same keys, written as RFC 7518 has them
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair();
+		EmulatedMts7Card ecCard = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(EmulatedMts7CardResources.toTokenPublicKey(keyPair))
+				.build();
+		EmulatedMts7Card rsaCard = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withTokenPublicKey(EmulatedMts7CardResources.toTokenPublicKey(rsaCardKeyPair))
+				.build();
+
+		assertThat(verifiers.verifyOnBackend(ecCard)).isVerified();
+		assertThat(verifiers.verifyOnBackend(rsaCard)).isVerified();
 	}
 
 	@Test
