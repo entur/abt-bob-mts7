@@ -21,15 +21,14 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
-import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
  * 
- * Extracts as much info as possible from a card, also if some of it is missing: from the exchanges with it, as far as they go, or from its payloads. Does
- * not throw exceptions for what is missing or cannot be made out.
+ * Extracts as much info as possible from the payloads of a card, also if some of them are missing. Does not throw exceptions.
  * <p>
- * This is for the details of a card which is then not verified. The exchanges are sorted out by {@linkplain LenientMts7ApduPayloadsFactory}, which leaves
- * out what it cannot make out, where {@linkplain Mts7ApduPayloadsFactory} rejects exchanges which are not complete or not as MTS7 says.
+ * The payloads are those which {@linkplain Mts7ApduPayloadsFactory} makes from the exchanges with a card, for the details of a card which is then not
+ * verified. That factory rejects exchanges which are not complete or not as MTS7 says, so for those the caller sets what it has on a
+ * {@linkplain Mts7ApduPayloads} itself.
  *
  * Note that no info can be trusted unless all checks are completed.
  * <p>
@@ -39,9 +38,6 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 public class LenientMts7CardFactory {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(LenientMts7CardFactory.class);
-
-	// without state, so one is shared
-	private static final LenientMts7ApduPayloadsFactory PAYLOADS_FACTORY = new LenientMts7ApduPayloadsFactory();
 
 	protected final IccPublicKeyFactory iccPublicKeyFactory;
 
@@ -81,19 +77,6 @@ public class LenientMts7CardFactory {
 		this.cborMapper = cborMapper;
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
-	}
-
-	/**
-	 * Extract what there is of a card from the exchanges with it, also if the card was not completely read, or not read as MTS7 says: the payloads are
-	 * sorted out with {@linkplain LenientMts7ApduPayloadsFactory}.
-	 *
-	 * @param exchanges the commands which were sent to the card, and its responses, as far as they go
-	 * @return the card, which is not verified unless its signature of the challenge is there, and valid
-	 * @throws KeyPairInvalidCardMts7Exception as {@linkplain #create(Mts7ApduPayloads)}
-	 */
-
-	public Mts7Card create(Mts7ApduExchanges exchanges) throws KeyPairInvalidCardMts7Exception {
-		return create(PAYLOADS_FACTORY.createCard(exchanges));
 	}
 
 	public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {

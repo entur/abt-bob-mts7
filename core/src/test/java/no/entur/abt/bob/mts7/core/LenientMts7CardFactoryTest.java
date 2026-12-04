@@ -164,7 +164,7 @@ public class LenientMts7CardFactoryTest {
 		return payload;
 	}
 
-	// from the exchanges with the card, as far as they go
+	// from the exchanges with the card, as far as they go, which LenientMts7ApduPayloadsFactory of these tests sorts out
 
 	@Test
 	public void testExchanges() throws Exception {
@@ -174,7 +174,9 @@ public class LenientMts7CardFactoryTest {
 				.build();
 		Mts7ApduExchanges exchanges = card.read();
 
-		Mts7Card details = new LenientMts7CardFactory().create(exchanges);
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		assertThat(details)
 				.hasVerifiedKeyPair()
@@ -196,7 +198,9 @@ public class LenientMts7CardFactoryTest {
 				.withExchange(read.get(1).getCommand(), read.get(1).getResponse())
 				.build();
 
-		Mts7Card details = new LenientMts7CardFactory().create(exchanges);
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		assertEquals(3, read.size());
 		assertThrows(ReaderMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(exchanges));
@@ -218,7 +222,9 @@ public class LenientMts7CardFactoryTest {
 				.withExchange(read.get(0).getCommand(), read.get(0).getResponse())
 				.build();
 
-		Mts7Card details = new LenientMts7CardFactory().create(exchanges);
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		assertThat(details)
 				.hasNotVerifiedKeyPair()
@@ -229,7 +235,9 @@ public class LenientMts7CardFactoryTest {
 
 	@Test
 	public void testNoExchanges() throws Exception {
-		Mts7Card details = new LenientMts7CardFactory().create((Mts7ApduExchanges) null);
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(null);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		assertThat(details)
 				.hasNotVerifiedKeyPair()

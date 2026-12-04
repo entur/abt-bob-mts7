@@ -13,6 +13,7 @@ import static no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory.isSuccess;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -23,10 +24,7 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
  * <p>
  * Note that no info can be trusted unless all checks are completed.
  * <p>
- * For the details of a card which is not verified, with {@linkplain LenientMts7CardFactory#create(Mts7ApduExchanges)}. To verify a card, the exchanges are
- * sorted out by {@linkplain Mts7ApduPayloadsFactory}, which says what is wrong with them.
- * <p>
- * Instances are thread safe, and without state.
+ * For the tests of this module: it is not part of the library.
  */
 
 public class LenientMts7ApduPayloadsFactory {
@@ -37,12 +35,7 @@ public class LenientMts7ApduPayloadsFactory {
 	// SW1 and SW2
 	private static final int STATUS_WORD_LENGTH = 2;
 
-	/**
-	 * @param mts7ApduExchanges the commands which were sent to the card, and its responses, as far as they go; may be null
-	 * @return the payloads which could be made out, the others are not set
-	 */
-
-	public Mts7ApduPayloads createCard(Mts7ApduExchanges mts7ApduExchanges) {
+	public Mts7ApduPayloads createCard(Mts7ApduExchanges mts7ApduExchanges) throws Mts7Exception {
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
 		if (mts7ApduExchanges == null) {
 			return payloads;
