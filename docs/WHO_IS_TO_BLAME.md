@@ -101,8 +101,7 @@ To any command, the card may answer with one of these, as ISO/IEC 7816-4 allows.
 
 The card is to blame for `67 00` (`UnexpectedCardResponseException`) when there are no other lengths left to send the command with:
 
- * the lengths of an example in MTS7 which every card must accept: SELECT with a short Le of `00` (section 4.1.1) or without Le (appendix A), and INTERNAL AUTHENTICATE with a short Le of `00` (section 4.1.4),
- * a short Le of `00` to any other command (GET DATA, GET NEXT DATA and GET RESPONSE), which asks for all of the response. MTS7 has these with an extended Le in its examples, which a card need not support (section 3.1.4); this library takes every card to accept the short one, as a card which rejects both cannot be read,
+ * a short Le of `00` to any command, which asks for all of the response. A card MUST support the commands of ISO/IEC 7816-4 and response chaining (MTS7 section 2.1), while extended length is optional (section 3.1.4), so every card accepts short lengths, and returns what does not fit in parts. SELECT also without Le, as it need not return anything (File Management Data is a SHOULD, section 3.1.1),
  * the Le which the card itself asked for (`6Cxx`).
 
 Otherwise a card could make itself unreadable, and have the reader blamed for it. The reader is to blame (`InsufficientCardCommandsException`) if it stops before that: at an extended Le, or without sending the command again as the card asked. In the backend, this is decided from the last time the command was sent. The exception is GET RESPONSE after `61xx` to SELECT: the card has selected the application, and gets to return the application-related data to GET DATA instead.
@@ -133,7 +132,7 @@ Not a problem of any side: a `TimeoutException` from `waitForVerify(..)` or `get
 | The first command is not SELECT by DF name (`00 A4 04 00`) (backend) | `UnexpectedCardCommandException` | | ✅ | |
 | SELECT of another application than `A0 00 00 07 81 01` (backend) | `UnexpectedCardCommandException` | | ✅ | |
 | SELECT of a longer application identifier which starts with `A0 00 00 07 81 01`, which the card rejects. Only the 6 bytes are submitted (MTS7 4.1.1), and the card need not have an application by a longer name (backend) | `MalformedCardCommandException` | | ✅ | |
-| The card does not respond with success (`90 00`) to SELECT of `A0 00 00 07 81 01`, such as `6A 82` (not an MTS7 card), `62 85` (terminated), or `67 00` to the lengths of an example in MTS7 | `UnableToSelectApplicationException` (device), `UnexpectedCardResponseException` (backend) | ✅ | | |
+| The card does not respond with success (`90 00`) to SELECT of `A0 00 00 07 81 01`, such as `6A 82` (not an MTS7 card), `62 85` (terminated), or `67 00` to lengths which every card must accept | `UnableToSelectApplicationException` (device), `UnexpectedCardResponseException` (backend) | ✅ | | |
 | The response data is not well-formed BER-TLV, also inside the File Management Data (`64`), and there is no application-related data (`6E`) from GET DATA either | `InvalidCardMts7Exception` | ✅ | | |
 | The response has application-related data (`6E`), but no application identifier (`4F`) in it: 16 bytes, starting with `A0 00 00 07 81 01` (MTS7 3.1.2) | `InvalidCardMts7Exception` | ✅ | | |
 | The participant identifier in the application identifier is not the issuer (`iid`) of the card certificate. Checked last, when the card has passed the doors | `InvalidCardMts7Exception` | ✅ | | |

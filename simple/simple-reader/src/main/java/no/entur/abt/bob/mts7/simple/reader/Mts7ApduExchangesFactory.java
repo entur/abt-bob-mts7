@@ -1,5 +1,9 @@
 package no.entur.abt.bob.mts7.simple.reader;
 
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLength;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -11,6 +15,7 @@ import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.tlv.parser.LenientTlvPullParser;
 
@@ -323,7 +328,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param command  the command
 	 * @param response the complete response to it
 	 * @throws UnexpectedCardResponseException   if not (a problem on the card side). That goes for wrong length (6700) too, if there are no other lengths to
-	 *                                           send the command with (see {@linkplain #hasNoOtherLengths(byte[])})
+	 *                                           send the command with (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])})
 	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept (6700), and there are other lengths to
 	 *                                           send it with (a problem with the reader)
 	 */
@@ -332,48 +337,10 @@ public class Mts7ApduExchangesFactory {
 		if (isSuccess(response)) {
 			return;
 		}
-		if (isWrongLength(response) && !hasExampleLengths(command) && !hasNoOtherLengths(command)) {
+		if (isWrongLength(response) && !mustBeAccepted(command)) {
 			throw new InsufficientCardCommandsException("Command rejected with wrong length (6700), and not sent again with other lengths", command, response);
 		}
 		throw new UnexpectedCardResponseException(command, response);
-	}
-
-	/**
-	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
-	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card which
-	 * rejects that too cannot be read, and so is to blame.
-	 *
-	 * @param command the command
-	 * @return true if the command has a short Le of 00
-	 */
-
-	protected static boolean hasNoOtherLengths(byte[] command) {
-		return !isExtendedLength(command) && new CommandAPDU(command).getNe() == 256;
-	}
-
-	/**
-	 * Whether a command has the lengths of an example in MTS7 which every card must accept, so that the card is to blame for rejecting them with wrong length
-	 * (6700): select application with a short Le of 00 (section 4.1.1) or without Le (appendix A), and internal authenticate with a short Le of 00 (section
-	 * 4.1.4). The examples of GET (NEXT) DATA and GET RESPONSE have an extended Le, which the card need not support (section 3.1.4), and there is no example of
-	 * GET DATA of the application-related data.
-	 *
-	 * @param command the command
-	 * @return true if the card must accept the lengths of the command
-	 */
-
-	protected static boolean hasExampleLengths(byte[] command) {
-		if (isExtendedLength(command)) {
-			return false;
-		}
-		CommandAPDU apdu = new CommandAPDU(command);
-		int ins = command[1] & 0xFF;
-		if (ins == 0xA4) {
-			return apdu.getNe() == 256 || apdu.getNe() == 0;
-		}
-		if (ins == 0x88) {
-			return apdu.getNe() == 256;
-		}
-		return false;
 	}
 
 	/**
@@ -402,18 +369,6 @@ public class Mts7ApduExchangesFactory {
 	protected static byte[] withNe(byte[] command, int ne) {
 		CommandAPDU apdu = new CommandAPDU(command);
 		return new CommandAPDU(apdu.getCLA(), apdu.getINS(), apdu.getP1(), apdu.getP2(), apdu.getData(), ne).getBytes();
-	}
-
-	/**
-	 * An extended length has a zero byte where a short length has its Lc or Le (ISO/IEC 7816-4 section 5.1), except for a short Le of 00 at the end of the
-	 * command.
-	 *
-	 * @param command the command
-	 * @return true if the command has an extended length
-	 */
-
-	protected static boolean isExtendedLength(byte[] command) {
-		return command.length > 5 && command[4] == 0x00;
 	}
 
 	/**
@@ -501,10 +456,6 @@ public class Mts7ApduExchangesFactory {
 	protected static boolean isContinue(byte[] response) {
 		// with or without data in this part of the response
 		return response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x61;
-	}
-
-	protected static boolean isWrongLength(byte[] response) {
-		return response.length == 2 && (response[0] & 0xFF) == 0x67 && response[1] == 0x00;
 	}
 
 	protected static boolean isSuccess(byte[] response) {

@@ -2,8 +2,8 @@ package no.entur.abt.bob.mts7.api.exception;
 
 /**
  * The reader did not send the commands to retrieve what the card has: the rest of a response which the card said has more (61xx), as GET RESPONSE should follow
- * (MTS7 sections 2.1 and 4.1.3), a command which the card asked to be sent again with other lengths (6Cxx, or 6700 to other lengths than in an example in MTS7
- * which every card must accept, such as an extended Le), or the application-related data (6E) which the select application response did not have, as GET DATA
+ * (MTS7 sections 2.1 and 4.1.3), a command which the card asked to be sent again with other lengths (6Cxx, or 6700 to other lengths than those which every
+ * card must accept, such as an extended Le), or the application-related data (6E) which the select application response did not have, as GET DATA
  * should follow (MTS7 section 4.1.1) (a problem with the reader).
  */
 
