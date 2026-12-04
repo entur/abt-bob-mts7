@@ -2,6 +2,7 @@ package no.entur.abt.bob.mts7.core;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -171,6 +172,197 @@ public class LenientMts7ApduPayloadsFactoryTest {
 		binaryCard.setSelectApplicationOutput(fromResponseApdu(selectApplicationResponse));
 
 		assertEquals(decoded, binaryCard);
+	}
+
+	// the application-related data, which a reader asks for when the select application response does not have it
+
+	@Test
+	public void testGetApplicationRelatedData() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"),
+				ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
+				decoded.getApplicationRelatedDataOutput());
+		assertArrayEquals(new byte[0], decoded.getSelectApplicationOutput());
+		// it is not the MTB
+		assertFalse(decoded.hasGetDataOutput());
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataInParts() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"), ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A00000078101" + "611F"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00C0000000"),
+				ByteArrayHexStringConverter.hexStringToByteArray("01000A0000175F96B61D7A0593030000248A01007F66080202010502020102" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
+				decoded.getApplicationRelatedDataOutput());
+	}
+
+	// the first MTB is the certificate of the card
+
+	@Test
+	public void testFirstOfTwoMobileTicketBundles() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617601" + "9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617602" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617601"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testMobileTicketBundleFollowedByNoNext() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617601" + "9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("6A88"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617601"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testMobileTicketBundleAfterOneWhichTheCardDidNotReturn() throws Exception {
+		// the first which the card returned
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("6700"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617602" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617602"), decoded.getGetDataOutput());
+	}
+
+	// exchanges which are not as a reader sends them: what cannot be made out is left out, and nothing is thrown
+
+	@Test
+	public void testNoExchanges() throws Exception {
+		Mts7ApduPayloads decoded = factory.createCard(new Mts7ApduExchanges());
+
+		assertEquals(new Mts7ApduPayloads(), decoded);
+	}
+
+	@Test
+	public void testNull() throws Exception {
+		Mts7ApduPayloads decoded = factory.createCard(null);
+
+		assertEquals(new Mts7ApduPayloads(), decoded);
+	}
+
+	@Test
+	public void testExchangeWithoutResponse() throws Exception {
+		// the card did not respond to the last command
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("64009000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, null);
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6400"), decoded.getSelectApplicationOutput());
+		assertFalse(decoded.hasGetDataOutput());
+	}
+
+	@Test
+	public void testExchangeWithoutCommand() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(null, ByteArrayHexStringConverter.hexStringToByteArray("64009000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasSelectApplicationOutput());
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617601"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testCommandWhichIsShorterThanAHeader() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00A4"), ByteArrayHexStringConverter.hexStringToByteArray("64009000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasSelectApplicationOutput());
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617601"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testResponseWhichIsShorterThanAStatusWord() throws Exception {
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("90"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasSelectApplicationOutput());
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617601"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testMobileTicketBundleWithAPartWhichTheCardDidNotRespondWith() throws Exception {
+		// the parts before and after the missing one are not one MTB
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A161" + "6102"));
+		exchanges.add(GET_RESPONSE_COMMAND, null);
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasGetDataOutput());
+	}
+
+	@Test
+	public void testMobileTicketBundleAfterOneWithAPartWhichTheCardDidNotRespondWith() throws Exception {
+		// the first which the card returned all of
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A161" + "6102"));
+		exchanges.add(GET_RESPONSE_COMMAND, null);
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+		exchanges.add(GET_NEXT_DATA_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("A1617602" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("A1617602"), decoded.getGetDataOutput());
+	}
+
+	@Test
+	public void testPartOfAResponseWithoutTheCommandWhichItIsAResponseTo() throws Exception {
+		// GET RESPONSE with the rest of a response which is not there
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
+		exchanges.add(GET_RESPONSE_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("7601" + "9000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertFalse(decoded.hasGetDataOutput());
+		assertArrayEquals(new byte[0], decoded.getSelectApplicationOutput());
+	}
+
+	@Test
+	public void testInternalAuthenticateWhoseLengthsDoNotAddUp() throws Exception {
+		// the command says that it has 32 bytes of challenge, and has four: the challenge is not known, so the signature says nothing
+		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
+		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("64009000"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "01020304"), ByteArrayHexStringConverter.hexStringToByteArray("0102039000"));
+
+		Mts7ApduPayloads decoded = factory.createCard(exchanges);
+
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6400"), decoded.getSelectApplicationOutput());
+		assertFalse(decoded.hasInternalAuthenticateOutput());
 	}
 
 }
