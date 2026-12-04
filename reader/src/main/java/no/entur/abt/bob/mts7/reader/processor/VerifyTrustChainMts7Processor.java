@@ -165,6 +165,7 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		byte[] thumbprint = thumbprintFactory.create(header);
 		updateResult(card -> card.setThumbprint(thumbprint));
+		updateResult(card -> VerifyMts7CardFactory.setCertificate(card, header));
 
 		LOGGER.info("Processed 'get (next) data' response");
 

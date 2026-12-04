@@ -159,6 +159,7 @@ public class VerifyKeyPairMts7CardFactory {
 
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
+		VerifyMts7CardFactory.setCertificate(result, header);
 
 		VerifyMts7CardFactory.verifyPrivateKey(enricher, card, iccPublicKey);
 

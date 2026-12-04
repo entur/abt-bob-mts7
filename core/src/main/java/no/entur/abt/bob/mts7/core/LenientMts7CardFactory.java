@@ -95,6 +95,8 @@ public class LenientMts7CardFactory {
 
 				IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
 				if (header != null) {
+					VerifyMts7CardFactory.setCertificate(result, header);
+
 					try {
 						iccPublicKey = iccPublicKeyFactory.create(header);
 					} catch (InvalidCardMts7Exception | VerifierMts7Exception e) {

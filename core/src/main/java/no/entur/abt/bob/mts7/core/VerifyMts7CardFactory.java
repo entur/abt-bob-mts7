@@ -407,6 +407,7 @@ public class VerifyMts7CardFactory {
 
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
+		setCertificate(result, header);
 
 		verifyPrivateKey(enricher, card, iccPublicKey);
 
@@ -460,6 +461,22 @@ public class VerifyMts7CardFactory {
 					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
 		}
 		iccPublicKey.verify(challenge, card.getInternalAuthenticateOutput());
+	}
+
+	/**
+	 * Note on the card what its certificate (the Issuer Signature Protected Header) says about itself: who issued it, with which key, and for how long it is
+	 * valid. The period is not checked against the time by this library (see {@linkplain Mts7Card#getExpires()}), so it is passed on to whoever uses the card.
+	 * What is noted is only as the issuer wrote it if the trust chain of the card is verified.
+	 *
+	 * @param card   the card
+	 * @param header the Issuer Signature Protected Header of the card
+	 */
+
+	public static void setCertificate(Mts7Card card, IssuerSignatureProtectedHeader header) {
+		card.setIssuerIdentifier(header.getIid());
+		card.setIssuerKeyIdentifier(header.getKid());
+		card.setNotBefore(header.getNbf());
+		card.setExpires(header.getExp());
 	}
 
 	/**

@@ -47,7 +47,7 @@ The application identifier, with the participant identifier and the serial (MTS7
 The specifications describe a few more checks, which are not done in `core`:
 
  * the signature constraint `bob_sc` of the issuer key (MTS4)
- * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1)
+ * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). They are on the card as they are in the certificate (`Mts7Card.getExpires()` and `getNotBefore()`), so check them against the time if a card which has expired, or is not valid yet, is not to be accepted
  * revocation of the token identifier (MTS7, appendix A)
 
 ## Sources
