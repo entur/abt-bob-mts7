@@ -330,8 +330,9 @@
                                     </excludes>
                                     <message>Please consider using the maven-invoker-plugin (http://maven.apache.org/plugins/maven-invoker-plugin/)!</message>
                                 </bannedPlugins>
+                                <!-- the animal-sniffer-maven-plugin requires 3.9.0, and the CodeQL autobuild uses a Maven version within this range -->
                                 <requireMavenVersion>
-                                    <version>3.5.2</version>
+                                    <version>3.9.0</version>
                                 </requireMavenVersion>
                                 <requireJavaVersion>
                                     <version>1.8</version>
