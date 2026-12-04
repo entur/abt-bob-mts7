@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.test.record.bob;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -7,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ public class Mts7CardRecordingAnalyzerTest {
 	private static class Events implements Mts7CardRecordingAnalyzer.Listener {
 
 		private final List<String> events = new ArrayList<>();
+		private byte[] applicationRelatedDataResponse;
 
 		@Override
 		public void onSelectApplicationCommand(byte[] commandApdu) throws IOException {
@@ -35,6 +38,17 @@ public class Mts7CardRecordingAnalyzerTest {
 		@Override
 		public void onSelectApplicationResponse(byte[] responseApdu) throws IOException {
 			events.add("select response");
+		}
+
+		@Override
+		public void onGetApplicationRelatedDataCommand(byte[] commandApdu) throws IOException {
+			events.add("get application-related data command");
+		}
+
+		@Override
+		public void onGetApplicationRelatedDataResponse(byte[] responseApdu) throws IOException {
+			events.add("get application-related data response");
+			applicationRelatedDataResponse = responseApdu;
 		}
 
 		@Override
@@ -63,6 +77,82 @@ public class Mts7CardRecordingAnalyzerTest {
 		invocation.setCommand(ByteArrayHexStringConverter.hexStringToByteArray(command));
 		invocation.setResponse(ByteArrayHexStringConverter.hexStringToByteArray(response));
 		return invocation;
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataIsAKnownCommand() {
+		Mts7CardCommandType type = Mts7CardCommandType.parseCommandApdu(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"));
+
+		assertEquals(Mts7CardCommandType.GET_APPLICATION_RELATED_DATA, type);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataWithExtendedLengthIsAKnownCommand() {
+		Mts7CardCommandType type = Mts7CardCommandType.parseCommandApdu(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E000000"));
+
+		assertEquals(Mts7CardCommandType.GET_APPLICATION_RELATED_DATA, type);
+	}
+
+	@Test
+	public void testEventsOfGetApplicationRelatedData() throws Exception {
+		Events events = new Events();
+		Mts7CardRecordingAnalyzer analyzer = new Mts7CardRecordingAnalyzer(events);
+		List<CardInvocation> invocations = new ArrayList<>();
+		invocations.add(invocation(SELECT, "9000"));
+		invocations.add(invocation("00CA006E00", "6E009000"));
+
+		analyzer.process(invocations);
+
+		assertEquals(Arrays.asList("select command", "select response", "get application-related data command", "get application-related data response"),
+				events.events);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataResponseInParts() throws Exception {
+		Events events = new Events();
+		Mts7CardRecordingAnalyzer analyzer = new Mts7CardRecordingAnalyzer(events);
+		List<CardInvocation> invocations = new ArrayList<>();
+		invocations.add(invocation(SELECT, "9000"));
+		invocations.add(invocation("00CA006E00", "6E044F02" + "6102"));
+		invocations.add(invocation(GET_RESPONSE, "A0" + "6101"));
+		invocations.add(invocation(GET_RESPONSE, "00" + "9000"));
+
+		analyzer.process(invocations);
+
+		// one event, with the whole response, when the last part has come
+		assertEquals(Arrays.asList("select command", "select response", "get application-related data command", "get application-related data response"),
+				events.events);
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E044F02A0009000"), events.applicationRelatedDataResponse);
+	}
+
+	@Test
+	public void testResponseInPartsWhichIsNotAskedForTheRestOf() throws Exception {
+		// the reader sends another command instead of get response: the parts so far are not a response
+		Events events = new Events();
+		Mts7CardRecordingAnalyzer analyzer = new Mts7CardRecordingAnalyzer(events);
+		List<CardInvocation> invocations = new ArrayList<>();
+		invocations.add(invocation(SELECT, "9000"));
+		invocations.add(invocation("00CA006E00", "6E044F02" + "6102"));
+		invocations.add(invocation("00CA006E00", "6E009000"));
+
+		analyzer.process(invocations);
+
+		assertEquals(Arrays.asList("select command", "select response", "get application-related data command", "get application-related data command",
+				"get application-related data response"), events.events);
+		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E009000"), events.applicationRelatedDataResponse);
+	}
+
+	@Test
+	public void testGetResponseWhichIsNotTheRestOfAnything() throws Exception {
+		Events events = new Events();
+		Mts7CardRecordingAnalyzer analyzer = new Mts7CardRecordingAnalyzer(events);
+		List<CardInvocation> invocations = new ArrayList<>();
+		invocations.add(invocation(SELECT, "9000"));
+		invocations.add(invocation(GET_RESPONSE, "6F00"));
+
+		analyzer.process(invocations);
+
+		assertEquals(Arrays.asList("select command", "select response"), events.events);
 	}
 
 	@Test
