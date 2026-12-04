@@ -290,6 +290,8 @@ Every problem is the problem of one side: the card (`InvalidCardMts7Exception`),
 
 A card is verified with a chain of two certificates, the public key of the issuer (from the participant metadata) and the card certificate on the chip, followed by a signature made by the card. See [Trust chain](docs/TRUST_CHAIN.md) for an illustration and for what each factory checks.
 
+The reader makes a new random challenge for each read, and a verifier which gets the exchanges from a reader relies on that: see [The challenge is up to the reader](docs/TRUST_CHAIN.md#the-challenge-is-up-to-the-reader) before accepting exchanges from a reader which is not trusted.
+
 ## Threads and performance
 
 The factories are thread safe and are meant to be created **once** and shared by all threads and card readers. The first card is much slower than the next ones, unless the application warms up first. See [Performance](docs/PERFORMANCE.md) for how to warm up, with measurements from a phone.
