@@ -12,6 +12,7 @@ import java.math.BigInteger;
 import java.security.interfaces.RSAPublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.KeyPair;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -971,6 +972,42 @@ public class EmulatedMts7CardTest {
 				.build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWithoutItsLeadingZeroByte() throws Exception {
+		// about one key in 128 has a coordinate which starts with a zero byte, which an issuer which writes numbers with as few bytes as they need
+		// leaves out: 31 bytes, where RFC 7518 has 32
+		SecureRandom random = EmulatedMts7CardIssuer.random(1);
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		while (((ECPublicKey) keyPair.getPublic()).getW().getAffineX().bitLength() > 248) {
+			keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		}
+		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
+		key.setX(EmulatedMts7CardIssuer.toBase64Url(((ECPublicKey) keyPair.getPublic()).getW().getAffineX(), 0));
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.withTokenPublicKey(key)
+				.build();
+
+		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testEcKeyWithACoordinateWhichStartsWithAZeroByte() throws Exception {
+		// the same kind of key, written with all of its 32 bytes
+		SecureRandom random = EmulatedMts7CardIssuer.random(1);
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		while (((ECPublicKey) keyPair.getPublic()).getW().getAffineX().bitLength() > 248) {
+			keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
+		}
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withKeyPair(keyPair)
+				.build();
+
+		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 	}
 
 	@Test
