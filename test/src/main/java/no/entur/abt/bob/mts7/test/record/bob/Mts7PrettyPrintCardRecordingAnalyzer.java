@@ -130,5 +130,7 @@ public class Mts7PrettyPrintCardRecordingAnalyzer extends Mts7CardRecordingAnaly
 		applicationId = null;
 
 		command = null;
+		chainedCommand = null;
+		chainedResponse = null;
 	}
 }
