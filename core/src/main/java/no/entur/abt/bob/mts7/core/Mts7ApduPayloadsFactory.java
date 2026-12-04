@@ -1,5 +1,9 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.hasExampleLengths;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.hasNoOtherLengths;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
+
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +14,7 @@ import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
@@ -413,7 +418,7 @@ public class Mts7ApduPayloadsFactory {
 	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the reader
 	 * could have sent.</li>
 	 * <li>The card rejects a short Le of 00 with 6700. That is the last length a reader can send the command with (see
-	 * {@linkplain #hasNoOtherLengths(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
+	 * {@linkplain Mts7CommandLengths#hasNoOtherLengths(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
 	 * be read at all.</li>
 	 * </ul>
 	 * Only the last exchange of the chain is looked at for this, as what came before it was followed up by the reader. A card can also just stop responding, or
@@ -425,7 +430,7 @@ public class Mts7ApduPayloadsFactory {
 	 * @throws MalformedCardCommandException   if a GET RESPONSE command is not as MTS7 specifies it (a problem with the reader)
 	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands,
 	 *                                         asks for other lengths although it was sent the Le which it asked for, or rejects the last command with wrong
-	 *                                         length (6700) although there are no other lengths to send it with (see {@linkplain #hasNoOtherLengths(byte[])})
+	 *                                         length (6700) although there are no other lengths to send it with (see {@linkplain Mts7CommandLengths#hasNoOtherLengths(byte[])})
 	 *                                         (a problem on the card side)
 	 */
 
@@ -503,7 +508,7 @@ public class Mts7ApduPayloadsFactory {
 
 	/**
 	 * Whether the card asks for a command again with another Le: wrong Le, with the exact length in SW2 (6Cxx, ISO/IEC 7816-4 section 5.6), or wrong length
-	 * (6700) to a command with other lengths than in an example in MTS7 which every card must accept (see {@linkplain #hasExampleLengths(byte[])}).
+	 * (6700) to a command with other lengths than in an example in MTS7 which every card must accept (see {@linkplain Mts7CommandLengths#hasExampleLengths(byte[])}).
 	 *
 	 * @param command  the command
 	 * @param response the response to it
@@ -518,69 +523,6 @@ public class Mts7ApduPayloadsFactory {
 			return true;
 		}
 		return isWrongLength(response) && !hasExampleLengths(command);
-	}
-
-	/**
-	 * Whether a command has the lengths of an example in MTS7 which every card must accept, so that the card is to blame for rejecting them with wrong length
-	 * (6700): select application with a short Le of 00 (section 4.1.1) or without Le (appendix A), and internal authenticate with a short Le of 00 (section
-	 * 4.1.4). The examples of GET (NEXT) DATA and GET RESPONSE have an extended Le, which the card need not support (section 3.1.4), and there is no example of
-	 * GET DATA of the application-related data.
-	 *
-	 * @param command the command
-	 * @return true if the card must accept the lengths of the command
-	 */
-
-	protected static boolean hasExampleLengths(byte[] command) {
-		if (isExtendedLength(command)) {
-			return false;
-		}
-		CommandAPDU apdu;
-		try {
-			apdu = new CommandAPDU(command);
-		} catch (RuntimeException e) {
-			// a malformed command, which is the fault of the reader anyway
-			return false;
-		}
-		if (isSelectApplication(command)) {
-			return apdu.getNe() == 256 || apdu.getNe() == 0;
-		}
-		if (isInternalAuthenticateCommand(command)) {
-			return apdu.getNe() == 256;
-		}
-		return false;
-	}
-
-	/**
-	 * Whether there are no other lengths to send a command with, if the card rejects it with wrong length (6700): it has a short Le of 00, which asks for all
-	 * of the response, and which this library takes every card to accept, as extended length is what a card need not support (MTS7 section 3.1.4). A card which
-	 * rejects that too cannot be read, and so is to blame.
-	 *
-	 * @param command the command
-	 * @return true if the command has a short Le of 00
-	 */
-
-	protected static boolean hasNoOtherLengths(byte[] command) {
-		if (isExtendedLength(command)) {
-			return false;
-		}
-		try {
-			return new CommandAPDU(command).getNe() == 256;
-		} catch (RuntimeException e) {
-			// a malformed command, which is the fault of the reader anyway
-			return false;
-		}
-	}
-
-	/**
-	 * An extended length has a zero byte where a short length has its Lc or Le (ISO/IEC 7816-4 section 5.1), except for a short Le of 00 at the end of the
-	 * command.
-	 *
-	 * @param command the command
-	 * @return true if the command has an extended length
-	 */
-
-	protected static boolean isExtendedLength(byte[] command) {
-		return command.length > 5 && command[4] == 0x00;
 	}
 
 	/**
@@ -741,10 +683,6 @@ public class Mts7ApduPayloadsFactory {
 		int p2 = command[3] & 0xFF;
 
 		return cla == 0x00 && ins == 0xCA && p1 == 0x00 && p2 == 0x6E;
-	}
-
-	protected static boolean isWrongLength(byte[] response) {
-		return response.length == 2 && (response[0] & 0xFF) == 0x67 && response[1] == 0x00;
 	}
 
 	public static boolean isSuccess(byte[] response) {
