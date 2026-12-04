@@ -35,7 +35,12 @@ public class Mts7TlvPrettyPrinter {
 				tags.put(key, description);
 			}
 
-			INSTANCE = TlvPrettyPrinter.newBuilder().withStrings(strings).withTags(tags).build();
+			// MTS7 data is ISO/IEC 7816-4 data, where 'FF' is padding (section 5.2.2), as the verifier reads it
+			INSTANCE = TlvPrettyPrinter.newBuilder()
+					.withStrings(strings)
+					.withTags(tags)
+					.withPaddingFF(true)
+					.build();
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
