@@ -5,6 +5,7 @@ import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStri
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ public class EmulatedMts7CardStateTest {
 	private static final byte[] GET_NEXT_DATA = hexStringToByteArray("00CC7F2100");
 	private static final byte[] GET_NEXT_DATA_EXTENDED_LENGTH = hexStringToByteArray("00CC7F21000000");
 	private static final byte[] GET_RESPONSE = hexStringToByteArray("00C0000000");
+	private static final byte[] GET_NEXT_DATA_WITH_LE_OF_SIXTEEN = hexStringToByteArray("00CC7F2110");
 	private static final byte[] INTERNAL_AUTHENTICATE = hexStringToByteArray("0088000020" + "0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20" + "00");
 
 	// as a reader does not send them
@@ -562,6 +564,103 @@ public class EmulatedMts7CardStateTest {
 		card.read();
 
 		assertThat(card).hasStoppedTheReader();
+	}
+
+	// Le: at most Le bytes are returned (ISO/IEC 7816-4), or as a card on a reader did, as much as to an Le of 00
+
+	@Test
+	public void testGetNextDataWithAnLeOfSixteen() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(GET_NEXT_DATA_WITH_LE_OF_SIXTEEN);
+
+		assertThat(response).hasSize(16 + 2);
+		assertThat(response).startsWith(Arrays.copyOf(mtb, 16));
+		assertThat(response[16]).isEqualTo((byte) 0x61);
+	}
+
+	@Test
+	public void testGetNextDataWithAnLeOfSixteenWhichIsIgnored() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withLeIgnored(true)
+				.build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		int length = Math.min(mtb.length, 256);
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(GET_NEXT_DATA_WITH_LE_OF_SIXTEEN);
+
+		assertThat(length).isGreaterThan(16);
+		assertThat(response).hasSize(length + 2);
+		assertThat(response).startsWith(Arrays.copyOf(mtb, length));
+	}
+
+	@Test
+	public void testGetNextDataInExtendedLengthWithAnLeOfSixteenWhichIsIgnored() throws Exception {
+		// all of the MTB, which is less than the maximum response length of the card
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withLeIgnored(true)
+				.build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("00CC7F21000010"));
+
+		assertThat(mtb.length).isLessThan(card.getResources().getMaximumResponseLength());
+		assertThat(response).hasSize(mtb.length + 2);
+		assertThat(response).startsWith(mtb);
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	@Test
+	public void testGetResponseWithAnLeOfOneWhichIsIgnored() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(200)
+				.withLeIgnored(true)
+				.build();
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		card.transceive(SELECT);
+		card.transceive(GET_NEXT_DATA);
+
+		byte[] response = card.transceive(hexStringToByteArray("00C0000001"));
+
+		assertThat(mtb.length).isBetween(202, 400);
+		assertThat(response).hasSize(mtb.length - 200 + 2);
+		assertThat(response).startsWith(Arrays.copyOfRange(mtb, 200, mtb.length));
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	@Test
+	public void testGetNextDataWithoutLeIsAnsweredTheSameWhenLeIsIgnored() throws Exception {
+		// not seen from a card on a reader, so not changed
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		EmulatedMts7Card ignoring = EmulatedMts7Card.newBuilder(issuer)
+				.withLeIgnored(true)
+				.build();
+		card.transceive(SELECT);
+		ignoring.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("00CC7F21"));
+		byte[] ignoringResponse = ignoring.transceive(hexStringToByteArray("00CC7F21"));
+
+		assertThat(ignoringResponse).hasSize(2);
+		assertThat(ignoringResponse[0]).isEqualTo(response[0]);
+	}
+
+	@Test
+	public void testReadOfACardWhichIgnoresLe() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(200)
+				.withLeIgnored(true)
+				.build();
+
+		card.read();
+
+		assertThat(card).hasResponsesWithinLengths();
 	}
 
 }

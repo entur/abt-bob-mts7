@@ -105,7 +105,7 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 
 	/**
 	 * No response of the card has more data than its command asked for (Le), or than the card says that a response may have, in its application-related
-	 * data.
+	 * data. For a card which ignores Le, what a command asked for is what the form of the command has room for: 256 bytes in short length.
 	 *
 	 * @return this
 	 */
@@ -120,7 +120,12 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 
 			int ne;
 			try {
-				ne = new CommandAPDU(command).getNe();
+				CommandAPDU apdu = new CommandAPDU(command);
+				ne = apdu.getNe();
+				if (actual.getResources().isLeIgnored() && ne > 0) {
+					// the card answers as to an Le of 00
+					ne = apdu.isExtendedLength() ? 65536 : 256;
+				}
 			} catch (IllegalArgumentException e) {
 				// a malformed command, which the card rejected without data
 				ne = 0;

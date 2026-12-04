@@ -55,6 +55,8 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * <li>INTERNAL AUTHENTICATE with a challenge which is not 32 bytes is answered with 6700, and nothing is signed.</li>
  * <li>GET RESPONSE after a command which nothing is left of (SELECT of another name, GET NEXT DATA with no next) is answered with 6F00.</li>
  * </ul>
+ * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: a response has at most the Le bytes which its
+ * command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with {@linkplain Builder#withLeIgnored(boolean)}.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -404,6 +406,21 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		public Builder withMaximumResponseLength(int maximumResponseLength) {
 			resources.withMaximumResponseLength(maximumResponseLength);
+			return this;
+		}
+
+		/**
+		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
+		 * requires the commands of), which is the default here. A card on a reader did not look at the value of Le: it returned 256 bytes of its MTB to GET
+		 * NEXT DATA with an Le of 16, and said that there is more (61xx).
+		 *
+		 * @param leIgnored true if the card returns as much of the MTB as it does to an Le of 00, whatever Le a command has: at most the maximum response
+		 *                  length, and at most 256 bytes to a command in short length. A command without Le is answered as before.
+		 * @return this builder
+		 */
+
+		public Builder withLeIgnored(boolean leIgnored) {
+			resources.withLeIgnored(leIgnored);
 			return this;
 		}
 
