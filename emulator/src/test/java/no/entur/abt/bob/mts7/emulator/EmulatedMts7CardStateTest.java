@@ -404,6 +404,41 @@ public class EmulatedMts7CardStateTest {
 	}
 
 	@Test
+	public void testLostInTheMiddleOfMobileTicketBundleInParts() throws Exception {
+		// with extended length, but in parts of 50 bytes: the card is lost at the second GET RESPONSE which the reader sends
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2).inParts(50))
+				.build();
+
+		assertThatThrownBy(() -> card.read()).hasMessageContaining(EmulatedMts7Card.LOST_MESSAGE);
+		// select, get next data and a get response were answered, and the second get response was not
+		assertThat(card.getCommands()).hasSize(4);
+		assertThat(card.getResponses()).hasSize(3);
+	}
+
+	@Test
+	public void testInPartsAndLostInTheMiddleOfMobileTicketBundle() throws Exception {
+		// chosen the other way around
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(50).lostInTheMiddle(2))
+				.build();
+
+		assertThatThrownBy(() -> card.read()).hasMessageContaining(EmulatedMts7Card.LOST_MESSAGE);
+		assertThat(card.getCommands()).hasSize(4);
+		assertThat(card.getResponses()).hasSize(3);
+	}
+
+	@Test
+	public void testLostInTheMiddleOfMobileTicketBundleInPartsWhichAreReturnedBeforeTheCardIsLost() throws Exception {
+		// in two or three parts, so there is no hundredth GET RESPONSE
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(100).inParts(200))
+				.build();
+
+		assertThatThrownBy(() -> card.read()).isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	public void testCardWhichWasNotReadHasNotStoppedTheReader() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
