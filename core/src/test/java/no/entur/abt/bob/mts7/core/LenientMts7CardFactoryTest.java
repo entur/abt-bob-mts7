@@ -4,8 +4,13 @@ import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.asser
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -157,6 +162,87 @@ public class LenientMts7CardFactoryTest {
 		byte[] payload = new byte[response.length - 2];
 		System.arraycopy(response, 0, payload, 0, payload.length);
 		return payload;
+	}
+
+	// from the exchanges with the card, as far as they go, which LenientMts7ApduPayloadsFactory of these tests sorts out
+
+	@Test
+	public void testExchanges() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.build();
+		Mts7ApduExchanges exchanges = card.read();
+
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		assertThat(details)
+				.hasVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
+	}
+
+	@Test
+	public void testExchangesWithoutInternalAuthenticate() throws Exception {
+		// the card was read up to its signature, which the other factories reject as missing commands
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.build();
+		List<Mts7ApduExchange> read = card.read().getExchanges();
+		// select application and the MTB, in one response each
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(read.get(0).getCommand(), read.get(0).getResponse())
+				.withExchange(read.get(1).getCommand(), read.get(1).getResponse())
+				.build();
+
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		assertEquals(3, read.size());
+		assertThrows(ReaderMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(exchanges));
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
+		assertArrayEquals(card.getResources().getThumbprint(), details.getThumbprint());
+	}
+
+	@Test
+	public void testExchangesOfSelectApplicationOnly() throws Exception {
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withSerial(0x175F96B61DL)
+				.build();
+		List<Mts7ApduExchange> read = card.read().getExchanges();
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(read.get(0).getCommand(), read.get(0).getResponse())
+				.build();
+
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
+		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
+		assertNull(details.getThumbprint());
+	}
+
+	@Test
+	public void testNoExchanges() throws Exception {
+		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(null);
+
+		Mts7Card details = new LenientMts7CardFactory().create(payloads);
+
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
+		assertNull(details.getSerial());
 	}
 
 }

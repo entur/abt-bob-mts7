@@ -252,7 +252,7 @@ To store the participant metadata, keep the JWS and verify it again when it is l
 ### Offline
 
  * Like above, just don't post anything to the server.
- * Or read the card first and process it afterwards: `Mts7ApduPayloadsFactory` sorts out the responses of the exchanges, and `VerifyMts7CardFactory` verifies the card (`VerifyKeyPairMts7CardFactory` if there are no public keys; built with `newBuilder().withTrustUnknownRootKeys(true)`, a card whose issuer key is not among the public keys is verified like that, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)). For the details of a card which cannot be verified, `LenientMts7ApduPayloadsFactory` and `LenientMts7CardFactory` extract as much as they can, also from a partial read, instead of rejecting it; nothing which they return can be trusted.
+ * Or read the card first and process it afterwards: `Mts7ApduPayloadsFactory` sorts out the responses of the exchanges, and `VerifyMts7CardFactory` verifies the card (`VerifyKeyPairMts7CardFactory` if there are no public keys; built with `newBuilder().withTrustUnknownRootKeys(true)`, a card whose issuer key is not among the public keys is verified like that, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)). For the details of a card which cannot be verified, `LenientMts7CardFactory` extracts as much as it can from the payloads which there are, instead of rejecting the card; nothing which it returns can be trusted. `Mts7ApduPayloadsFactory` rejects exchanges which are not complete, so for a partial read the payloads are set on a `Mts7ApduPayloads` by the caller (the tests of `core` have a `LenientMts7ApduPayloadsFactory` which does that).
 
 <details>
   <summary>Code example</summary>
