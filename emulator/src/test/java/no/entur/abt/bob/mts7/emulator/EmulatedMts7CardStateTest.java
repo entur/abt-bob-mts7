@@ -380,10 +380,54 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testSelectWithExtendedLengthAfterSelect() throws Exception {
+		// the application, which is selected, says that the length is wrong
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+
+		byte[] response = card.transceive(hexStringToByteArray("00A40400" + "000006" + "A00000078101" + "0000"));
+
+		assertThat(response).isEqualTo(WRONG_LENGTH);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataAfterSelectAndSelectWithExtendedLength() throws Exception {
 		// what was selected still is
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		card.transceive(SELECT);
 		card.transceive(hexStringToByteArray("00A40400" + "000006" + "A00000078101" + "0000"));
+
+		byte[] response = card.transceive(GET_APPLICATION_RELATED_DATA);
+
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataAfterSelectAndSelectOfANameWhichIsTooLong() throws Exception {
+		// what was selected still is
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		card.transceive(hexStringToByteArray("00A4040011A0000007810101000A0000175F96B61D0000"));
+
+		byte[] response = card.transceive(GET_APPLICATION_RELATED_DATA);
+
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	@Test
+	public void testCommandOfAnotherClassWithoutSelect() throws Exception {
+		// answered as the command of the class of the application is: the class is not looked at
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		byte[] response = card.transceive(hexStringToByteArray("80CA006E00"));
+
+		assertThat(response).isEqualTo(hexStringToByteArray("6A88"));
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataAfterCommandOfAnotherClass() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		card.transceive(SELECT);
+		card.transceive(hexStringToByteArray("80CA006E00"));
 
 		byte[] response = card.transceive(GET_APPLICATION_RELATED_DATA);
 

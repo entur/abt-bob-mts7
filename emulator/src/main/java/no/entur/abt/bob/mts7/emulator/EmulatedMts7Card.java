@@ -596,8 +596,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		// what the card does when it is asked for something which a reader does not ask for is what a card on a reader did (see the class documentation)
-		if (apdu.getCLA() != 0x00) {
-			// the card has its commands in the interindustry class only
+		if (selected && apdu.getCLA() != 0x00) {
+			// the application has its commands in the interindustry class only. Before it is selected, the class is not looked at
 			handler = null;
 			return StatusWords.INSTRUCTION_NOT_SUPPORTED;
 		}
@@ -615,8 +615,13 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 				// longer than an application identifier
 				return StatusWords.WRONG_LENGTH;
 			}
-			if (apdu.isExtendedLength() || !isApplication(apdu)) {
-				// what was selected still is. Extended length is for the data which the card returns only: a select with it finds nothing
+			if (apdu.isExtendedLength()) {
+				// Extended length is for the data which the card returns only. The application, once it is selected, says that the length is wrong;
+				// before that, nothing is found. What was selected still is.
+				return selected ? StatusWords.WRONG_LENGTH : StatusWords.FILE_NOT_FOUND;
+			}
+			if (!isApplication(apdu)) {
+				// what was selected still is
 				// what was selected still is
 				return StatusWords.FILE_NOT_FOUND;
 			}
