@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigInteger;
 import java.security.KeyPair;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
@@ -503,8 +504,8 @@ public class EmulatedMts7CardTest {
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
 		assertThat(backend).isVerified()
-				.hasNotBefore("20200101T000000Z")
-				.hasExpires("20201231T235959Z");
+				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
+				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
 	}
 
 	@Test
@@ -517,8 +518,8 @@ public class EmulatedMts7CardTest {
 		Mts7Card device = verifiers.verifyOnDevice(card);
 
 		assertThat(device).isVerified()
-				.hasNotBefore("20200101T000000Z")
-				.hasExpires("20201231T235959Z");
+				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
+				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
 	}
 
 	@Test
@@ -530,8 +531,40 @@ public class EmulatedMts7CardTest {
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
 		assertThat(backend).isVerified()
-				.hasNotBefore("29990101T000000Z")
+				.hasNotBefore(Instant.parse("2999-01-01T00:00:00Z"))
 				.hasExpires(null);
+	}
+
+	@Test
+	public void testCertificateWhichExpiresAtATimeWithAnOffsetAndAFraction() throws Exception {
+		// the timestamps need not be in UTC, and may have a fraction of a second (MTS8 section 2.2)
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("20301231T235959.5+0100")
+				.build();
+
+		Mts7Card backend = verifiers.verifyOnBackend(card);
+
+		assertThat(backend).isVerified()
+				.hasExpires(Instant.parse("2030-12-31T22:59:59.500Z"));
+	}
+
+	@Test
+	public void testCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
+		// signed by the issuer, but it cannot be told when the certificate expires
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("2030-12-31")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
+	}
+
+	@Test
+	public void testCertificateWhichIsValidFromSomethingWhichIsNotATimestamp() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("tomorrow")
+				.build();
+
+		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
@@ -548,7 +581,7 @@ public class EmulatedMts7CardTest {
 		assertThat(verified).isVerifiedWithoutTrustChain()
 				.hasIssuerIdentifier("10")
 				.hasIssuerKeyIdentifier("10:1")
-				.hasExpires("20301231T235959Z");
+				.hasExpires(Instant.parse("2030-12-31T23:59:59Z"));
 	}
 
 	// the application identifier is not signed, so its participant identifier must be the issuer of the certificate, which is

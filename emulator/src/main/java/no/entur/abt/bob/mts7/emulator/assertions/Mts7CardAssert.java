@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.emulator.assertions;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -152,11 +153,11 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 	/**
 	 * From when the certificate of the card is valid (nbf), as the verifier read it.
 	 *
-	 * @param notBefore the expected time, as in the certificate, or null if the certificate does not say
+	 * @param notBefore the expected time, or null if the certificate does not say
 	 * @return this
 	 */
 
-	public Mts7CardAssert hasNotBefore(String notBefore) {
+	public Mts7CardAssert hasNotBefore(Instant notBefore) {
 		isNotNull();
 		if (!Objects.equals(notBefore, actual.getNotBefore())) {
 			failWithMessage("Expected a certificate which is valid from %s, but it was %s", notBefore, actual.getNotBefore());
@@ -167,11 +168,11 @@ public class Mts7CardAssert extends AbstractAssert<Mts7CardAssert, Mts7Card> {
 	/**
 	 * When the certificate of the card expires (exp), as the verifier read it.
 	 *
-	 * @param expires the expected time, as in the certificate, or null if the certificate does not say
+	 * @param expires the expected time, or null if the certificate does not say
 	 * @return this
 	 */
 
-	public Mts7CardAssert hasExpires(String expires) {
+	public Mts7CardAssert hasExpires(Instant expires) {
 		isNotNull();
 		if (!Objects.equals(expires, actual.getExpires())) {
 			failWithMessage("Expected a certificate which expires at %s, but it was %s", expires, actual.getExpires());

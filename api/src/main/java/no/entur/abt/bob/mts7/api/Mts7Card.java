@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.api;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -23,8 +24,8 @@ public class Mts7Card {
 	// from the certificate of the card (the Issuer Signature Protected Header)
 	private String issuerIdentifier;
 	private String issuerKeyIdentifier;
-	private String notBefore;
-	private String expires;
+	private Instant notBefore;
+	private Instant expires;
 
 	public Mts7Card() {
 	}
@@ -199,34 +200,34 @@ public class Mts7Card {
 	}
 
 	/**
-	 * From when the certificate of the card is valid (<code>nbf</code> in the Issuer Signature Protected Header, MTS1), as it is in the certificate, for
-	 * example <code>20230616T110236Z</code>. This library does not check it against the time: a card whose certificate is not valid yet is verified like any
-	 * other, so check it if that matters. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 * From when the certificate of the card is valid (<code>nbf</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject
+	 * the card before this time (MTS1), but this library does not check it against the time: a card whose certificate is not valid yet is verified like any
+	 * other, so check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
 	 *
 	 * @return the time from which the certificate is valid, or null if the certificate does not say, or was not read
 	 */
 
-	public String getNotBefore() {
+	public Instant getNotBefore() {
 		return notBefore;
 	}
 
-	public void setNotBefore(String notBefore) {
+	public void setNotBefore(Instant notBefore) {
 		this.notBefore = notBefore;
 	}
 
 	/**
-	 * When the certificate of the card expires (<code>exp</code> in the Issuer Signature Protected Header, MTS1), as it is in the certificate, for example
-	 * <code>20301231T235959Z</code>. This library does not check it against the time: a card whose certificate has expired is verified like any other, so check
-	 * it if that matters. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
+	 * When the certificate of the card expires (<code>exp</code> in the Issuer Signature Protected Header, MTS1 section 2.4). A validator MUST reject the
+	 * card after this time (MTS1), but this library does not check it against the time: a card whose certificate has expired is verified like any other, so
+	 * check it. See {@linkplain #getIssuerIdentifier()} for when it can be trusted.
 	 *
 	 * @return the time at which the certificate expires, or null if the certificate does not say, or was not read
 	 */
 
-	public String getExpires() {
+	public Instant getExpires() {
 		return expires;
 	}
 
-	public void setExpires(String expires) {
+	public void setExpires(Instant expires) {
 		this.expires = expires;
 	}
 

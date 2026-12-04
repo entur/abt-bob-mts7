@@ -142,7 +142,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code>; by default the certificate does not say
+		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate does not say. It need
+		 *                  not be a timestamp.
 		 * @return this builder
 		 */
 
@@ -152,7 +153,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code>; by default the certificate does not say
+		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not say. It need not
+		 *                be a timestamp.
 		 * @return this builder
 		 */
 
