@@ -42,8 +42,12 @@ public class ResponseApduStatusCodesTest {
 
 	@Test
 	public void testSecureMessagingCodesAsInIso7816() {
-		// MTS7 table 7 has these two among the errors of 69xx, as 62 87 and 62 88, where ISO/IEC 7816-4 has them as 69 87 and 69 88, which is what a
-		// card answers. Both are known.
+		// MTS7 table 7 has these two among the errors of 69xx, between 69 85 and 6A 80, as 62 87 and 62 88, where ISO/IEC 7816-4 has them as 69 87 and
+		// 69 88, which is what a card answers. Both are known.
+		//
+		// Checked against the status bytes of the OpenPGP card specification 3.4.1 (section 7.9), a card application on ISO/IEC 7816-4 whose table
+		// MTS7 table 7 follows closely, in its rows and in its wording: "69 87 Expected secure messaging DOs missing (e. g. SM-key)" and "69 88 SM data
+		// objects incorrect (e. g. wrong TLV-structure in command data)". It has no 62 87 or 62 88.
 		assertEquals("Expected Secure Messaging DOs missing (keys, etc)", code(0x69, 0x87));
 		assertEquals("Secure Messaging DOs incorrect", code(0x69, 0x88));
 	}

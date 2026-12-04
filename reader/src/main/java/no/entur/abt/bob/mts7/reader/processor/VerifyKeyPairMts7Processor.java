@@ -11,6 +11,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
@@ -41,9 +42,26 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 	protected final Mts7CardEnricher enricher;
 
 	protected final ThumbprintFactory thumbprintFactory;
+	protected final RevokedCards revokedCards;
 
 	public VerifyKeyPairMts7Processor(IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory,
 			Executor executor) {
+		this(factory, enricher, cborMapper, thumbprintFactory, executor, null);
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @param factory           factory for the public key of the card
+	 * @param enricher          card enricher
+	 * @param cborMapper        CBOR mapper
+	 * @param thumbprintFactory thumbprint factory
+	 * @param executor          executor for the processor
+	 * @param revokedCards      the cards which are revoked, or null if no card is
+	 */
+
+	public VerifyKeyPairMts7Processor(IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory,
+			Executor executor, RevokedCards revokedCards) {
 		super(executor);
 
 		this.iccSignatureFactory = factory;
@@ -52,6 +70,7 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.enricher = enricher;
 		this.thumbprintFactory = thumbprintFactory;
+		this.revokedCards = revokedCards;
 	}
 
 	@Override
@@ -103,6 +122,7 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		byte[] thumbprint = thumbprintFactory.create(header);
 		updateResult(card -> card.setThumbprint(thumbprint));
+		VerifyMts7CardFactory.checkNotRevoked(revokedCards, thumbprint);
 		updateResult(card -> VerifyMts7CardFactory.setCertificate(card, header));
 
 		LOGGER.info("Processed 'get (next) data' response");
