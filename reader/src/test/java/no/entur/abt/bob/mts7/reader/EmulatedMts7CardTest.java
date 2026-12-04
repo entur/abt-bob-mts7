@@ -1083,6 +1083,37 @@ public class EmulatedMts7CardTest {
 		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
 	}
 
+	// a card which answers as the card of Samtrafiken on a reader did
+
+	@Test
+	public void testSamtrafikenCardOnTheBackend() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asSamtrafikenCard()
+				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.build();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
+	public void testSamtrafikenCardWithAProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asSamtrafikenCard()
+				.build();
+		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(verifiers.getExecutor())
+				.build();
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
+
+		assertThat(verified).isVerified();
+	}
+
 	// more certificates which the other tests do not have
 
 	@Test

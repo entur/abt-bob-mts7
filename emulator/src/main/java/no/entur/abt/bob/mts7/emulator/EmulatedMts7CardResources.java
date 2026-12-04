@@ -414,6 +414,28 @@ public class EmulatedMts7CardResources {
 			return this;
 		}
 
+		/**
+		 * A card which answers as a card of Samtrafiken on a reader did (one card, with an EC key, ATR 3B 89 80 01 80 57 00 00 17 5F 96 B6 1D AA, in December
+		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
+		 * <ul>
+		 * <li>It accepts extended length for GET (NEXT) DATA and GET RESPONSE, but returns at most 256 bytes of data in a response, and the rest with response
+		 * chaining, as {@linkplain #withMaximumResponseLength(int)} of 256. Its application-related data says so: a command of at most 261 bytes, and a
+		 * response of at most 258.</li>
+		 * <li>It does not look at Le, as {@linkplain #withLeIgnored(boolean)}.</li>
+		 * </ul>
+		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
+		 * {@linkplain EmulatedMts7Card}). The key pair, the certificate and the serial are still those of the emulated card.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder asSamtrafikenCard() {
+			this.extendedLength = true;
+			this.maximumResponseLength = 256;
+			this.leIgnored = true;
+			return this;
+		}
+
 		public EmulatedMts7CardResources build() {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
 
