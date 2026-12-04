@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLength;
 import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
 import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
 
@@ -345,8 +346,8 @@ public class Mts7ApduPayloadsFactory {
 	 * An exchange is added to the chain only if it is what the response before it called for:
 	 * <ul>
 	 * <li>after 61xx (there is more): GET RESPONSE,</li>
-	 * <li>after 6Cxx (wrong Le), or 6700 (wrong length) to lengths which the card need not accept (see {@linkplain #isAgain(byte[], byte[])}): the same command
-	 * again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET RESPONSE sent again.</li>
+	 * <li>after 6Cxx (wrong Le), 6700 (wrong length), or any error to select application in extended length (see {@linkplain #isAgain(byte[], byte[])}): the
+	 * same command again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET RESPONSE sent again.</li>
 	 * </ul>
 	 * Anything else starts a new chain. So a chain ends either complete, when the card called for nothing more, or where the reader did not send what the card
 	 * called for; {@linkplain #checkChain(Chain, boolean)} tells the two apart, and decides who is to blame for the latter.
@@ -518,7 +519,7 @@ public class Mts7ApduPayloadsFactory {
 			}
 			// the card asked for the command again, but the reader did not send it
 			return new InsufficientCardCommandsException(
-					"Command not sent again with other lengths, which the card asked for with status word " + toStatusWord(last.getResponse()),
+					"Command not sent again with other lengths, after the card rejected it with status word " + toStatusWord(last.getResponse()),
 					last.getCommand(), last.getResponse());
 		}
 		// complete
@@ -530,6 +531,11 @@ public class Mts7ApduPayloadsFactory {
 	 * These are checking errors, so the card did not execute the command, and a reader may send it again with other lengths. If it does, and the card then
 	 * responds, the rejection is not held against anyone. If the rejection is the last of it, who is to blame depends on whether the card had to accept the
 	 * lengths (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}), which {@linkplain #checkChain(Chain, boolean)} decides.
+	 * <p>
+	 * Select application in extended length is rejected with other status words too. Extended length is optional (MTS7 section 3.1.4), and whether a card
+	 * supports it is not known before its application is selected, so a card need not make anything of such a command: it may not find the application
+	 * identifier in it, and answer that the application is not found (6A82), as a card on a reader did. Any error (SW1 from 64 to 6F) to it is therefore
+	 * the card rejecting the lengths. A warning (62xx or 63xx) is not: the card then did make out the command, and the response is about the application.
 	 *
 	 * @param command  the command
 	 * @param response the response to it
@@ -540,7 +546,20 @@ public class Mts7ApduPayloadsFactory {
 		if (response.length != 2) {
 			return false;
 		}
-		return (response[0] & 0xFF) == 0x6C || isWrongLength(response);
+		if ((response[0] & 0xFF) == 0x6C || isWrongLength(response)) {
+			return true;
+		}
+		return isError(response) && command.length >= 4 && isSelectApplication(command) && isExtendedLength(command);
+	}
+
+	/**
+	 * @return whether a response of a status word only is an error: an execution error (SW1 64, 65 or 66) or a checking error (SW1 from 67 to 6F), and not
+	 *         success, more (61xx) or a warning (62xx or 63xx) (ISO/IEC 7816-4 section 5.6)
+	 */
+
+	protected static boolean isError(byte[] response) {
+		int sw1 = response[0] & 0xFF;
+		return sw1 >= 0x64 && sw1 <= 0x6F;
 	}
 
 	/**
