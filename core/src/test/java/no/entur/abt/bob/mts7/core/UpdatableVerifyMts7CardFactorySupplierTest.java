@@ -63,6 +63,32 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	}
 
 	@Test
+	public void testSignatureConstraintOfAKeyIsKept() throws Exception {
+		// a key for tickets only (bob_sc), which is not for the certificate of a card
+		MtbJwkPublic ticketKey = mtbKey(key("ten:1")).bobSc(MtbJwkPublic.BobScEnum.TICKET);
+		MtbJwkPublic cardKey = mtbKey(key("ten:2")).bobSc(MtbJwkPublic.BobScEnum.ID);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+
+		supplier.update(Arrays.asList(participant(10, "Ten", ticketKey, cardKey)));
+
+		assertTrue(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
+		assertFalse(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:2").isTicketsOnly());
+	}
+
+	@Test
+	public void testKeyWhichGetsASignatureConstraintIsUpdated() throws Exception {
+		// the same key, which the issuer then says is for tickets only
+		ECKey key = key("ten:1");
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		supplier.update(Arrays.asList(participant(10, "Ten", mtbKey(key))));
+		assertFalse(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
+
+		supplier.update(Arrays.asList(participant(10, "Ten", mtbKey(key).bobSc(MtbJwkPublic.BobScEnum.TICKET))));
+
+		assertTrue(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
+	}
+
+	@Test
 	public void testSetWithoutKeysIsRefusedAndTheKeysInUseAreKept() {
 		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
 		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"))));
