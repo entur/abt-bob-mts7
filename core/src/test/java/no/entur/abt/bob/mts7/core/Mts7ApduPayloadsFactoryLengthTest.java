@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -188,6 +190,56 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 				.build();
 
 		assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testRejectedSelectOfAnotherApplicationIsNotSelectApplicationSentAgain() {
+		// the first command is not select of the application, whatever follows it
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810200"), WRONG_LENGTH)
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(ReaderMts7Exception.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testSelectApplicationRejectedWithShortLeAndThenWithExtendedLeIsCardProblem() {
+		// the reader went on to an extended Le, which the card may reject, after the card had rejected what it must accept
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, WRONG_LENGTH)
+				.withExchange(ByteArrayHexStringConverter.hexStringToByteArray("00A40400000006A000000781010000"), WRONG_LENGTH)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testMobileTicketBundleRejectedWithShortLeAndThenWithExtendedLeIsCardProblem() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_SHORT_COMMAND, WRONG_LENGTH)
+				.withExchange(GET_NEXT_DATA_COMMAND, WRONG_LENGTH)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(InvalidCardMts7Exception.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testMobileTicketBundleRejectedWithExtendedLeOnlyIsReaderProblem() {
+		// the reader did not go on to the short Le, which the card must accept
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, WRONG_LENGTH)
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(ReaderMts7Exception.class, () -> factory.createCard(exchanges));
 	}
 
 	@Test

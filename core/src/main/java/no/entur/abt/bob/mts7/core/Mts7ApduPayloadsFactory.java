@@ -5,6 +5,7 @@ import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
@@ -487,8 +488,21 @@ public class Mts7ApduPayloadsFactory {
 			return new InsufficientCardCommandsException(last.getCommand(), last.getResponse());
 		}
 		if (isAgain(last.getCommand(), last.getResponse())) {
-			// whether the card rejected lengths which every card must accept, so that there are no other lengths to send the command with
-			boolean noOtherLengths = isWrongLength(last.getResponse()) && mustBeAccepted(last.getCommand());
+			// Whether the card rejected lengths which every card must accept, so that there are no other lengths to send the command with: the last
+			// time the command was sent, or a time before it, if the card rejected the command every time since. A reader which goes on to other
+			// lengths after that has not made anything worse.
+			boolean noOtherLengths = false;
+			List<Mts7ApduExchange> exchanges = chain.getExchanges();
+			for (int i = exchanges.size() - 1; i >= 0; i--) {
+				Mts7ApduExchange exchange = exchanges.get(i);
+				if (!isAgain(exchange.getCommand(), exchange.getResponse()) || !isSameCommand(exchange.getCommand(), last.getCommand())) {
+					break;
+				}
+				if (isWrongLength(exchange.getResponse()) && mustBeAccepted(exchange.getCommand())) {
+					noOtherLengths = true;
+					break;
+				}
+			}
 			if (noOtherLengths && !noLengthsLeft && !isResponseCommand(last.getCommand())) {
 				// select application itself: complete, and the caller finds that the application is not selected
 				return null;
@@ -530,14 +544,23 @@ public class Mts7ApduPayloadsFactory {
 	}
 
 	/**
-	 * Whether a command is the same as another one, apart from its lengths: the same header, or GET DATA and GET NEXT DATA of an MTB.
+	 * Whether a command is the same as another one, apart from its lengths: the same header and the same data, or GET DATA and GET NEXT DATA of an MTB. A
+	 * command with other data is another command, such as select of another application.
 	 */
 
 	protected static boolean isSameCommand(byte[] command, byte[] other) {
 		if ((isGetDataCommand(command) || isGetNextDataCommand(command)) && (isGetDataCommand(other) || isGetNextDataCommand(other))) {
 			return true;
 		}
-		return command[0] == other[0] && command[1] == other[1] && command[2] == other[2] && command[3] == other[3];
+		if (command[0] != other[0] || command[1] != other[1] || command[2] != other[2] || command[3] != other[3]) {
+			return false;
+		}
+		try {
+			return Arrays.equals(new CommandAPDU(command).getData(), new CommandAPDU(other).getData());
+		} catch (RuntimeException e) {
+			// a malformed command, whose data cannot be told from its lengths
+			return Arrays.equals(command, other);
+		}
 	}
 
 	protected static String toStatusWord(byte[] response) {
