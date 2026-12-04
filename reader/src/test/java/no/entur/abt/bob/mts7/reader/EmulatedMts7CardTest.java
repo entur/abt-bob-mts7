@@ -1027,6 +1027,62 @@ public class EmulatedMts7CardTest {
 		assertThatRead(() -> supplier.getVerifyMts7CardFactory().create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
 	}
 
+	@Test
+	public void testRevokedCardOnTheBackendWithTheKeyPairOnly() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(null, thumbprint -> Arrays.equals(thumbprint, revoked));
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testRevokedCardWithAProcessorWithTheKeyPairOnly() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(null, verifiers.getExecutor(),
+				thumbprint -> Arrays.equals(thumbprint, revoked));
+
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0))
+				.blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
+	}
+
+	@Test
+	public void testCardWhichIsNotRevokedOnTheBackendWithTheKeyPairOnly() throws Exception {
+		// another card of the same issuer is revoked
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getThumbprint();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(null, thumbprint -> Arrays.equals(thumbprint, revoked));
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).hasVerifiedKeyPair();
+	}
+
+	@Test
+	public void testCardWhichIsNotRevokedWithAProcessorWithTheKeyPairOnly() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
+		byte[] revoked = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getThumbprint();
+		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(null, verifiers.getExecutor(),
+				thumbprint -> Arrays.equals(thumbprint, revoked));
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
+
+		assertThat(verified).hasVerifiedKeyPair();
+	}
+
+	@Test
+	public void testRevokedCardWhichIsSignedBySomeoneElseWithTheKeyPairOnly() throws Exception {
+		// the certificate is not verified, so the card is the revoked one for as long as it has its private key
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withSigner(ecIssuer.impostor())
+				.build();
+		byte[] revoked = card.getResources().getThumbprint();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(null, thumbprint -> Arrays.equals(thumbprint, revoked));
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
+	}
+
 	// more certificates which the other tests do not have
 
 	@Test
