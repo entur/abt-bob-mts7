@@ -64,7 +64,9 @@ VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 	.build();
 ```
 
-The token identifier is the thumbprint of the public key of the card (MTS1, section 2.4), 16 bytes. A card which is revoked is rejected with `RevokedCardInvalidCardMts7Exception` (the card is to blame), after the issuer signature of its certificate is verified. `VerifyTrustChainMts7ProcessorFactory` and `UpdatableVerifyMts7CardFactorySupplier` have the same option on their builders. Without it, no card is revoked. The factories which verify the key pair only do not have it.
+The token identifier is the thumbprint of the public key of the card (MTS1, section 2.4), 16 bytes. A card which is revoked is rejected with `RevokedCardInvalidCardMts7Exception` (the card is to blame), after the issuer signature of its certificate is verified. `VerifyTrustChainMts7ProcessorFactory` and `UpdatableVerifyMts7CardFactorySupplier` have the same option on their builders. Without it, no card is revoked.
+
+The factories which verify the key pair only (`VerifyKeyPairMts7CardFactory`, `VerifyKeyPairMts7ProcessorFactory`) take a `RevokedCards` in their constructors. They do not verify the certificate of the card, so there the token identifier is the one which the card states: a card which has the private key of a revoked card is rejected, as it is that card or a copy of it, but nothing says who issued it.
 
 `RevokedCards` is asked for every card, while the card is on the reader, so it answers from what it has at hand, and is thread safe.
 

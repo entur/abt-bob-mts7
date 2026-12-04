@@ -13,6 +13,7 @@ import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
@@ -44,6 +45,7 @@ public class VerifyKeyPairMts7CardFactory {
 	protected final CBORMapper cborMapper;
 	protected final MobileTicketBundleParser mobileTicketBundleParser;
 	protected final ThumbprintFactory thumbprintFactory;
+	protected final RevokedCards revokedCards;
 
 	public VerifyKeyPairMts7CardFactory() throws NoSuchAlgorithmException {
 		this((Provider) null);
@@ -57,7 +59,21 @@ public class VerifyKeyPairMts7CardFactory {
 	 */
 
 	public VerifyKeyPairMts7CardFactory(Provider provider) throws NoSuchAlgorithmException {
-		this(new IccPublicKeyFactory(provider), new Mts7CardEnricher(), new CBORMapper(), new ThumbprintFactory(provider));
+		this(provider, null);
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @param provider     security provider (for signatures and digests), or null for the default
+	 * @param revokedCards the cards which are revoked, or null if no card is. A card which is revoked is rejected with
+	 *                     {@linkplain RevokedCardInvalidCardMts7Exception}. The certificate of the card is not verified here, so the token identifier which
+	 *                     is checked is the one which the card states, and has the private key for.
+	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
+	 */
+
+	public VerifyKeyPairMts7CardFactory(Provider provider, RevokedCards revokedCards) throws NoSuchAlgorithmException {
+		this(new IccPublicKeyFactory(provider), new Mts7CardEnricher(), new CBORMapper(), new ThumbprintFactory(provider), revokedCards);
 	}
 
 	/**
@@ -71,11 +87,27 @@ public class VerifyKeyPairMts7CardFactory {
 
 	public VerifyKeyPairMts7CardFactory(IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper,
 			ThumbprintFactory thumbprintFactory) {
+		this(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, null);
+	}
+
+	/**
+	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
+	 *
+	 * @param iccPublicKeyFactory factory for the public key of the card
+	 * @param enricher            card enricher
+	 * @param cborMapper          CBOR mapper
+	 * @param thumbprintFactory   thumbprint factory
+	 * @param revokedCards        the cards which are revoked, or null if no card is
+	 */
+
+	public VerifyKeyPairMts7CardFactory(IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper,
+			ThumbprintFactory thumbprintFactory, RevokedCards revokedCards) {
 		this.iccPublicKeyFactory = iccPublicKeyFactory;
 		this.enricher = enricher;
 		this.cborMapper = cborMapper;
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
+		this.revokedCards = revokedCards;
 	}
 
 	/**
@@ -104,6 +136,7 @@ public class VerifyKeyPairMts7CardFactory {
 	 * @return the verified card
 	 * @throws KeyPairInvalidCardMts7Exception            if the card did not prove that it has the private key (a problem on the card side)
 	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the public key of the card in its certificate is missing or not valid (a problem on the card side)
+	 * @throws RevokedCardInvalidCardMts7Exception        if the card is revoked, as this factory was told (a problem on the card side)
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is
 	 *                                                    missing or not as in MTS1 (a problem on the card side). This is also the superclass of the above, so
 	 *                                                    catch it for any problem on the card side.
@@ -163,6 +196,7 @@ public class VerifyKeyPairMts7CardFactory {
 
 		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
 		result.setThumbprint(thumbprintFactory.create(header));
+		VerifyMts7CardFactory.checkNotRevoked(revokedCards, result.getThumbprint());
 		VerifyMts7CardFactory.setCertificate(result, header);
 
 		VerifyMts7CardFactory.verifyPrivateKey(enricher, card, iccPublicKey);
