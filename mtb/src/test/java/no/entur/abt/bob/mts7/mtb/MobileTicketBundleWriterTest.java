@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.security.AlgorithmParameters;
 import java.security.KeyFactory;
@@ -325,9 +326,46 @@ public class MobileTicketBundleWriterTest {
 		byte[][] signedElements = new byte[][] { onlyHeader[0], MobileTicketBundleWriter.emptyTicketBundle() };
 
 		assertThrows(IllegalArgumentException.class, () -> writer.writeSignedData(new byte[0][]));
-		assertThrows(IllegalArgumentException.class, () -> writer.write(new MobileTicketBundle(onlyHeader, new byte[] { 1 }, header)));
+		assertThrows(IllegalArgumentException.class, () -> writer.write(new MobileTicketBundle(new byte[0][], new byte[] { 1 }, header)));
 		assertThrows(IllegalArgumentException.class, () -> writer.write(new MobileTicketBundle(signedElements, new byte[0], header)));
 		assertThrows(IllegalArgumentException.class, () -> writer.write(new MobileTicketBundle(null, signedElements, new byte[] { 1 }, header)));
+	}
+
+	// a bundle without a Ticket Bundle, which the parser accepts
+
+	@Test
+	public void testWritesBundleWithTheHeaderAsItsOnlySignedElement() throws Exception {
+		IssuerSignatureProtectedHeader header = header();
+		byte[][] signedElements = new byte[][] { writer.writeIssuerSignatureProtectedHeader(header) };
+		byte[] signature = new byte[] { 0x01, 0x02, 0x03 };
+
+		byte[] written = writer.write(new MobileTicketBundle(signedElements, signature, header));
+
+		MobileTicketBundle parsed = parser.parse(written);
+		assertEquals(1, parsed.getSignedElements().length);
+		assertArrayEquals(signedElements[0], parsed.getSignedElements()[0]);
+		assertArrayEquals(signature, parsed.getSignature());
+	}
+
+	@Test
+	public void testRoundTripsBundleWithTheHeaderAsItsOnlySignedElement() throws Exception {
+		// the MTB Container with v "1" and p, an array of the header and the signature
+		byte[] header = writer.writeIssuerSignatureProtectedHeader(header());
+		ByteArrayOutputStream p = new ByteArrayOutputStream();
+		p.write(0x82);
+		p.write(0x58);
+		p.write(header.length);
+		p.write(header);
+		p.write(Hex.decode("43010203"));
+		ByteArrayOutputStream container = new ByteArrayOutputStream();
+		container.write(Hex.decode("A2617642613161705" + "8"));
+		container.write(p.size());
+		container.write(p.toByteArray());
+		byte[] bytes = container.toByteArray();
+
+		MobileTicketBundle parsed = parser.parse(bytes);
+
+		assertArrayEquals(bytes, writer.write(parsed));
 	}
 
 	private interface Modification {
