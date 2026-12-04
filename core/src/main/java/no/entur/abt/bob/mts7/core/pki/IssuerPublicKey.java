@@ -32,6 +32,7 @@ public class IssuerPublicKey {
 	private final Provider provider;
 
 	private final boolean ec;
+	private final boolean ticketsOnly;
 
 	/**
 	 * Constructor.
@@ -44,6 +45,23 @@ public class IssuerPublicKey {
 	 */
 
 	public IssuerPublicKey(long pid, String kid, PublicKey publicKey, String algorithm, Provider provider) {
+		this(pid, kid, publicKey, algorithm, provider, false);
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @param pid         participant id
+	 * @param kid         key id
+	 * @param publicKey   the key
+	 * @param algorithm   signature algorithm, as in {@linkplain Signature#getInstance(String)}
+	 * @param provider    provider, or null for the default
+	 * @param ticketsOnly whether the key has the signature constraint <code>ticket</code> (<code>bob_sc</code>, MTS4 section 2.1), so that it is not for
+	 *                    the certificate of a card
+	 */
+
+	public IssuerPublicKey(long pid, String kid, PublicKey publicKey, String algorithm, Provider provider, boolean ticketsOnly) {
+		this.ticketsOnly = ticketsOnly;
 		this.pid = pid;
 		this.kid = kid;
 
@@ -161,4 +179,16 @@ public class IssuerPublicKey {
 	public String getKid() {
 		return kid;
 	}
+	/**
+	 * The signature constraint of the key (<code>bob_sc</code>, MTS4 section 2.1). The certificate of a card is an ID MTB: it has the public key of the card
+	 * (<code>tpk</code>), and no tickets. A key with the constraint <code>ticket</code> is for MTBs with tickets only, and a validator MUST reject an ID MTB
+	 * which is signed with it. A key with the constraint <code>id</code>, or with none, is for the certificate of a card.
+	 *
+	 * @return true if the key is not for the certificate of a card
+	 */
+
+	public boolean isTicketsOnly() {
+		return ticketsOnly;
+	}
+
 }

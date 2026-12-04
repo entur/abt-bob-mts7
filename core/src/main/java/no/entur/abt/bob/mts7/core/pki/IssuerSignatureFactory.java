@@ -57,7 +57,10 @@ public class IssuerSignatureFactory {
 				return null;
 			}
 
-			IssuerPublicKey issuerPublicKey = new IssuerPublicKey(pid, jwkPublic.getKid(), (PublicKey) key, algorithm, provider);
+			// the signature constraint: a key for tickets only is kept, so that a card which is signed with it is the one to blame
+			boolean ticketsOnly = jwkPublic.getBobSc() == MtbJwkPublic.BobScEnum.TICKET;
+
+			IssuerPublicKey issuerPublicKey = new IssuerPublicKey(pid, jwkPublic.getKid(), (PublicKey) key, algorithm, provider, ticketsOnly);
 
 			// fail now rather than at each verification: make sure that the algorithm is available, and that the key is accepted
 			Signature signature;
