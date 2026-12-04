@@ -123,7 +123,7 @@ public class MobileTicketBundleWriter {
 	 * is the case when the number of signed elements is the largest which it can hold (23, 255, 65535 or 4294967295). A parsed bundle always fits.
 	 * <p>
 	 * Whatever {@linkplain MobileTicketBundleParser#parse(byte[])} accepts can be written again, also a bundle whose only signed element is the Issuer
-	 * Signature Protected Header, without the Ticket Bundle which MTS1 section 2.3 has after it.
+	 * Signature Protected Header, without the Ticket Bundle which MTS1 section 2.4 has after it.
 	 *
 	 * @param bundle the bundle
 	 * @return the CBOR encoded MTB, in the Raw transport encoding
@@ -139,7 +139,7 @@ public class MobileTicketBundleWriter {
 			throw new IllegalArgumentException("Expected signature");
 		}
 		byte[][] signedElements = bundle.getSignedElements();
-		// as the parser: the header at least. A bundle is issued with a Ticket Bundle after it (MTS1 section 2.3), which is empty for a card, but a bundle
+		// as the parser: the header at least. A bundle is issued with a Ticket Bundle after it (MTS1 section 2.4), which is empty for a card, but a bundle
 		// which was parsed without one is written as it was
 		if (signedElements == null || signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header");
