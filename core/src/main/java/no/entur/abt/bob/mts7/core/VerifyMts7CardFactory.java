@@ -290,6 +290,10 @@ public class VerifyMts7CardFactory {
 	/**
 	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted
 	 * out with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
+	 * <p>
+	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this
+	 * read (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from
+	 * a reader which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
 	 *
 	 * @param exchanges the commands which were sent to the card, and its responses
 	 * @return the verified card

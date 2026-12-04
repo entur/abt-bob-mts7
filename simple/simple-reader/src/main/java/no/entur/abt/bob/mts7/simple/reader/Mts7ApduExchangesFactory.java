@@ -52,9 +52,18 @@ public class Mts7ApduExchangesFactory {
 
 	protected final Random random;
 
+	/**
+	 * @param random where the challenge of each read comes from. A verifier of the exchanges relies on the challenge being new for each read, and impossible
+	 *               to know beforehand (see <code>docs/TRUST_CHAIN.md</code>), so this is to be a {@linkplain SecureRandom}, or for tests only
+	 */
+
 	public Mts7ApduExchangesFactory(Random random) {
 		this.random = random;
 	}
+
+	/**
+	 * A factory which makes the challenge of each read with a new {@linkplain SecureRandom}.
+	 */
 
 	public Mts7ApduExchangesFactory() {
 		this(new SecureRandom());
