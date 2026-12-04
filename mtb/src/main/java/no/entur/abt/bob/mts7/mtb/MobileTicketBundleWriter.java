@@ -121,6 +121,9 @@ public class MobileTicketBundleWriter {
 	 * The Issuer Signed Ticket Bundle has the {@linkplain MobileTicketBundle#getArrayLengthEncoding() array length encoding} of the bundle, which is the one of
 	 * its signed data (MTS1 section 2.3). The bundle is rejected if that length encoding cannot hold the signature too: with the shortest length encoding, this
 	 * is the case when the number of signed elements is the largest which it can hold (23, 255, 65535 or 4294967295). A parsed bundle always fits.
+	 * <p>
+	 * Whatever {@linkplain MobileTicketBundleParser#parse(byte[])} accepts can be written again, also a bundle whose only signed element is the Issuer
+	 * Signature Protected Header, without the Ticket Bundle which MTS1 section 2.3 has after it.
 	 *
 	 * @param bundle the bundle
 	 * @return the CBOR encoded MTB, in the Raw transport encoding
@@ -136,8 +139,10 @@ public class MobileTicketBundleWriter {
 			throw new IllegalArgumentException("Expected signature");
 		}
 		byte[][] signedElements = bundle.getSignedElements();
-		if (signedElements.length < 2) {
-			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header and the Ticket Bundle");
+		// as the parser: the header at least. A bundle is issued with a Ticket Bundle after it (MTS1 section 2.3), which is empty for a card, but a bundle
+		// which was parsed without one is written as it was
+		if (signedElements == null || signedElements.length == 0) {
+			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header");
 		}
 
 		byte[][] elements = new byte[signedElements.length + 1][];
