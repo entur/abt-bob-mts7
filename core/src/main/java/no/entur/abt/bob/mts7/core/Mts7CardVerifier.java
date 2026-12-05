@@ -271,6 +271,9 @@ public class Mts7CardVerifier {
 
 	public void complete(Mts7Card card, VerifiedCardCertificate certificate, byte[] selectApplicationResponse, byte[] applicationRelatedData)
 			throws InvalidCardMts7Exception, InsufficientCardCommandsException {
+		// before anything is noted on the card
+		checkPrivateKeyVerified(certificate);
+
 		enricher.enrich(card, selectApplicationResponse, applicationRelatedData);
 
 		complete(card, certificate);
@@ -281,21 +284,31 @@ public class Mts7CardVerifier {
 	 * {@linkplain VerifyMts7CardFactory#checkParticipantIdentifier(Mts7Card, IssuerSignatureProtectedHeader)}), after which the card is verified.
 	 *
 	 * @param card        the card, which has been enriched with its application-related data
-	 * @param certificate the verified certificate of the card
-	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate (a problem on the card side)
+	 * @param certificate the verified certificate of the card, which is noted on the card (again) here
+	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate, or the certificate cannot be noted on the
+	 *                                  card (a problem on the card side)
 	 * @throws IllegalStateException    if the signature of the card is not verified with this certificate: the second step was left out
 	 */
 
 	public void complete(Mts7Card card, VerifiedCardCertificate certificate) throws InvalidCardMts7Exception {
-		if (!certificate.isPrivateKeyVerified()) {
-			// the steps were not taken in order, which would have a card verified which has not proved that it has the private key
-			throw new IllegalStateException("The signature of the card is not verified");
-		}
+		checkPrivateKeyVerified(certificate);
+
+		// The card is the card of this certificate, whatever was noted on it before: the signature is verified with this certificate, so it is what
+		// this certificate says which is verified. Usually the certificate was noted on the card already, in the first step.
+		certificate.apply(card);
+
 		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
 		VerifyMts7CardFactory.checkParticipantIdentifier(card, certificate.getHeader());
 
 		// last, as the card has passed all of the checks
 		card.setVerifiedPrivateKeyPresent(true);
+	}
+
+	private static void checkPrivateKeyVerified(VerifiedCardCertificate certificate) {
+		if (!certificate.isPrivateKeyVerified()) {
+			// the steps were not taken in order, which would have a card verified which has not proved that it has the private key
+			throw new IllegalStateException("The signature of the card is not verified");
+		}
 	}
 
 	/**

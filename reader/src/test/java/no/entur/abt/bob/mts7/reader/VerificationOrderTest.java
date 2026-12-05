@@ -120,7 +120,8 @@ public class VerificationOrderTest {
 				.withParticipantPublicKeys(keys)
 				.build();
 
-		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read()));
+		// not a subclass, as that of a signature which is not valid
+		assertEquals(InvalidCardMts7Exception.class, assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read())).getClass());
 	}
 
 	@Test
@@ -137,7 +138,8 @@ public class VerificationOrderTest {
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
-		assertThrows(InvalidCardMts7Exception.class, () -> processor.waitForVerify(0));
+		// not a subclass, as that of a signature which is not valid
+		assertEquals(InvalidCardMts7Exception.class, assertThrows(InvalidCardMts7Exception.class, () -> processor.waitForVerify(0)).getClass());
 	}
 
 	@Test
@@ -148,7 +150,8 @@ public class VerificationOrderTest {
 				.build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
-		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read()));
+		// not a subclass, as that of a signature which is not valid
+		assertEquals(InvalidCardMts7Exception.class, assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read())).getClass());
 	}
 
 	@Test
@@ -161,7 +164,8 @@ public class VerificationOrderTest {
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
-		assertThrows(InvalidCardMts7Exception.class, () -> processor.waitForVerify(0));
+		// not a subclass, as that of a signature which is not valid
+		assertEquals(InvalidCardMts7Exception.class, assertThrows(InvalidCardMts7Exception.class, () -> processor.waitForVerify(0)).getClass());
 	}
 
 	// the signature of the card is checked before its application-related data
