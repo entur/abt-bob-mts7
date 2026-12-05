@@ -88,7 +88,7 @@ INTERNAL AUTHENTICATE <32-byte challenge> →
                                           ←    signature 90 00
 ```
 
-The same checks are made in two places: on the device, while it reads the card (`Mts7ApduExchangesFactory`, `ProcessorMts7ApduExchangesFactory` and the processors), and in the backend, from the exchanges which the device sends (`Mts7ApduPayloadsFactory` and the card factories). A row which only applies to one of them says so.
+Which Le the device sends each command with, and what it does with each response, is drawn in [The commands which the reader sends](READER_COMMANDS.md). The same checks are made in two places: on the device, while it reads the card (`Mts7ApduExchangesFactory`, `ProcessorMts7ApduExchangesFactory` and the processors), and in the backend, from the exchanges which the device sends (`Mts7ApduPayloadsFactory` and the card factories). A row which only applies to one of them says so.
 
 ### Responses which ask the reader for more
 
@@ -198,7 +198,7 @@ Not a problem of any side:
 | GET RESPONSE after a complete response (backend) | `UnexpectedCardCommandException` | | ✅ | |
 | The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
 | The card does not respond with success or `61xx`, such as `67 00` to both an extended and a short Le. After `61xx` to SELECT, the card is read on instead, and is to blame only if it does not return the application-related data to GET DATA either | `UnexpectedCardResponseException` | ✅ | | |
-| The card still says `61xx` after 256 GET RESPONSE commands | `UnexpectedCardResponseException` | ✅ | | |
+| The card still says `61xx` after 256 GET RESPONSE commands (one which is sent again with other lengths, after `6700` or `6Cxx`, counts once) | `UnexpectedCardResponseException` | ✅ | | |
 
 ### 5. INTERNAL AUTHENTICATE
 
