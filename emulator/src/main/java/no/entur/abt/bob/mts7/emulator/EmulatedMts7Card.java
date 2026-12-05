@@ -731,8 +731,10 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		if (handler == getMobileTicketBundle && (StatusWords.isSuccess(response) || StatusWords.isMore(response))) {
 			mobileTicketBundleReturned = true;
 		}
-		// whether there is more of the response to get. A card which asks for the command again (as 6Cxx) is asked again by the command, not by GET RESPONSE
-		more = StatusWords.isMore(response);
+		// A rejected length does not consume pending data: GET RESPONSE can be sent again with another Le.
+		if (!StatusWords.isWrongLength(response) && !StatusWords.isWrongLe(response)) {
+			more = StatusWords.isMore(response);
+		}
 		return response;
 	}
 
