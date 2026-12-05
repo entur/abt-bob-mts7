@@ -1,7 +1,6 @@
 package no.entur.abt.bob.mts7.core.pki.jws;
 
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +19,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyConverter;
 import com.nimbusds.jose.proc.JWSVerifierFactory;
 
+import no.entur.abt.bob.mts7.core.Mts8Timestamp;
 import no.entur.abt.bob.mts7.core.exception.UnableToVerifyParticipantMetadataException;
 
 /**
@@ -42,8 +42,6 @@ import no.entur.abt.bob.mts7.core.exception.UnableToVerifyParticipantMetadataExc
 public class ParticipantMetadataJwsVerifier {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(ParticipantMetadataJwsVerifier.class);
-
-	private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssX");
 
 	private static final String NOT_VALID_BEFORE = "notvalidbefore";
 	private static final String NOT_VALID_AFTER = "notvalidafter";
@@ -146,31 +144,32 @@ public class ParticipantMetadataJwsVerifier {
 	}
 
 	private void checkValidityPeriod(JWSHeader header, long time) throws UnableToVerifyParticipantMetadataException {
+		Instant now = Instant.ofEpochMilli(time);
 		if (checkNotValidBefore) {
-			Long notBefore = parse(header, NOT_VALID_BEFORE);
-			if (notBefore != null && time < notBefore) {
+			Instant notBefore = parse(header, NOT_VALID_BEFORE);
+			if (notBefore != null && now.isBefore(notBefore)) {
 				throw new UnableToVerifyParticipantMetadataException("Not valid before " + notBefore);
 			}
 		}
 		if (checkNotValidAfter) {
-			Long notAfter = parse(header, NOT_VALID_AFTER);
-			if (notAfter != null && time > notAfter) {
+			Instant notAfter = parse(header, NOT_VALID_AFTER);
+			if (notAfter != null && now.isAfter(notAfter)) {
 				throw new UnableToVerifyParticipantMetadataException("Not valid after " + notAfter);
 			}
 		}
 	}
 
 	/**
-	 * @return milliseconds since epoch, or null if not present
+	 * @return the timestamp, or null if not present
 	 */
 
-	private Long parse(JWSHeader header, String name) throws UnableToVerifyParticipantMetadataException {
+	private Instant parse(JWSHeader header, String name) throws UnableToVerifyParticipantMetadataException {
 		Object value = header.getCustomParam(name);
 		if (value == null) {
 			return null;
 		}
 		try {
-			return TIMESTAMP.parse(value.toString(), Instant::from).toEpochMilli();
+			return Mts8Timestamp.parse(value.toString());
 		} catch (Exception e) {
 			throw new UnableToVerifyParticipantMetadataException("Unable to parse " + name + " value " + value, e);
 		}
