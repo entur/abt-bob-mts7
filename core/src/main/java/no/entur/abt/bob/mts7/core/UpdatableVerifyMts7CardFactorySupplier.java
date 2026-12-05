@@ -3,7 +3,6 @@ package no.entur.abt.bob.mts7.core;
 import java.security.Provider;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,8 +14,6 @@ import java.util.TreeSet;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
@@ -52,8 +49,6 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFactorySupplier {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(UpdatableVerifyMts7CardFactorySupplier.class);
-
-	private static final ObjectMapper METADATA_MAPPER = new ObjectMapper();
 
 	/**
 	 * By default, a set must have at least one issuer key which can be used.
@@ -277,6 +272,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	/**
 	 * Use a participant metadata set, without saying when it was loaded from its source, so the issuer keys do not say how fresh they are. Nothing changes if
 	 * the set is equal to the one in use.
+	 * <p>
+	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
+	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects.
 	 *
 	 * @param participants the participants of the (verified) set
 	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
@@ -292,6 +290,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 * to date at that time.
 	 * <p>
 	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
+	 * <p>
+	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
+	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects. The metadata objects are retained
+	 * without a deep copy; mutating them can cause changed metadata to be treated as unchanged.
 	 *
 	 * @param participants       the participants of the (verified) set
 	 * @param loadedFromSourceAt when the set was loaded from its source (downloaded), or null if not known. For a set which is read from a copy which was
@@ -300,16 +302,14 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 */
 
 	public synchronized void update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
-		// Keep the comparison snapshot and cached keys independent of the caller's mutable metadata.
-		List<ParticipantMetadata> snapshot = Arrays.asList(METADATA_MAPPER.convertValue(participants, ParticipantMetadata[].class));
-		if (snapshot.equals(current.participants)) {
+		if (participants.equals(current.participants)) {
 			LOGGER.debug("Participant metadata unchanged, keeping the issuer keys in use");
 			if (loadedFromSourceAt != null) {
 				current.keys.confirmUpToDate(loadedFromSourceAt);
 			}
 			return;
 		}
-		Current updated = build(Collections.unmodifiableList(snapshot), loadedFromSourceAt);
+		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)), loadedFromSourceAt);
 
 		int valid = 0;
 		int invalid = 0;
@@ -353,7 +353,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 		current = updated;
 		LOGGER.info("Issuer keys updated: {} participants ({} with issuer keys which can be used), {} issuer keys which can be used, {} which cannot",
-				snapshot.size(), participantsWithValidKeys.size(), valid, invalid);
+				participants.size(), participantsWithValidKeys.size(), valid, invalid);
 	}
 
 	/**
