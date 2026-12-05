@@ -234,7 +234,7 @@ public class ParticipantPublicKeysTest {
 			for (String kid : issuer.getKeyIds()) {
 				assertNotNull(participantPublicKeys.getIssuerPublicKey(issuer.getPid(), kid));
 			}
-			assertEquals(List.of(), issuer.getUnsupportedKeys());
+			assertEquals(Collections.emptyList(), issuer.getUnsupportedKeys());
 		}
 		assertEquals(keys, factory.calls.get());
 
@@ -278,7 +278,7 @@ public class ParticipantPublicKeysTest {
 		ParticipantPublicKeys.Issuer issuer = participantPublicKeys.getIssuer(99);
 
 		// not known until the keys are created
-		assertEquals(List.of(), issuer.getUnsupportedKeys());
+		assertEquals(Collections.emptyList(), issuer.getUnsupportedKeys());
 
 		// both are invalid
 		assertEquals(2, participantPublicKeys.createKeys());
@@ -287,7 +287,7 @@ public class ParticipantPublicKeysTest {
 		for (ParticipantPublicKeys.IssuerKey key : issuer.getUnsupportedKeys()) {
 			unsupported.add(key.getKeyId());
 		}
-		assertEquals(List.of("99:also unsupported", "99:unsupported"), unsupported);
+		assertEquals(Arrays.asList("99:also unsupported", "99:unsupported"), unsupported);
 	}
 
 	@Test
@@ -310,7 +310,7 @@ public class ParticipantPublicKeysTest {
 		assertEquals("Unable to create key 99:invalid for participant 99", failures.get(0).getMessage());
 		assertTrue(failures.get(0).getCause() instanceof UnableToConstructIssuerKeyException);
 		// a key which cannot be created is not a key whose type is not supported
-		assertEquals(List.of(), participantPublicKeys.getIssuer(99).getUnsupportedKeys());
+		assertEquals(Collections.emptyList(), participantPublicKeys.getIssuer(99).getUnsupportedKeys());
 	}
 
 	/**
@@ -358,7 +358,7 @@ public class ParticipantPublicKeysTest {
 		// invalid, but not a key whose type is not supported
 		assertEquals(1, participantPublicKeys.createKeys());
 		assertEquals(1, factory.calls.get());
-		assertEquals(List.of(), participantPublicKeys.getIssuer(99).getUnsupportedKeys());
+		assertEquals(Collections.emptyList(), participantPublicKeys.getIssuer(99).getUnsupportedKeys());
 	}
 
 	@Test

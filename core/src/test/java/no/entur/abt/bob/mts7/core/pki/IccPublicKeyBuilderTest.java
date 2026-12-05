@@ -110,7 +110,7 @@ public class IccPublicKeyBuilderTest extends AbstractKeyPairTest {
 	 */
 
 	private IssuerPublicKey issuerKeyWithoutAlgorithms() {
-		return new IssuerPublicKey(10, "10:test", ISSUER_KEY_PAIR.getPublic(), "SHA256withECDSA", new Provider("Empty", "1.0", "Without algorithms") {
+		return new IssuerPublicKey(10, "10:test", ISSUER_KEY_PAIR.getPublic(), "SHA256withECDSA", new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		});
 	}

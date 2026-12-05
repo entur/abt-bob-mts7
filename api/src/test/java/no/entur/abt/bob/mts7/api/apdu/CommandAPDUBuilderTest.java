@@ -43,7 +43,7 @@ public class CommandAPDUBuilderTest {
 				.build()
 				.getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000100" + "00".repeat(256));
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000100" + ByteArrayHexStringConverter.toHexString(new byte[256]));
 	}
 
 	@Test

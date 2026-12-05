@@ -253,7 +253,7 @@ public class IccPublicKeyTest extends AbstractKeyPairTest {
 	@Test
 	public void testUnavailableAlgorithmIsNotInvalidSignature() throws Exception {
 		// a problem with the verifier: the security provider does not have the algorithm
-		IccPublicKey key = new IccPublicKey(EC_KEY_PAIR.getPublic(), "NoneWithECDSA", new Provider("Empty", "1.0", "Without algorithms") {
+		IccPublicKey key = new IccPublicKey(EC_KEY_PAIR.getPublic(), "NoneWithECDSA", new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		});
 
@@ -297,7 +297,7 @@ public class IccPublicKeyTest extends AbstractKeyPairTest {
 	@Test
 	public void testFactoryWithoutTheKeyAlgorithmIsNotInvalidCard() {
 		// a problem with the verifier: the security provider does not have the key algorithm
-		Provider empty = new Provider("Empty", "1.0", "Without algorithms") {
+		Provider empty = new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		};
 

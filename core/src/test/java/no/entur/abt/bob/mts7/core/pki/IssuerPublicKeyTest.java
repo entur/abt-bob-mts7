@@ -117,7 +117,7 @@ public class IssuerPublicKeyTest extends AbstractKeyPairTest {
 	@Test
 	public void testUnavailableAlgorithmIsNotInvalidSignature() throws Exception {
 		// a problem with the verifier: the security provider does not have the algorithm
-		IssuerPublicKey key = new IssuerPublicKey(10, "10:test", EC_KEY_PAIR.getPublic(), "SHA256withECDSA", new Provider("Empty", "1.0", "Without algorithms") {
+		IssuerPublicKey key = new IssuerPublicKey(10, "10:test", EC_KEY_PAIR.getPublic(), "SHA256withECDSA", new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		});
 

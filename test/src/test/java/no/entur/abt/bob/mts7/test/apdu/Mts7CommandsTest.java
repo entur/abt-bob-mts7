@@ -145,7 +145,7 @@ public class Mts7CommandsTest {
 	public void testInternalAuthenticateWithoutLe() {
 		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE).build().getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + "00".repeat(32));
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + ByteArrayHexStringConverter.toHexString(new byte[32]));
 	}
 
 	@Test
@@ -155,7 +155,7 @@ public class Mts7CommandsTest {
 				.build()
 				.getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + "00".repeat(32) + "00");
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + ByteArrayHexStringConverter.toHexString(new byte[32]) + "00");
 	}
 
 	@Test
@@ -165,7 +165,7 @@ public class Mts7CommandsTest {
 				.build()
 				.getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + "00".repeat(32) + "40");
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000020" + ByteArrayHexStringConverter.toHexString(new byte[32]) + "40");
 	}
 
 	@Test
@@ -175,7 +175,7 @@ public class Mts7CommandsTest {
 				.build()
 				.getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000010" + "00".repeat(16) + "00");
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("0088000010" + ByteArrayHexStringConverter.toHexString(new byte[16]) + "00");
 	}
 
 	@Test
@@ -196,6 +196,6 @@ public class Mts7CommandsTest {
 				.build()
 				.getBytes();
 
-		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000020" + "00".repeat(32) + "0000");
+		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000020" + ByteArrayHexStringConverter.toHexString(new byte[32]) + "0000");
 	}
 }

@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ public class Mts7ExceptionSidesTest {
 					sides.add(side);
 				}
 			}
-			assertEquals(List.of(expected), sides, c.getName());
+			assertEquals(Collections.singletonList(expected), sides, c.getName());
 		}
 	}
 

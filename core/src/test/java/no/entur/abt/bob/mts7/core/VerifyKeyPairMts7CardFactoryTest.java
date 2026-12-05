@@ -206,7 +206,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	@Test
 	public void testUnavailableSignatureAlgorithmIsNotInvalidCard() throws Exception {
 		// a problem with the verifier: the security provider does not have the signature algorithm of the card
-		Provider empty = new Provider("Empty", "1.0", "Without algorithms") {
+		Provider empty = new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		};
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(empty), new Mts7CardEnricher(), new CBORMapper(),

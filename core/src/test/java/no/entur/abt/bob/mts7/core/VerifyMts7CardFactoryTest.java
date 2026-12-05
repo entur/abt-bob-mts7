@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -518,7 +519,7 @@ public class VerifyMts7CardFactoryTest {
 	@Test
 	public void testUnavailableSignatureAlgorithmIsNotInvalidCard() throws Exception {
 		// a problem with the verifier: the security provider does not have the signature algorithm of the card
-		Provider empty = new Provider("Empty", "1.0", "Without algorithms") {
+		Provider empty = new Provider("Empty", 1.0, "Without algorithms") {
 			private static final long serialVersionUID = 1L;
 		};
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
@@ -569,7 +570,13 @@ public class VerifyMts7CardFactoryTest {
 
 	private String read(String resource) throws Exception {
 		try (InputStream is = getClass().getResourceAsStream(resource)) {
-			return new String(is.readAllBytes(), StandardCharsets.UTF_8);
+			ByteArrayOutputStream content = new ByteArrayOutputStream();
+			byte[] buffer = new byte[4096];
+			int read;
+			while ((read = is.read(buffer)) != -1) {
+				content.write(buffer, 0, read);
+			}
+			return new String(content.toByteArray(), StandardCharsets.UTF_8);
 		}
 	}
 
