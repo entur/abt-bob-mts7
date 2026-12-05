@@ -1,7 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
-import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
@@ -16,14 +15,10 @@ import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exc
 import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
-import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
-import no.entur.abt.bob.mts7.core.pki.Mts1Algorithms;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
-import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
-import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
@@ -46,6 +41,7 @@ public class VerifyKeyPairMts7CardFactory {
 	protected final MobileTicketBundleParser mobileTicketBundleParser;
 	protected final ThumbprintFactory thumbprintFactory;
 	protected final RevokedCards revokedCards;
+	protected final Mts7CardVerifier verifier;
 
 	public VerifyKeyPairMts7CardFactory() throws NoSuchAlgorithmException {
 		this((Provider) null);
@@ -108,6 +104,15 @@ public class VerifyKeyPairMts7CardFactory {
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
 		this.revokedCards = revokedCards;
+		this.verifier = Mts7CardVerifier.keyPairOnly(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, revokedCards);
+	}
+
+	/**
+	 * @return the checks which this factory takes a card through, which can be shared with processors
+	 */
+
+	public Mts7CardVerifier getVerifier() {
+		return verifier;
 	}
 
 	/**
@@ -153,62 +158,8 @@ public class VerifyKeyPairMts7CardFactory {
 	 */
 
 	public Mts7Card create(Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
-		Mts7Card result = new Mts7Card();
-
-		// The card is checked as far as it can be before a problem with the reader is reported, so that a card which is not valid is to blame for that,
-		// whatever else it did: door 3 needs the MTB and the signature, and the application-related data is read last.
-
-		// what is missing was not read, which is not the fault of the card, unless what was read already shows that the card is not valid
-		if (!card.hasGetDataOutput()) {
-			VerifyMts7CardFactory.checkIncomplete(enricher, card);
-			throw VerifyMts7CardFactory.missing(null);
-		}
-
-		MobileTicketBundle mobileTicketBundle;
-		try {
-			mobileTicketBundle = mobileTicketBundleParser.parse(card.getGetDataOutput());
-		} catch (UnsupportedElementEncodingException e) {
-			// valid CBOR, but the signed data cannot be reproduced. Anyone can encode a certificate like that, so the card is to blame, as for
-			// any other certificate which cannot be verified
-			throw new UnsupportedElementEncodingMts7Exception(e);
-		} catch (IOException e) {
-			throw new InvalidCardMts7Exception("Unable to parse the Mobile Ticket Bundle", e);
-		}
-
-		// The MTB Container has the major version (v) next to the Issuer Signed Ticket Bundle (p), not inside it, so the issuer signature does not
-		// protect it: it can be changed or left out without the signature showing it, and must be checked on its own.
-		checkMajorVersion(mobileTicketBundle);
-
-		IssuerSignatureProtectedHeader header = mobileTicketBundle.getIssuerSignatureProtectedHeader();
-		if (header == null) {
-			throw new InvalidCardMts7Exception("Missing Issuer Signature Protected Header");
-		}
-
-		// MTS1 requires alg, the algorithm of the issuer signature, and has two. Checked before anything else in the header, so that a card which is
-		// not as in the specification is to blame, whatever happens with the issuer key in the verifier.
-		if (!Mts1Algorithms.isIssuerSignatureAlgorithm(header.getAlg())) {
-			throw new InvalidCardMts7Exception(
-					"Issuer signature algorithm " + header.getAlg() + " is not " + Mts1Algorithms.ES256 + " or " + Mts1Algorithms.RS256);
-		}
-
-		IccPublicKey iccPublicKey;
-		iccPublicKey = iccPublicKeyFactory.create(header);
-
-		// from the same token public key as the public key of the card, which could be created, so a problem here is expected to be with the verifier
-		result.setThumbprint(thumbprintFactory.create(header));
-		VerifyMts7CardFactory.checkNotRevoked(revokedCards, result.getThumbprint());
-		VerifyMts7CardFactory.setCertificate(result, header);
-
-		VerifyMts7CardFactory.verifyPrivateKey(enricher, card, iccPublicKey);
-
-		VerifyMts7CardFactory.enrich(enricher, result, card);
-
-		VerifyMts7CardFactory.checkParticipantIdentifier(result, header);
-
-		// last, as the card has passed all of the checks
-		result.setVerifiedPrivateKeyPresent(true);
-
-		return result;
+		// the checks, and their order, are those of the verifier, which the processors take a card through too
+		return verifier.verify(card);
 	}
 
 	/**

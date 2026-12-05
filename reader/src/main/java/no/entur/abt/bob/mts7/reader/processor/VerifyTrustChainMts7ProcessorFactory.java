@@ -8,6 +8,7 @@ import java.util.concurrent.Executor;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
 import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -47,6 +48,9 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	protected final CBORMapper cborMapper;
 	protected final ThumbprintFactory thumbprintFactory;
 	protected final Executor executor;
+
+	// the checks, shared by the processors
+	private final Mts7CardVerifier verifier;
 
 	/**
 	 * @return a builder of a factory, for other options than the issuer keys, the provider and the executor
@@ -272,6 +276,8 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		this.thumbprintFactory = thumbprintFactory;
 		// fail now rather than for the first card
 		this.executor = Objects.requireNonNull(executor, "executor");
+		this.verifier = Mts7CardVerifier.trustChain(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, factory, enricher, cborMapper,
+				thumbprintFactory, revokedCards);
 	}
 
 	/**
@@ -291,8 +297,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	}
 
 	public VerifyTrustChainMts7Processor create() {
-		return new VerifyTrustChainMts7Processor(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, factory, enricher, cborMapper,
-				thumbprintFactory, executor, revokedCards);
+		return new VerifyTrustChainMts7Processor(verifier, executor);
 	}
 
 }
