@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -265,6 +266,51 @@ public class MobileTicketBundleParserTest {
 		intArrayOuterV.put("v", new int[] { 0x61, 0x31 });
 		intArrayOuterV.put("p", validP);
 		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(intArrayOuterV)));
+
+		// present v containing CBOR null must be rejected (unlike absent v)
+		Map<String, Object> nullOuterV = new LinkedHashMap<>();
+		nullOuterV.put("v", null);
+		nullOuterV.put("p", validP);
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(nullOuterV)));
+
+		// CBOR simple values (e.g. 0xF0 / undefined 0xF7) are not byte strings
+		// { "p": simple(16) } and { "v": simple(16), "p": validP } and p = [ simple(16), h'03' ]
+		assertThrows(IOException.class, () -> parser.parse(hex("A16170F0")));
+		assertThrows(IOException.class, () -> parser.parse(hex("A26176F06170458241A04103")));
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("82F04103"))));
+	}
+
+	@Test
+	public void testRejectsDuplicateContainerKeys() throws Exception {
+		// { "p": 1, "p": h'8241A04103' }
+		assertThrows(IOException.class, () -> parser.parse(hex("A26170016170458241A04103")));
+		// { "p": h'8241A04103', "p": h'8241A04103' }
+		assertThrows(IOException.class, () -> parser.parse(hex("A26170458241A041036170458241A04103")));
+		// { "v": h'6131', "v": h'6132', "p": h'8241A04103' }
+		assertThrows(IOException.class, () -> parser.parse(hex("A3617642613161764261326170458241A04103")));
+		// { "x": 1, "x": 2, "p": h'8241A04103' }
+		assertThrows(IOException.class, () -> parser.parse(hex("A36178016178026170458241A04103")));
+	}
+
+	@Test
+	public void testSkipsLargeUnknownContainerFieldsWithoutRetainingTree() throws Exception {
+		// { "x": [ [], [], ... (200_000 empty arrays) ], "p": h'8241A04103' }
+		int emptyArrays = 200_000;
+		byte[] prefix = hex("A261789A00030D40"); // map(2), "x", array(200_000)
+		byte[] suffix = hex("6170458241A04103"); // "p", h'8241A04103'
+		byte[] cbor = new byte[prefix.length + emptyArrays + suffix.length];
+		System.arraycopy(prefix, 0, cbor, 0, prefix.length);
+		Arrays.fill(cbor, prefix.length, prefix.length + emptyArrays, (byte) 0x80);
+		System.arraycopy(suffix, 0, cbor, prefix.length + emptyArrays, suffix.length);
+
+		MobileTicketBundle bundle = parser.parse(cbor);
+		assertNull(bundle.getMajorVersion());
+		assertArrayEquals(hex("8141A0"), bundle.getSignedData());
+
+		// truncated unknown field must still be rejected
+		byte[] truncated = new byte[prefix.length + 10];
+		System.arraycopy(cbor, 0, truncated, 0, truncated.length);
+		assertThrows(IOException.class, () -> parser.parse(truncated));
 	}
 
 	@Test

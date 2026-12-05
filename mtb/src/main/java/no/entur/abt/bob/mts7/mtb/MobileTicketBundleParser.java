@@ -1,8 +1,14 @@
 package no.entur.abt.bob.mts7.mtb;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
@@ -32,8 +38,9 @@ public class MobileTicketBundleParser {
 	public MobileTicketBundleParser(CBORMapper cborMapper) {
 		this.cborMapper = cborMapper;
 
-		// as trees, as binding to byte[] also accepts arrays of integers and base64 text
-		this.mobileTicketBundleReader = cborMapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+		this.mobileTicketBundleReader = cborMapper.readerFor(JsonNode.class)
+				.with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+				.with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
 		this.majorVersionReader = cborMapper.readerFor(String.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 		this.issuerSignedTicketBundleReader = cborMapper.readerFor(JsonNode.class);
 		this.protectedHeaderReader = cborMapper.readerFor(IssuerSignatureProtectedHeader.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -47,28 +54,52 @@ public class MobileTicketBundleParser {
 		if (content == null || content.length == 0) {
 			throw new IOException("Expected Mobile Ticket Bundle");
 		}
-		JsonNode container = mobileTicketBundleReader.readValue(content);
 
-		if (container == null || !container.isObject()) {
-			// CBOR null or non-map
-			throw new IOException("Expected Mobile Ticket Bundle");
+		// stream the outer map so unknown fields are skipped without retaining tree nodes,
+		// duplicate container keys are rejected, and v/p must be CBOR byte strings
+		byte[] p = null;
+		byte[] v = null;
+		try (JsonParser parser = mobileTicketBundleReader.createParser(content)) {
+			JsonToken token = parser.nextToken();
+			if (token != JsonToken.START_OBJECT) {
+				// CBOR null or non-map
+				throw new IOException("Expected Mobile Ticket Bundle");
+			}
+
+			Set<String> seenFields = new HashSet<>();
+			while ((token = parser.nextToken()) != JsonToken.END_OBJECT) {
+				if (token != JsonToken.FIELD_NAME) {
+					throw new IOException("Expected field name in Mobile Ticket Bundle, not " + token);
+				}
+				String fieldName = parser.currentName();
+				if (!seenFields.add(fieldName)) {
+					throw new IOException("Duplicate field '" + fieldName + "' in Mobile Ticket Bundle");
+				}
+				JsonToken valueToken = parser.nextToken();
+				if (valueToken == null) {
+					throw new IOException("Unexpected end of Mobile Ticket Bundle");
+				}
+				if ("p".equals(fieldName)) {
+					p = readByteString(parser, valueToken, "Issuer Signed Ticket Bundle (p)");
+				} else if ("v".equals(fieldName)) {
+					v = readByteString(parser, valueToken, "major version (v)");
+				} else {
+					parser.skipChildren();
+				}
+			}
+
+			if (parser.nextToken() != null) {
+				throw new IOException("Unexpected trailing data in Mobile Ticket Bundle");
+			}
 		}
-		JsonNode pNode = container.get("p");
-		if (pNode == null || pNode.isNull()) {
+
+		if (p == null) {
 			throw new IOException("Expected Issuer Signed Ticket Bundle (p)");
 		}
-		if (!pNode.isBinary()) {
-			throw new IOException("Expected Issuer Signed Ticket Bundle (p) to be a byte string, not " + pNode.getNodeType());
-		}
-		byte[] p = pNode.binaryValue();
 
 		String majorVersion = null;
-		JsonNode vNode = container.get("v");
-		if (vNode != null && !vNode.isNull()) {
-			if (!vNode.isBinary()) {
-				throw new IOException("Expected major version (v) to be a byte string, not " + vNode.getNodeType());
-			}
-			majorVersion = majorVersionReader.readValue(vNode.binaryValue());
+		if (v != null) {
+			majorVersion = majorVersionReader.readValue(v);
 		}
 
 		byte[][] elements = readElements(p);
@@ -95,22 +126,38 @@ public class MobileTicketBundleParser {
 	 */
 
 	protected byte[][] readElements(byte[] p) throws IOException {
-		JsonNode array = issuerSignedTicketBundleReader.readTree(p);
-		if (array == null || !array.isArray()) {
+		if (p == null || p.length == 0) {
 			throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
 		}
-		if (array.size() < 2) {
+		List<byte[]> elements = new ArrayList<>();
+		try (JsonParser parser = issuerSignedTicketBundleReader.createParser(p)) {
+			JsonToken token = parser.nextToken();
+			if (token != JsonToken.START_ARRAY) {
+				throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
+			}
+			while ((token = parser.nextToken()) != JsonToken.END_ARRAY) {
+				if (token == null) {
+					throw new IOException("Unexpected end of Issuer Signed Ticket Bundle");
+				}
+				elements.add(readByteString(parser, token, "Issuer Signed Ticket Bundle element"));
+			}
+		}
+		if (elements.size() < 2) {
 			throw new IOException("Expected at least one signed element and the signature in the Issuer Signed Ticket Bundle");
 		}
-		byte[][] elements = new byte[array.size()][];
-		for (int i = 0; i < elements.length; i++) {
-			JsonNode element = array.get(i);
-			if (!element.isBinary()) {
-				throw new IOException("Expected byte strings in the Issuer Signed Ticket Bundle, not " + element.getNodeType());
-			}
-			elements[i] = element.binaryValue();
+		return elements.toArray(new byte[elements.size()][]);
+	}
+
+	private static byte[] readByteString(JsonParser parser, JsonToken token, String description) throws IOException {
+		if (token != JsonToken.VALUE_EMBEDDED_OBJECT) {
+			throw new IOException("Expected " + description + " to be a byte string, not " + token);
 		}
-		return elements;
+		Object embedded = parser.getEmbeddedObject();
+		if (!(embedded instanceof byte[])) {
+			throw new IOException("Expected " + description + " to be a byte string, not "
+					+ (embedded != null ? embedded.getClass().getSimpleName() : "null"));
+		}
+		return (byte[]) embedded;
 	}
 
 	/**
