@@ -83,7 +83,6 @@ public class Mts7ApduPayloadsFactory {
 		}
 
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
-		payloads.setTagId(mts7ApduExchanges.getTagId());
 
 		List<Chain> chains = toChains(exchanges);
 		if (chains.size() <= 2) {

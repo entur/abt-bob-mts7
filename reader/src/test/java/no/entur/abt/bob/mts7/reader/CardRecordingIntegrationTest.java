@@ -54,11 +54,6 @@ public class CardRecordingIntegrationTest {
 
 			Mts7Exchange exchange = new Mts7Exchange() {
 				@Override
-				public byte[] getTagId() {
-					return null;
-				}
-
-				@Override
 				public byte[] transceive(byte[] command) throws IOException {
 					return card.transceive(command);
 				}

@@ -14,11 +14,6 @@ public class DefaultMts7Card implements Mts7Exchange {
 	}
 
 	@Override
-	public byte[] getTagId() {
-		return null;
-	}
-
-	@Override
 	public byte[] transceive(byte[] data) throws IOException {
 		return card.transceive(data);
 	}
