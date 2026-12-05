@@ -272,6 +272,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	/**
 	 * Use a participant metadata set, without saying when it was loaded from its source, so the issuer keys do not say how fresh they are. Nothing changes if
 	 * the set is equal to the one in use.
+	 * <p>
+	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
+	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects.
 	 *
 	 * @param participants the participants of the (verified) set
 	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
@@ -287,6 +290,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 * to date at that time.
 	 * <p>
 	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
+	 * <p>
+	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
+	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects. The metadata objects are retained
+	 * without a deep copy; mutating them can cause changed metadata to be treated as unchanged.
 	 *
 	 * @param participants       the participants of the (verified) set
 	 * @param loadedFromSourceAt when the set was loaded from its source (downloaded), or null if not known. For a set which is read from a copy which was
