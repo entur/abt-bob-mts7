@@ -348,8 +348,9 @@ public class Mts7ApduPayloadsFactory {
 	 * An exchange is added to the chain only if it is what the response before it called for:
 	 * <ul>
 	 * <li>after 61xx (there is more): GET RESPONSE,</li>
-	 * <li>after 6Cxx (wrong Le), 6700 (wrong length), or any error to select application in extended length (see {@linkplain #isAgain(byte[], byte[])}): the
-	 * same command again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET RESPONSE sent again.</li>
+	 * <li>after 6Cxx (wrong Le), 6700 (wrong length), or any error to select application in extended length (see
+	 * {@linkplain #isLengthRejection(byte[], byte[])}): the same command again. GET DATA and GET NEXT DATA of an MTB count as the same command, and so does GET
+	 * RESPONSE sent again.</li>
 	 * </ul>
 	 * Anything else starts a new chain. So a chain ends either complete, when the card called for nothing more, or where the reader did not send what the card
 	 * called for; {@linkplain #checkChain(Chain, boolean)} tells the two apart, and decides who is to blame for the latter.
@@ -382,7 +383,7 @@ public class Mts7ApduPayloadsFactory {
 				if (isContinue(previous.getResponse()) && isResponseCommand(next.getCommand())) {
 					// the card said that there is more (61xx), and the reader asks for it: the rest of the response (MTS7 section 2.1)
 					chain.add(next, false);
-				} else if (isAgain(previous.getCommand(), previous.getResponse()) && isSameCommand(previous.getCommand(), next.getCommand())) {
+				} else if (isLengthRejection(previous.getCommand(), previous.getResponse()) && isSameCommand(previous.getCommand(), next.getCommand())) {
 					// The card did not execute the command, but asked for it with other lengths (6Cxx, or 6700 to lengths which it need not accept),
 					// and the reader sends it again. If it is the command of the chain (not a GET RESPONSE), this one is now the head, which the
 					// response of the chain is to.
@@ -479,7 +480,7 @@ public class Mts7ApduPayloadsFactory {
 		for (Mts7ApduExchange exchange : chain.getExchanges()) {
 			if (isResponseCommand(exchange.getCommand())) {
 				checkGetCommand(exchange.getCommand(), exchange.getResponse());
-				if (!isAgain(exchange.getCommand(), exchange.getResponse())) {
+				if (!isLengthRejection(exchange.getCommand(), exchange.getResponse())) {
 					getResponseCommands++;
 				}
 			}
@@ -493,7 +494,7 @@ public class Mts7ApduPayloadsFactory {
 			// the card has more, but the reader did not retrieve it
 			return new InsufficientCardCommandsException(last.getCommand(), last.getResponse());
 		}
-		if (isAgain(last.getCommand(), last.getResponse())) {
+		if (isLengthRejection(last.getCommand(), last.getResponse())) {
 			// Whether the card rejected lengths which every card must accept, so that there are no other lengths to send the command with: the last
 			// time the command was sent, or a time before it, if the card rejected the command every time since. A reader which goes on to other
 			// lengths after that has not made anything worse.
@@ -501,7 +502,7 @@ public class Mts7ApduPayloadsFactory {
 			List<Mts7ApduExchange> exchanges = chain.getExchanges();
 			for (int i = exchanges.size() - 1; i >= 0; i--) {
 				Mts7ApduExchange exchange = exchanges.get(i);
-				if (!isAgain(exchange.getCommand(), exchange.getResponse()) || !isSameCommand(exchange.getCommand(), last.getCommand())) {
+				if (!isLengthRejection(exchange.getCommand(), exchange.getResponse()) || !isSameCommand(exchange.getCommand(), last.getCommand())) {
 					break;
 				}
 				if (isWrongLength(exchange.getResponse()) && mustBeAccepted(exchange.getCommand())) {
@@ -547,7 +548,7 @@ public class Mts7ApduPayloadsFactory {
 	 * @return true if the card did not execute the command because of its lengths
 	 */
 
-	protected static boolean isAgain(byte[] command, byte[] response) {
+	protected static boolean isLengthRejection(byte[] command, byte[] response) {
 		if (response.length != 2) {
 			return false;
 		}
