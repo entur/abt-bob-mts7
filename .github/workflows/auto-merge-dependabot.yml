@@ -14,7 +14,10 @@ jobs:
     with:
       # Semver gate: patch and minor are auto-merged, major needs manual review.
       auto-merge-patch: true
-      auto-merge-minor: true
+      # But not a minor update of what verifies the signatures (Nimbus JOSE + JWT) or reads what the card sent (Jackson): a new minor version of
+      # those is looked at by a person. The pull request is still opened, and its patch updates are still merged. Dependabot names the branch after
+      # the dependency, or after its version property in the pom when more than one dependency has it.
+      auto-merge-minor: ${{ !(contains(github.event.pull_request.head.ref, '/com.nimbusds-') || contains(github.event.pull_request.head.ref, '/nimbus-jose-jwt.version-') || contains(github.event.pull_request.head.ref, '/com.fasterxml.jackson') || contains(github.event.pull_request.head.ref, '/jackson.version-')) }}
       auto-merge-major: false
       # Ecosystem gate: only library/package dependencies (maven) are auto-merged.
       # GitHub Actions and Docker updates are reviewed manually.
