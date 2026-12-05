@@ -16,7 +16,7 @@ Every command is sent with an Le, so that the card returns its data. None is sen
 | GET RESPONSE | `00 C0 00 00 00 00 00` | extended `00 00` | for the parts of the response to GET NEXT DATA with the extended Le. After `67 00` to it, the short one, for that part and the rest |
 | GET RESPONSE | `00 C0 00 00 00` | short `00` | for the parts of the response to any other command |
 
-A short Le of `00` asks for all of the response, up to 256 bytes, and every card accepts it: a card MUST support response chaining (MTS7 2.1), so what does not fit in one response, it returns in parts. The only other Le which the reader sends is the one which the card asks for (`6C xx`), and only for that command: the next GET RESPONSE has the Le of the table again.
+A short Le of `00` asks for all of the response, up to 256 bytes, and a card may not reject it with `67 00`: a card MUST support response chaining (MTS7 2.1), so what does not fit in one response, it returns in parts. A card may still answer `6C xx`, which asks for the exact Le `xx`. That is the only other Le which the reader sends, and only for that command: the next GET RESPONSE has the Le of the table again.
 
 ## The read
 
@@ -32,7 +32,7 @@ flowchart TD
 
     select --> has6E
     has6E -- yes --> getNextData
-    has6E -- "no, or the card selected the application (61 xx),<br>but the rest of the response could not be retrieved" --> getData
+    has6E -- "no, or the card selected the application (61 xx),<br>but rejected GET RESPONSE with 67 00" --> getData
     getData --> getNextData
     getNextData -- "67 00: no extended length" --> getNextDataShort
     getNextData -- "accepted, with GET RESPONSE<br>with extended Le for any parts" --> internalAuthenticate
@@ -71,4 +71,4 @@ flowchart TD
 
 A command is sent again with other lengths at most twice: from an extended to a short Le, and then with the Le which the card asks for. A GET RESPONSE which is sent again counts once towards the 256.
 
-The one exception to "the card is to blame" is SELECT: a card which has said `61 xx` to it has selected the application, so if it rejects GET RESPONSE with every length, the reader reads on, and gets the application-related data with GET DATA instead (see the read above). Any other error to SELECT means that the application cannot be selected (`UnableToSelectApplicationException`).
+The one exception to "the card is to blame" is SELECT: a card which has said `61 xx` to it has selected the application, so if it then rejects GET RESPONSE with `67 00`, to the short Le `00` or to the Le which it asked for, the reader reads on, and gets the application-related data with GET DATA instead (see the read above). Any other failure of SELECT or of its GET RESPONSE, such as `6C xx` again to the Le which the card asked for, means that the application cannot be selected (`UnableToSelectApplicationException`).
