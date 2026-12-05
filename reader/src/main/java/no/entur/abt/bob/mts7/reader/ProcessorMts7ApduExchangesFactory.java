@@ -41,7 +41,7 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 
 		handleInternalAuthenticate(result, processor);
 
-		return result;
+		return result.toExchanges();
 	}
 
 	protected void handleSelectApplication(DefaultMts7Exchange mts7Exchange, Mts7Processor processor, byte[] selectApplicationResponse)
