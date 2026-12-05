@@ -12,7 +12,6 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
-import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
@@ -91,8 +90,11 @@ public class LenientMts7CardFactory {
 	 * @return the card with the details which could be read, never null
 	 */
 
-	public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
+	public Mts7Card create(Mts7ApduPayloads card) {
 		Mts7Card result = new Mts7Card();
+		if (card == null) {
+			return result;
+		}
 		try {
 			if (card.hasSelectApplicationOutput() || card.hasApplicationRelatedDataOutput()) {
 				try {

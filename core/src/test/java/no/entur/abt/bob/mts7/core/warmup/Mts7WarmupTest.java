@@ -35,7 +35,6 @@ import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
-import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.IssuerPublicKey;
@@ -172,6 +171,7 @@ public class Mts7WarmupTest {
 		assertThrows(IllegalArgumentException.class, () -> Mts7Warmup.newBuilder().withIterations(-1));
 		assertThrows(IllegalArgumentException.class, () -> Mts7Warmup.newBuilder().withDuration(0, TimeUnit.SECONDS));
 		assertThrows(IllegalArgumentException.class, () -> Mts7Warmup.newBuilder().withDuration(-1, TimeUnit.SECONDS));
+		assertThrows(NullPointerException.class, () -> Mts7Warmup.newBuilder().withDuration(1, null));
 	}
 
 	@Test
@@ -217,7 +217,7 @@ public class Mts7WarmupTest {
 	public void testFailureIsReportedAndTheOthersAreStillWarmedUp() throws Exception {
 		LenientMts7CardFactory failing = new LenientMts7CardFactory() {
 			@Override
-			public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
+			public Mts7Card create(Mts7ApduPayloads card) {
 				throw new IllegalArgumentException("Broken");
 			}
 		};
@@ -243,7 +243,7 @@ public class Mts7WarmupTest {
 		// as when a class is not available on an older version of Android
 		LenientMts7CardFactory failing = new LenientMts7CardFactory() {
 			@Override
-			public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
+			public Mts7Card create(Mts7ApduPayloads card) {
 				throw new NoClassDefFoundError("java/util/Base64");
 			}
 		};
@@ -260,7 +260,7 @@ public class Mts7WarmupTest {
 	public void testNotVerifiedIsReported() throws Exception {
 		LenientMts7CardFactory notVerifying = new LenientMts7CardFactory() {
 			@Override
-			public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
+			public Mts7Card create(Mts7ApduPayloads card) {
 				return new Mts7Card();
 			}
 		};
@@ -291,7 +291,7 @@ public class Mts7WarmupTest {
 
 		LenientMts7CardFactory failing = new LenientMts7CardFactory() {
 			@Override
-			public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
+			public Mts7Card create(Mts7ApduPayloads card) {
 				throw new IllegalArgumentException("Broken");
 			}
 		};
@@ -443,6 +443,14 @@ public class Mts7WarmupTest {
 		CountingKeyFactory nobody = new CountingKeyFactory();
 		assertTrue(Mts7Warmup.newBuilder().withParticipantPublicKeys(keysWith(nobody, participants), new ArrayList<Long>()).build().warmUp().isSuccess());
 		assertEquals(0, nobody.calls.get());
+
+		// mutating the caller's list after build() does not affect warm-up
+		List<Long> mutableIds = new ArrayList<>(Arrays.asList(10L));
+		CountingKeyFactory snapshot = new CountingKeyFactory();
+		Mts7Warmup snapshotWarmup = Mts7Warmup.newBuilder().withParticipantPublicKeys(keysWith(snapshot, participants), mutableIds).build();
+		mutableIds.clear();
+		assertTrue(snapshotWarmup.warmUp().isSuccess());
+		assertEquals(countKeys(participants, 10L), snapshot.calls.get());
 	}
 
 	@Test

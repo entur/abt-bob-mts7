@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 
@@ -127,6 +128,22 @@ public class Mts7CardTest {
 		Mts7Card card = new Mts7Card();
 
 		assertThat(card.isCertificateValidAt(Instant.parse("2026-12-04T12:00:00Z"))).isTrue();
+	}
+
+	@Test
+	public void testCertificateValidAtRejectsNullTime() {
+		Mts7Card card = new Mts7Card();
+
+		assertThatThrownBy(() -> card.isCertificateValidAt(null)).isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	public void testHasMaximumResponseApduLength() {
+		Mts7Card card = new Mts7Card();
+
+		assertThat(card.hasMaximumResponseApduLength()).isFalse();
+		card.setMaximumResponseApduLength(256);
+		assertThat(card.hasMaximumResponseApduLength()).isTrue();
 	}
 
 }

@@ -245,4 +245,14 @@ public class LenientMts7CardFactoryTest {
 		assertNull(details.getSerial());
 	}
 
+	@Test
+	public void testNullPayloads() throws Exception {
+		Mts7Card details = new LenientMts7CardFactory().create(null);
+
+		assertThat(details)
+				.hasNotVerifiedKeyPair()
+				.hasNotVerifiedTrustChain();
+		assertNull(details.getSerial());
+	}
+
 }

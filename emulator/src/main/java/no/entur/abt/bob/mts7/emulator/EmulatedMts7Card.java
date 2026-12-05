@@ -777,15 +777,6 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	}
 
 	/**
-	 * @return no tag id: the card is not on a reader
-	 */
-
-	@Override
-	public byte[] getTagId() {
-		return null;
-	}
-
-	/**
 	 * Read the card as a reader does, with a challenge which is random: select application, the application-related data if the select application
 	 * response does not have it, the MTB, and internal authenticate. The exchanges are what a device sends to a backend.
 	 *

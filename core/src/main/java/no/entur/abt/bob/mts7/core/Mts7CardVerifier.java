@@ -300,6 +300,10 @@ public class Mts7CardVerifier {
 		// this certificate says which is verified. Usually the certificate was noted on the card already, in the first step.
 		certificate.apply(card);
 
+		finish(card, certificate);
+	}
+
+	private void finish(Mts7Card card, VerifiedCardCertificate certificate) throws InvalidCardMts7Exception {
 		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
 		VerifyMts7CardFactory.checkParticipantIdentifier(card, certificate.getHeader());
 
@@ -363,7 +367,7 @@ public class Mts7CardVerifier {
 		verifyPrivateKey(certificate, card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput());
 
 		try {
-			complete(result, certificate, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
+			enricher.enrich(result, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
 		} catch (InsufficientCardCommandsException e) {
 			// why it is missing, if known: from the select application response first, as GET DATA of it is only needed if it is not there
 			if (card.hasSelectApplicationProblem()) {
@@ -371,6 +375,7 @@ public class Mts7CardVerifier {
 			}
 			throw card.hasApplicationRelatedDataProblem() ? card.getApplicationRelatedDataProblem() : e;
 		}
+		finish(result, certificate);
 		return result;
 	}
 

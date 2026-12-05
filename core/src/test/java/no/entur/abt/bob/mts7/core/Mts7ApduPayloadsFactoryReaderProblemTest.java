@@ -331,4 +331,26 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 
 		assertThrows(MalformedCardCommandException.class, () -> factory.createCard(exchanges));
 	}
+
+	@Test
+	public void testTwoChainsFromThreeExchangesIsMissingCommands() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, GET_DATA_RESPONSE_FIRST_PART)
+				.withExchange(GET_RESPONSE_COMMAND, GET_DATA_RESPONSE_SECOND_PART)
+				.build();
+
+		assertThrows(MissingCardCommandsException.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testOneChainFromThreeExchangesIsMissingCommands() {
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE_FIRST_PART)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, SELECT_APPLICATION_RESPONSE_FIRST_PART)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, SELECT_APPLICATION_RESPONSE_SECOND_PART)
+				.build();
+
+		assertThrows(MissingCardCommandsException.class, () -> factory.createCard(exchanges));
+	}
 }

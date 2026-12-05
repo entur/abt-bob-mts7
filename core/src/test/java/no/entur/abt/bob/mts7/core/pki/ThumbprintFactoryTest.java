@@ -56,4 +56,35 @@ public class ThumbprintFactoryTest {
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> new ThumbprintFactory(null).create(header(tpk)));
 	}
 
+	@Test
+	public void testMissingEcMembersAreRejected() throws Exception {
+		ThumbprintFactory factory = new ThumbprintFactory(null);
+
+		TokenPublicKey missingCrv = ecKey("x");
+		missingCrv.setCrv(null);
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> factory.create(header(missingCrv)));
+
+		TokenPublicKey missingX = ecKey(null);
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> factory.create(header(missingX)));
+
+		TokenPublicKey emptyY = ecKey("x");
+		emptyY.setY("");
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> factory.create(header(emptyY)));
+	}
+
+	@Test
+	public void testMissingRsaMembersAreRejected() throws Exception {
+		ThumbprintFactory factory = new ThumbprintFactory(null);
+
+		TokenPublicKey missingN = new TokenPublicKey();
+		missingN.setKty("RSA");
+		missingN.setE("AQAB");
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> factory.create(header(missingN)));
+
+		TokenPublicKey missingE = new TokenPublicKey();
+		missingE.setKty("RSA");
+		missingE.setN("modulus");
+		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> factory.create(header(missingE)));
+	}
+
 }

@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.simple.reader;
 
 import java.io.IOException;
+import java.util.ArrayList;
 
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
@@ -13,11 +14,6 @@ public class DefaultMts7Exchange extends Mts7ApduExchanges implements Mts7Exchan
 	}
 
 	@Override
-	public byte[] getTagId() {
-		return delegate.getTagId();
-	}
-
-	@Override
 	public byte[] transceive(byte[] command) throws IOException {
 
 		byte[] response = delegate.transceive(command);
@@ -25,6 +21,18 @@ public class DefaultMts7Exchange extends Mts7ApduExchanges implements Mts7Exchan
 		add(command, response);
 
 		return response;
+	}
+
+	/**
+	 * Copy the recorded exchanges into a plain {@linkplain Mts7ApduExchanges} without keeping a reference to the delegate.
+	 *
+	 * @return the recorded exchanges
+	 */
+
+	public Mts7ApduExchanges toExchanges() {
+		Mts7ApduExchanges result = new Mts7ApduExchanges();
+		result.setExchanges(new ArrayList<>(getExchanges()));
+		return result;
 	}
 
 }

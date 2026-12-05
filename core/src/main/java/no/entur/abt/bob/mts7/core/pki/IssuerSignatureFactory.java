@@ -1,19 +1,18 @@
 package no.entur.abt.bob.mts7.core.pki;
 
-import java.security.Key;
+import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.Signature;
-import java.security.interfaces.ECPublicKey;
-import java.security.interfaces.RSAPublicKey;
-import java.util.Arrays;
+import java.security.spec.RSAPublicKeySpec;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
-import com.nimbusds.jose.jwk.KeyConverter;
+import com.nimbusds.jose.jwk.RSAKey;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -45,13 +44,20 @@ public class IssuerSignatureFactory {
 
 	public IssuerPublicKey createIssuerPublicKey(long pid, MtbJwkPublic jwkPublic) throws UnableToConstructIssuerKeyException {
 		try {
-			Key key = parse(jwkPublic);
+			JWK jwk = JWK.parse(convert(jwkPublic));
 
 			// select on the type of the key; the alg of the JWK is not part of the participant metadata
+			PublicKey key;
 			String algorithm;
-			if (key instanceof RSAPublicKey) {
+			if (jwk instanceof RSAKey) {
+				key = toRsaPublicKey((RSAKey) jwk);
 				algorithm = "SHA256withRSA";
-			} else if (key instanceof ECPublicKey) {
+			} else if (jwk instanceof ECKey) {
+				ECKey ecKey = (ECKey) jwk;
+				if (!Curve.P_256.equals(ecKey.getCurve())) {
+					return null;
+				}
+				key = ecKey.toECPublicKey(provider);
 				algorithm = "SHA256withECDSA";
 			} else {
 				return null;
@@ -60,7 +66,7 @@ public class IssuerSignatureFactory {
 			// the signature constraint: a key for tickets only is kept, so that a card which is signed with it is the one to blame
 			boolean ticketsOnly = jwkPublic.getBobSc() == MtbJwkPublic.BobScEnum.TICKET;
 
-			IssuerPublicKey issuerPublicKey = new IssuerPublicKey(pid, jwkPublic.getKid(), (PublicKey) key, algorithm, provider, ticketsOnly);
+			IssuerPublicKey issuerPublicKey = new IssuerPublicKey(pid, jwkPublic.getKid(), key, algorithm, provider, ticketsOnly);
 
 			// fail now rather than at each verification: make sure that the algorithm is available, and that the key is accepted
 			Signature signature;
@@ -69,7 +75,7 @@ public class IssuerSignatureFactory {
 			} else {
 				signature = Signature.getInstance(algorithm);
 			}
-			signature.initVerify((PublicKey) key);
+			signature.initVerify(key);
 
 			return issuerPublicKey;
 		} catch (Exception e) {
@@ -77,14 +83,12 @@ public class IssuerSignatureFactory {
 		}
 	}
 
-	private Key parse(MtbJwkPublic jwkPublic) throws Exception {
-		Map<String, Object> fields = convert(jwkPublic);
-
-		JWK jwk = JWK.parse(fields);
-
-		List<Key> keys = KeyConverter.toJavaKeys(Arrays.asList(jwk));
-
-		return keys.get(0);
+	private PublicKey toRsaPublicKey(RSAKey rsaKey) throws Exception {
+		if (provider == null) {
+			return rsaKey.toRSAPublicKey();
+		}
+		RSAPublicKeySpec spec = new RSAPublicKeySpec(rsaKey.getModulus().decodeToBigInteger(), rsaKey.getPublicExponent().decodeToBigInteger());
+		return KeyFactory.getInstance("RSA", provider).generatePublic(spec);
 	}
 
 	private Map<String, Object> convert(MtbJwkPublic jwkPublic) {
