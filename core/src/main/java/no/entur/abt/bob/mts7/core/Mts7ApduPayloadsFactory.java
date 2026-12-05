@@ -86,6 +86,9 @@ public class Mts7ApduPayloadsFactory {
 		payloads.setTagId(mts7ApduExchanges.getTagId());
 
 		List<Chain> chains = toChains(exchanges);
+		if (chains.size() <= 2) {
+			throw new MissingCardCommandsException();
+		}
 
 		// first must be select application of the travel card application. The command is checked before the response, as the card can only answer the
 		// command it got.
