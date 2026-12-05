@@ -21,7 +21,8 @@ import no.entur.tlv.parser.LenientTlvPullParser;
 
 /**
  * 
- * Factory which issues commands to an MTS7 card and collects the responses without analyzing anything more than the response codes.
+ * Factory which issues commands to an MTS7 card and collects the responses without analyzing anything more than the response codes. Which commands, with which
+ * Le, and what is done with the responses, is drawn in <code>docs/READER_COMMANDS.md</code>.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
  * readers.
