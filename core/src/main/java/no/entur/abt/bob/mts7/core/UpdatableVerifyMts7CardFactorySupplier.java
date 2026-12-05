@@ -163,13 +163,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
-		 * @throws IllegalArgumentException if a limit is out of range
-		 */
-
-		/**
 		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier; by default no card is
-		 * @return this
+		 * @return this builder
 		 */
 
 		public Builder withRevokedCards(RevokedCards revokedCards) {
@@ -216,6 +211,11 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			this.thumbprintFactory = thumbprintFactory;
 			return this;
 		}
+
+		/**
+		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
+		 * @throws IllegalArgumentException if a limit is out of range
+		 */
 
 		public UpdatableVerifyMts7CardFactorySupplier build() {
 			if (minimumValidKeys < 1) {

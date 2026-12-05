@@ -174,20 +174,20 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		}
 
 		/**
-		 * @return the factory
-		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-		 * @throws IllegalStateException    if no issuer keys or no executor were given
-		 */
-
-		/**
 		 * @param revokedCards the cards which are revoked, and so rejected; by default no card is
-		 * @return this
+		 * @return this builder
 		 */
 
 		public Builder withRevokedCards(RevokedCards revokedCards) {
 			this.revokedCards = revokedCards;
 			return this;
 		}
+
+		/**
+		 * @return the factory
+		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
+		 * @throws IllegalStateException    if no issuer keys or no executor were given
+		 */
 
 		public VerifyTrustChainMts7ProcessorFactory build() throws NoSuchAlgorithmException {
 			if (participantPublicKeys == null) {
