@@ -7,11 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
 import com.fasterxml.jackson.dataformat.cbor.CBORParser;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
@@ -24,11 +21,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 public class MobileTicketBundleParser {
 
 	protected final CBORMapper cborMapper;
-
-	protected final ObjectReader mobileTicketBundleReader;
-	protected final ObjectReader majorVersionReader;
-	protected final ObjectReader issuerSignedTicketBundleReader;
-	protected final ObjectReader protectedHeaderReader;
+	protected final CBORFactory cborFactory;
 
 	protected final MobileTicketBundleWriter writer = new MobileTicketBundleWriter();
 
@@ -38,13 +31,7 @@ public class MobileTicketBundleParser {
 
 	public MobileTicketBundleParser(CBORMapper cborMapper) {
 		this.cborMapper = cborMapper;
-
-		this.mobileTicketBundleReader = cborMapper.readerFor(JsonNode.class)
-				.with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-				.with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
-		this.majorVersionReader = cborMapper.readerFor(String.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-		this.issuerSignedTicketBundleReader = cborMapper.readerFor(JsonNode.class);
-		this.protectedHeaderReader = cborMapper.readerFor(IssuerSignatureProtectedHeader.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+		this.cborFactory = cborMapper.getFactory();
 	}
 
 	public CBORMapper getCborMapper() {
@@ -60,7 +47,7 @@ public class MobileTicketBundleParser {
 		// duplicate or non-text container keys are rejected, and v/p must be untagged CBOR byte strings
 		byte[] p = null;
 		byte[] v = null;
-		try (JsonParser parser = mobileTicketBundleReader.createParser(content)) {
+		try (CBORParser parser = cborFactory.createParser(content)) {
 			JsonToken token = parser.nextToken();
 			if (token != JsonToken.START_OBJECT) {
 				// CBOR null or non-map
@@ -132,7 +119,7 @@ public class MobileTicketBundleParser {
 		if (v == null || v.length == 0) {
 			throw new IOException("Expected major version (v) to be a text string");
 		}
-		try (JsonParser parser = majorVersionReader.createParser(v)) {
+		try (CBORParser parser = cborFactory.createParser(v)) {
 			JsonToken token = parser.nextToken();
 			String majorVersion = readTextString(parser, v, token, "major version (v)");
 			if (parser.nextToken() != null) {
@@ -155,7 +142,7 @@ public class MobileTicketBundleParser {
 			throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
 		}
 		List<byte[]> elements = new ArrayList<>();
-		try (JsonParser parser = issuerSignedTicketBundleReader.createParser(p)) {
+		try (CBORParser parser = cborFactory.createParser(p)) {
 			JsonToken token = parser.nextToken();
 			if (token != JsonToken.START_ARRAY) {
 				throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
@@ -182,10 +169,10 @@ public class MobileTicketBundleParser {
 		return elements.toArray(new byte[elements.size()][]);
 	}
 
-	private static String readFieldName(JsonParser parser, byte[] source, Set<String> seenFields, String containerDescription) throws IOException {
+	private static String readFieldName(CBORParser parser, byte[] source, Set<String> seenFields, String containerDescription) throws IOException {
 		rejectCborTag(parser, source, "field name in " + containerDescription);
 		int initial = initialByte(parser, source);
-		if (initial >= 0 && (initial & 0xE0) != 0x60) {
+		if (initial < 0 || (initial & 0xE0) != 0x60) {
 			throw new IOException("Expected text string field name in " + containerDescription);
 		}
 		String fieldName = parser.currentName();
@@ -195,11 +182,15 @@ public class MobileTicketBundleParser {
 		return fieldName;
 	}
 
-	private static byte[] readByteString(JsonParser parser, byte[] source, JsonToken token, String description) throws IOException {
+	private static byte[] readByteString(CBORParser parser, byte[] source, JsonToken token, String description) throws IOException {
 		if (token != JsonToken.VALUE_EMBEDDED_OBJECT) {
 			throw new IOException("Expected " + description + " to be a byte string, not " + token);
 		}
 		rejectCborTag(parser, source, description);
+		int initial = initialByte(parser, source);
+		if (initial < 0 || (initial & 0xE0) != 0x40) {
+			throw new IOException("Expected " + description + " to be a byte string");
+		}
 		Object embedded = parser.getEmbeddedObject();
 		if (!(embedded instanceof byte[])) {
 			throw new IOException("Expected " + description + " to be a byte string, not "
@@ -208,48 +199,49 @@ public class MobileTicketBundleParser {
 		return (byte[]) embedded;
 	}
 
-	private static String readTextString(JsonParser parser, byte[] source, JsonToken token, String description) throws IOException {
+	private static String readTextString(CBORParser parser, byte[] source, JsonToken token, String description) throws IOException {
 		if (token != JsonToken.VALUE_STRING) {
 			throw new IOException("Expected " + description + " to be a text string, not " + token);
 		}
 		rejectCborTag(parser, source, description);
+		int initial = initialByte(parser, source);
+		if (initial < 0 || (initial & 0xE0) != 0x60) {
+			throw new IOException("Expected " + description + " to be a text string");
+		}
 		return parser.getText();
 	}
 
-	private static String readMinorVersion(JsonParser parser, byte[] source, JsonToken token) throws IOException {
+	private static String readMinorVersion(CBORParser parser, byte[] source, JsonToken token) throws IOException {
 		if (token != JsonToken.VALUE_STRING && token != JsonToken.VALUE_NUMBER_INT) {
 			throw new IOException("Expected minor version (miv) to be a text string or integer, not " + token);
 		}
 		rejectCborTag(parser, source, "minor version (miv)");
-		if (token == JsonToken.VALUE_NUMBER_INT) {
-			int initial = initialByte(parser, source);
-			if (initial >= 0 && (initial & 0xE0) != 0x00 && (initial & 0xE0) != 0x20) {
+		int initial = initialByte(parser, source);
+		if (token == JsonToken.VALUE_STRING) {
+			if (initial < 0 || (initial & 0xE0) != 0x60) {
 				throw new IOException("Expected minor version (miv) to be a text string or integer");
 			}
+		} else if (initial < 0 || ((initial & 0xE0) != 0x00 && (initial & 0xE0) != 0x20)) {
+			throw new IOException("Expected minor version (miv) to be a text string or integer");
 		}
 		return parser.getText();
 	}
 
-	private static void rejectCborTag(JsonParser parser, byte[] source, String description) throws IOException {
-		if (parser instanceof CBORParser) {
-			CBORParser cborParser = (CBORParser) parser;
-			CBORParser.TagList tags = cborParser.getCurrentTags();
-			if (tags != null && !tags.isEmpty()) {
-				throw new IOException("Unexpected CBOR tag " + cborParser.getCurrentTag() + " on " + description);
-			}
-			int initial = initialByte(parser, source);
-			if (initial >= 0 && (initial & 0xE0) == 0xC0) {
-				throw new IOException("Unexpected CBOR tag on " + description);
-			}
+	private static void rejectCborTag(CBORParser parser, byte[] source, String description) throws IOException {
+		CBORParser.TagList tags = parser.getCurrentTags();
+		if (tags != null && !tags.isEmpty()) {
+			throw new IOException("Unexpected CBOR tag " + parser.getCurrentTag() + " on " + description);
+		}
+		int initial = initialByte(parser, source);
+		if (initial >= 0 && (initial & 0xE0) == 0xC0) {
+			throw new IOException("Unexpected CBOR tag on " + description);
 		}
 	}
 
-	private static int initialByte(JsonParser parser, byte[] source) {
-		if (parser instanceof CBORParser) {
-			long offset = parser.currentTokenLocation().getByteOffset();
-			if (offset >= 0 && offset < source.length) {
-				return source[(int) offset] & 0xFF;
-			}
+	private static int initialByte(CBORParser parser, byte[] source) {
+		long offset = parser.currentTokenLocation().getByteOffset();
+		if (offset >= 0 && offset < source.length) {
+			return source[(int) offset] & 0xFF;
 		}
 		return -1;
 	}
@@ -313,12 +305,11 @@ public class MobileTicketBundleParser {
 		if (element == null || element.length == 0) {
 			throw new IOException("Expected signed element to be a CBOR map or null");
 		}
-		try (JsonParser parser = protectedHeaderReader.createParser(element)) {
+		try (CBORParser parser = cborFactory.createParser(element)) {
 			JsonToken token = parser.nextToken();
 			if (token == JsonToken.VALUE_NULL) {
 				rejectCborTag(parser, element, "signed element");
-				int initial = initialByte(parser, element);
-				if (initial >= 0 && initial != 0xF6) {
+				if (initialByte(parser, element) != 0xF6) {
 					throw new IOException("Expected signed element to be a CBOR map or null");
 				}
 				if (parser.nextToken() != null) {
@@ -390,7 +381,7 @@ public class MobileTicketBundleParser {
 		}
 	}
 
-	private static TokenPublicKey readTokenPublicKey(JsonParser parser, byte[] source, JsonToken token) throws IOException {
+	private static TokenPublicKey readTokenPublicKey(CBORParser parser, byte[] source, JsonToken token) throws IOException {
 		if (token != JsonToken.START_OBJECT) {
 			throw new IOException("Expected Token Public Key (tpk) to be a map, not " + token);
 		}
