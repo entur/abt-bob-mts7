@@ -106,6 +106,37 @@ public class ParticipantMetadataJwsVerifierTest {
 	}
 
 	@Test
+	public void verifyFractionalValidityPeriod() throws Exception {
+		ECKey key = new ECKeyGenerator(Curve.P_256).keyID("16:test").generate();
+		JWSObjectJSON jws = new JWSObjectJSON(new Payload("[]"));
+		jws.sign(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID("16:test")
+				.customParam("notvalidbefore", "20261118T100302.123Z")
+				.customParam("notvalidafter", "20261125T100302.456Z")
+				.build(), new ECDSASigner(key));
+		ParticipantMetadataJwsVerifier verifier = new ParticipantMetadataJwsVerifier(new JWKSet(key.toPublicJWK()));
+		long notBefore = Instant.parse("2026-11-18T10:03:02.123Z").toEpochMilli();
+		long notAfter = Instant.parse("2026-11-25T10:03:02.456Z").toEpochMilli();
+
+		assertThrows(UnableToVerifyParticipantMetadataException.class, () -> verifier.verify(jws, notBefore - 1));
+		assertEquals(1, verifier.verify(jws, notBefore).size());
+		assertEquals(1, verifier.verify(jws, notAfter).size());
+		assertThrows(UnableToVerifyParticipantMetadataException.class, () -> verifier.verify(jws, notAfter + 1));
+	}
+
+	@Test
+	public void preserveSubMillisecondNotValidBefore() throws Exception {
+		ECKey key = new ECKeyGenerator(Curve.P_256).keyID("16:test").generate();
+		JWSObjectJSON jws = new JWSObjectJSON(new Payload("[]"));
+		jws.sign(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID("16:test").customParam("notvalidbefore", "20261118T100302.000000001Z").build(),
+				new ECDSASigner(key));
+		ParticipantMetadataJwsVerifier verifier = new ParticipantMetadataJwsVerifier(new JWKSet(key.toPublicJWK()));
+		long before = Instant.parse("2026-11-18T10:03:02Z").toEpochMilli();
+
+		assertThrows(UnableToVerifyParticipantMetadataException.class, () -> verifier.verify(jws, before));
+		assertEquals(1, verifier.verify(jws, before + 1).size());
+	}
+
+	@Test
 	public void acceptExpiredWhenNotCheckingNotValidAfter() throws Exception {
 		long after = Instant.parse("2026-11-26T00:00:00Z").toEpochMilli();
 
