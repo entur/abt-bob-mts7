@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,12 +22,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 
+import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
+
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
@@ -97,6 +102,37 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.withParticipantPublicKeys(issuerKeys);
 
 		assertThrows(IllegalStateException.class, () -> builder.build());
+	}
+
+	@Test
+	public void testProcessorFactoryExposesSharedHelpers() throws Exception {
+		IccPublicKeyFactory iccFactory = new IccPublicKeyFactory();
+		Mts7CardEnricher enricher = new Mts7CardEnricher();
+		CBORMapper cborMapper = new CBORMapper();
+		ThumbprintFactory thumbprintFactory = new ThumbprintFactory(null);
+
+		VerifyTrustChainMts7ProcessorFactory trustChainFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(issuerKeys)
+				.withIccPublicKeyFactory(iccFactory)
+				.withEnricher(enricher)
+				.withCborMapper(cborMapper)
+				.withThumbprintFactory(thumbprintFactory)
+				.withExecutor(executor)
+				.build();
+
+		assertSame(iccFactory, trustChainFactory.getIccPublicKeyFactory());
+		assertSame(enricher, trustChainFactory.getEnricher());
+		assertSame(cborMapper, trustChainFactory.getCborMapper());
+		assertSame(thumbprintFactory, trustChainFactory.getThumbprintFactory());
+		assertNotNull(trustChainFactory.getVerifier());
+
+		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(iccFactory, enricher, cborMapper, thumbprintFactory, executor);
+
+		assertSame(iccFactory, keyPairFactory.getIccPublicKeyFactory());
+		assertSame(enricher, keyPairFactory.getEnricher());
+		assertSame(cborMapper, keyPairFactory.getCborMapper());
+		assertSame(thumbprintFactory, keyPairFactory.getThumbprintFactory());
+		assertNotNull(keyPairFactory.getVerifier());
 	}
 
 	@Test

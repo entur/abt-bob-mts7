@@ -43,6 +43,7 @@ The exceptions in the order in which they can first occur: reading the card, sor
 | `NonCompliantIccKeyInvalidCardMts7Exception` | Door 3: the public key of the card (`tpk`) is missing, not EC with P-256 or RSA with a modulus of 2048 bits (MTS7 2.1), or malformed | ✅ | | |
 | `UnableToConstructIccKeyException` | Door 3: the public key of the card is as MTS7 specifies it, but the security provider does not accept it | | | ✅ |
 | `UnableToConstructThumbprintKeyException` | Door 3: the thumbprint of the public key of the card cannot be created, although the key can | | | ✅ |
+| `RevokedCardInvalidCardMts7Exception` | Door 2 / 3: the token identifier (thumbprint) of the card is among the `RevokedCards` given to the verifier | ✅ | | |
 | `KeyPairInvalidCardMts7Exception` | Door 3: the signature of the card is not valid or malformed, as for a cloned card | ✅ | | |
 
 ## Not a problem of any side

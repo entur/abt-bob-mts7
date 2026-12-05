@@ -198,6 +198,20 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	@Test
+	public void testRejectsNullSignedDataInput() {
+		assertThrows(IllegalArgumentException.class, () -> writer.writeSignedData(null));
+		assertThrows(IllegalArgumentException.class, () -> writer.writeSignedData(new byte[0][]));
+		assertThrows(IllegalArgumentException.class, () -> writer.writeSignedData(new byte[][] { { 1 }, null }));
+		assertThrows(IllegalArgumentException.class, () -> writer.writeSignedData(new byte[][] { { 1 } }, null));
+	}
+
+	@Test
+	public void testRejectsNullBundleAndNullSignedElements() {
+		assertThrows(IllegalArgumentException.class, () -> writer.write(null));
+		assertThrows(IllegalArgumentException.class, () -> writer.write(new MobileTicketBundle(new byte[][] { { 1 }, null }, new byte[] { 1 }, null)));
+	}
+
+	@Test
 	public void testRejectsBundleWhoseArrayLengthEncodingCannotHoldTheSignature() throws Exception {
 		// the shortest length encoding of the signed data has no room for one element more
 		for (int count : new int[] { 23, 255 }) {

@@ -170,6 +170,9 @@ public class Mts7CardVerifier {
 	/**
 	 * Verify the certificate of a card: get the public key of the card from it, with the issuer signature verified (door 2) if this verifier verifies the
 	 * trust chain, and check that the card is not revoked.
+	 * <p>
+	 * MTS7 card verification requires <code>iid</code> to be a numeric participant identifier (matching the 2-byte participant identifier in the application
+	 * identifier); non-numeric values, including <code>@</code>-prefixed MTS1 issuer identifiers, are rejected with {@linkplain InvalidCardMts7Exception}.
 	 *
 	 * @param certificate the certificate of the card
 	 * @return the verified certificate, with the public key of the card
@@ -297,6 +300,10 @@ public class Mts7CardVerifier {
 		// this certificate says which is verified. Usually the certificate was noted on the card already, in the first step.
 		certificate.apply(card);
 
+		finish(card, certificate);
+	}
+
+	private void finish(Mts7Card card, VerifiedCardCertificate certificate) throws InvalidCardMts7Exception {
 		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
 		VerifyMts7CardFactory.checkParticipantIdentifier(card, certificate.getHeader());
 
@@ -360,7 +367,7 @@ public class Mts7CardVerifier {
 		verifyPrivateKey(certificate, card.getInternalAuthenticateInput(), card.getInternalAuthenticateOutput());
 
 		try {
-			complete(result, certificate, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
+			enricher.enrich(result, card.getSelectApplicationOutput(), card.getApplicationRelatedDataOutput());
 		} catch (InsufficientCardCommandsException e) {
 			// why it is missing, if known: from the select application response first, as GET DATA of it is only needed if it is not there
 			if (card.hasSelectApplicationProblem()) {
@@ -368,6 +375,7 @@ public class Mts7CardVerifier {
 			}
 			throw card.hasApplicationRelatedDataProblem() ? card.getApplicationRelatedDataProblem() : e;
 		}
+		finish(result, certificate);
 		return result;
 	}
 

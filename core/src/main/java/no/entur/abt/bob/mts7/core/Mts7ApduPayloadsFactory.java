@@ -83,9 +83,11 @@ public class Mts7ApduPayloadsFactory {
 		}
 
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
-		payloads.setTagId(mts7ApduExchanges.getTagId());
 
 		List<Chain> chains = toChains(exchanges);
+		if (chains.size() <= 2) {
+			throw new MissingCardCommandsException();
+		}
 
 		// first must be select application of the travel card application. The command is checked before the response, as the card can only answer the
 		// command it got.
@@ -553,6 +555,7 @@ public class Mts7ApduPayloadsFactory {
 	}
 
 	/**
+	 * @param response response APDU of a status word only
 	 * @return whether a response of a status word only is an error: an execution error (SW1 64, 65 or 66) or a checking error (SW1 from 67 to 6F), and not
 	 *         success, more (61xx) or a warning (62xx or 63xx) (ISO/IEC 7816-4 section 5.6)
 	 */
@@ -565,6 +568,10 @@ public class Mts7ApduPayloadsFactory {
 	/**
 	 * Whether a command is the same as another one, apart from its lengths: the same header and the same data, or GET DATA and GET NEXT DATA of an MTB. A
 	 * command with other data is another command, such as select of another application.
+	 *
+	 * @param command first command APDU
+	 * @param other   second command APDU
+	 * @return whether both APDUs represent the same command apart from lengths
 	 */
 
 	protected static boolean isSameCommand(byte[] command, byte[] other) {
@@ -586,10 +593,20 @@ public class Mts7ApduPayloadsFactory {
 		return String.format("%02X%02X", response[response.length - 2] & 0xFF, response[response.length - 1] & 0xFF);
 	}
 
-	protected static byte[] getResposePayload(byte[] apdu) {
+	protected static byte[] getResponsePayload(byte[] apdu) {
 		byte[] payload = new byte[apdu.length - 2];
 		System.arraycopy(apdu, 0, payload, 0, payload.length);
 		return payload;
+	}
+
+	/**
+	 * @param apdu response APDU including the 2-byte status word
+	 * @return the response payload without the trailing status word
+	 * @deprecated use {@linkplain #getResponsePayload(byte[])}
+	 */
+	@Deprecated
+	protected static byte[] getResposePayload(byte[] apdu) {
+		return getResponsePayload(apdu);
 	}
 
 	protected static byte[] getCommandPayload(byte[] apdu) throws MalformedCardCommandException {

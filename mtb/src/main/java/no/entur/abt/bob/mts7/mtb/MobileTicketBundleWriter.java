@@ -55,6 +55,9 @@ public class MobileTicketBundleWriter {
 	/**
 	 * Encode the Issuer Signature Protected Header, with the parameters in the order alg, iid, kid, miv, exp, nbf, dsp, dsi and tpk. Parameters which are not
 	 * set are left out.
+	 * <p>
+	 * Per MTS1 section 2.4, <code>iid</code> may be prefixed by <code>@</code>; note however that MTS7 card verification only accepts numeric participant
+	 * identifiers (without an <code>@</code> prefix).
 	 *
 	 * @param header the header
 	 * @return the CBOR encoded header
@@ -115,11 +118,7 @@ public class MobileTicketBundleWriter {
 		if (signedElements == null || signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected at least one signed element");
 		}
-		for (byte[] element : signedElements) {
-			if (element == null) {
-				throw new IllegalArgumentException("Signed elements must not contain null");
-			}
-		}
+		requireNoNullElements(signedElements);
 		if (arrayLengthEncoding == null) {
 			throw new IllegalArgumentException("Expected array length encoding");
 		}
@@ -158,11 +157,7 @@ public class MobileTicketBundleWriter {
 		if (signedElements == null || signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header");
 		}
-		for (byte[] element : signedElements) {
-			if (element == null) {
-				throw new IllegalArgumentException("Signed elements must not contain null");
-			}
-		}
+		requireNoNullElements(signedElements);
 
 		byte[][] elements = new byte[signedElements.length + 1][];
 		System.arraycopy(signedElements, 0, elements, 0, signedElements.length);
@@ -315,6 +310,14 @@ public class MobileTicketBundleWriter {
 			}
 		}
 		return count;
+	}
+
+	private static void requireNoNullElements(byte[][] signedElements) {
+		for (byte[] element : signedElements) {
+			if (element == null) {
+				throw new IllegalArgumentException("Signed elements must not contain null");
+			}
+		}
 	}
 
 	private static void require(String value, String name) {

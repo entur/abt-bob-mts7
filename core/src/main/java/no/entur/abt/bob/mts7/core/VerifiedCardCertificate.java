@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.core;
 
+import java.time.Instant;
+
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
@@ -20,6 +22,19 @@ public class VerifiedCardCertificate {
 
 	// whether the card has proved that it has the private key for the public key of this certificate, in the read which this certificate is of
 	private volatile boolean privateKeyVerified;
+
+	// parsed on the first valid apply(Mts7Card), so applying the same certificate again does not re-parse the timestamps
+	private volatile Validity validity;
+
+	private static final class Validity {
+		private final Instant notBefore;
+		private final Instant expires;
+
+		private Validity(Instant notBefore, Instant expires) {
+			this.notBefore = notBefore;
+			this.expires = expires;
+		}
+	}
 
 	VerifiedCardCertificate(IssuerSignatureProtectedHeader header, IccPublicKey iccPublicKey, byte[] thumbprint, boolean trustChainVerified) {
 		this.header = header;
@@ -80,7 +95,16 @@ public class VerifiedCardCertificate {
 		card.setVerifiedTrustChain(trustChainVerified);
 		// not the array of this certificate, which the card hands out
 		card.setThumbprint(thumbprint.clone());
-		VerifyMts7CardFactory.setCertificate(card, header);
+		Validity parsed = this.validity;
+		if (parsed == null) {
+			VerifyMts7CardFactory.setCertificate(card, header);
+			this.validity = new Validity(card.getNotBefore(), card.getExpires());
+		} else {
+			card.setIssuerIdentifier(header.getIid());
+			card.setIssuerKeyIdentifier(header.getKid());
+			card.setNotBefore(parsed.notBefore);
+			card.setExpires(parsed.expires);
+		}
 	}
 
 }

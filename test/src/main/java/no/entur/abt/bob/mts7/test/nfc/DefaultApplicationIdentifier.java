@@ -2,6 +2,8 @@ package no.entur.abt.bob.mts7.test.nfc;
 
 import java.util.Arrays;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+
 public class DefaultApplicationIdentifier implements ApplicationIdentifier {
 
 	private final byte[] aid;
@@ -33,11 +35,7 @@ public class DefaultApplicationIdentifier implements ApplicationIdentifier {
 
 	@Override
 	public String toString() {
-		StringBuilder sb = new StringBuilder();
-		for (byte b : aid) {
-			sb.append(String.format("%02X ", b));
-		}
-		return sb.toString().trim();
+		return ByteArrayHexStringConverter.byteArrayToSpacedHexString(aid);
 	}
 
 	@Override

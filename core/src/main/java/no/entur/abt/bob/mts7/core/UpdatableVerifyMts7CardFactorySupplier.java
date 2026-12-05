@@ -1,5 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
+import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,11 +16,15 @@ import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
+
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.core.exception.OutdatedIssuerKeysException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
+import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 
 /**
  * Holds the current {@linkplain VerifyMts7CardFactory}, which verifies MTS7 cards against the issuer public keys (root keys) of a participant metadata set, and
@@ -76,6 +81,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 		private Provider provider;
 		private RevokedCards revokedCards;
+		private IccPublicKeyFactory iccPublicKeyFactory;
+		private Mts7CardEnricher enricher;
+		private CBORMapper cborMapper;
+		private ThumbprintFactory thumbprintFactory;
 		private int minimumValidKeys = DEFAULT_MINIMUM_VALID_KEYS;
 		private int maximumInvalidKeys = DEFAULT_MAXIMUM_INVALID_KEYS;
 		private int minimumParticipants = DEFAULT_MINIMUM_PARTICIPANTS;
@@ -154,19 +163,59 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
-		 * @throws IllegalArgumentException if a limit is out of range
-		 */
-
-		/**
 		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier; by default no card is
-		 * @return this
+		 * @return this builder
 		 */
 
 		public Builder withRevokedCards(RevokedCards revokedCards) {
 			this.revokedCards = revokedCards;
 			return this;
 		}
+
+		/**
+		 * @param iccPublicKeyFactory factory for the public key of the card, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withIccPublicKeyFactory(IccPublicKeyFactory iccPublicKeyFactory) {
+			this.iccPublicKeyFactory = iccPublicKeyFactory;
+			return this;
+		}
+
+		/**
+		 * @param enricher card enricher, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withEnricher(Mts7CardEnricher enricher) {
+			this.enricher = enricher;
+			return this;
+		}
+
+		/**
+		 * @param cborMapper CBOR mapper, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withCborMapper(CBORMapper cborMapper) {
+			this.cborMapper = cborMapper;
+			return this;
+		}
+
+		/**
+		 * @param thumbprintFactory thumbprint factory, which must be thread safe
+		 * @return this builder
+		 */
+
+		public Builder withThumbprintFactory(ThumbprintFactory thumbprintFactory) {
+			this.thumbprintFactory = thumbprintFactory;
+			return this;
+		}
+
+		/**
+		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
+		 * @throws IllegalArgumentException if a limit is out of range
+		 */
 
 		public UpdatableVerifyMts7CardFactorySupplier build() {
 			if (minimumValidKeys < 1) {
@@ -180,7 +229,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 				throw new IllegalArgumentException("The minimum number of participants must be at least 1, not " + minimumParticipants);
 			}
 			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants,
-					unknownIssuerKeyPolicy, revokedCards);
+					unknownIssuerKeyPolicy, revokedCards, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
 		}
 	}
 
@@ -191,6 +240,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	private final Set<Long> requiredParticipants;
 	private final UnknownIssuerKeyPolicy unknownIssuerKeyPolicy;
 	private final RevokedCards revokedCards;
+	private final IccPublicKeyFactory iccPublicKeyFactory;
+	private final Mts7CardEnricher enricher;
+	private final CBORMapper cborMapper;
+	private final ThumbprintFactory thumbprintFactory;
 
 	// replaced as a whole, so that the set, the keys and the factory always belong together
 	private volatile Current current;
@@ -213,6 +266,13 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
 			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards) {
+		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, revokedCards, null, null, null,
+				null);
+	}
+
+	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
+			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards, IccPublicKeyFactory iccPublicKeyFactory,
+			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
 		this.revokedCards = revokedCards;
 		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.provider = provider;
@@ -220,7 +280,19 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		this.maximumInvalidKeys = maximumInvalidKeys;
 		this.minimumParticipants = minimumParticipants;
 		this.requiredParticipants = Collections.unmodifiableSet(new TreeSet<>(requiredParticipants));
+		this.iccPublicKeyFactory = iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider);
+		this.enricher = enricher != null ? enricher : new Mts7CardEnricher();
+		this.cborMapper = cborMapper != null ? cborMapper : new CBORMapper();
+		this.thumbprintFactory = thumbprintFactory != null ? thumbprintFactory : createThumbprintFactory(provider);
 		this.current = build(null, null);
+	}
+
+	private static ThumbprintFactory createThumbprintFactory(Provider provider) {
+		try {
+			return new ThumbprintFactory(provider);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException("Unable to create thumbprint factory", e);
+		}
 	}
 
 	/**
@@ -388,6 +460,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 					.withParticipantPublicKeys(keys)
 					.withProvider(provider)
 					.withUnknownIssuerKeyPolicy(policy)
+					.withIccPublicKeyFactory(iccPublicKeyFactory)
+					.withEnricher(enricher)
+					.withCborMapper(cborMapper)
+					.withThumbprintFactory(thumbprintFactory)
 					.withRevokedCards(revokedCards)
 					.build();
 			return new Current(participants, keys, factory);

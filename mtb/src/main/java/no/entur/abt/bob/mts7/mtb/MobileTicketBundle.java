@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.mtb;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+
 /**
  * Mobile Ticket Bundle (MTB), as read from the card using the 'get (next) data' command, or as created by an issuer.
  * <p>
@@ -131,23 +133,26 @@ public class MobileTicketBundle {
 
 	@Override
 	public String toString() {
-		String elementsString;
+		String elements;
 		if (signedElements == null) {
-			elementsString = "null";
+			elements = "null";
 		} else {
-			StringBuilder elements = new StringBuilder();
-			elements.append('[');
+			StringBuilder builder = new StringBuilder().append('[');
 			for (int i = 0; i < signedElements.length; i++) {
 				if (i > 0) {
-					elements.append(", ");
+					builder.append(", ");
 				}
-				elements.append(toHexString(signedElements[i]));
+				builder.append(toHexString(signedElements[i]));
 			}
-			elements.append(']');
-			elementsString = elements.toString();
+			elements = builder.append(']').toString();
 		}
-		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=" + elementsString + ", signature=" + toHexString(signature)
+		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=" + elements + ", signature=" + toHexString(signature)
 				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+	}
+
+	private static String toHexString(byte[] data) {
+		// null apart from empty
+		return data == null ? "null" : ByteArrayHexStringConverter.toHexString(data);
 	}
 
 	private static byte[] copy(byte[] data) {
@@ -163,17 +168,6 @@ public class MobileTicketBundle {
 			copy[i] = copy(data[i]);
 		}
 		return copy;
-	}
-
-	private static String toHexString(byte[] data) {
-		if (data == null) {
-			return "null";
-		}
-		StringBuilder sb = new StringBuilder(data.length * 2);
-		for (byte b : data) {
-			sb.append(String.format("%02X", b));
-		}
-		return sb.toString();
 	}
 
 }

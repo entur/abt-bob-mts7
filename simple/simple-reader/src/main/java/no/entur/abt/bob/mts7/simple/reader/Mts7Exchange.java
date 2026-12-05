@@ -2,9 +2,8 @@ package no.entur.abt.bob.mts7.simple.reader;
 
 import java.io.IOException;
 
+@FunctionalInterface
 public interface Mts7Exchange {
-
-	byte[] getTagId();
 
 	/**
 	 * Send a command to the card.

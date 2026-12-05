@@ -12,8 +12,6 @@ import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 
 public class Mts7ApduPayloads {
 
-	private byte[] tagId;
-
 	private byte[] selectApplicationOutput;
 	private byte[] applicationRelatedDataOutput;
 	private byte[] getDataOutput;
@@ -156,14 +154,6 @@ public class Mts7ApduPayloads {
 		return internalAuthenticateOutput;
 	}
 
-	public void setTagId(byte[] tagId) {
-		this.tagId = tagId;
-	}
-
-	public byte[] getTagId() {
-		return tagId;
-	}
-
 	@Override
 	public int hashCode() {
 		final int prime = 31;
@@ -173,7 +163,6 @@ public class Mts7ApduPayloads {
 		result = prime * result + Arrays.hashCode(internalAuthenticateInput);
 		result = prime * result + Arrays.hashCode(internalAuthenticateOutput);
 		result = prime * result + Arrays.hashCode(selectApplicationOutput);
-		result = prime * result + Arrays.hashCode(tagId);
 		return result;
 	}
 
@@ -189,7 +178,7 @@ public class Mts7ApduPayloads {
 		return Arrays.equals(getDataOutput, other.getDataOutput) && Arrays.equals(internalAuthenticateInput, other.internalAuthenticateInput)
 				&& Arrays.equals(internalAuthenticateOutput, other.internalAuthenticateOutput)
 				&& Arrays.equals(selectApplicationOutput, other.selectApplicationOutput)
-				&& Arrays.equals(applicationRelatedDataOutput, other.applicationRelatedDataOutput) && Arrays.equals(tagId, other.tagId);
+				&& Arrays.equals(applicationRelatedDataOutput, other.applicationRelatedDataOutput);
 	}
 
 }
