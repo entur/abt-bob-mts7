@@ -63,6 +63,21 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	}
 
 	@Test
+	public void testKeysReplacedOnTheSameParticipantAreUpdated() throws Exception {
+		ParticipantMetadata participant = participant(10, "Ten", key("ten:1"));
+		List<ParticipantMetadata> participants = Collections.singletonList(participant);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		supplier.update(participants);
+		ECKey replacement = key("ten:2");
+
+		participant.setMtbPublicKeys(Collections.singletonList(mtbKey(replacement)));
+		supplier.update(participants);
+
+		assertNull(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1"));
+		assertTrue(verifies(supplier, 10, replacement));
+	}
+
+	@Test
 	public void testSignatureConstraintOfAKeyIsKept() throws Exception {
 		// a key for tickets only (bob_sc), which is not for the certificate of a card
 		MtbJwkPublic ticketKey = mtbKey(key("ten:1")).bobSc(MtbJwkPublic.BobScEnum.TICKET);
@@ -84,6 +99,19 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		assertFalse(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
 
 		supplier.update(Arrays.asList(participant(10, "Ten", mtbKey(key).bobSc(MtbJwkPublic.BobScEnum.TICKET))));
+
+		assertTrue(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
+	}
+
+	@Test
+	public void testSignatureConstraintChangedOnTheSameKeyIsUpdated() throws Exception {
+		MtbJwkPublic key = mtbKey(key("ten:1"));
+		List<ParticipantMetadata> participants = Collections.singletonList(participant(10, "Ten", key));
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		supplier.update(participants);
+
+		key.setBobSc(MtbJwkPublic.BobScEnum.TICKET);
+		supplier.update(participants);
 
 		assertTrue(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
 	}

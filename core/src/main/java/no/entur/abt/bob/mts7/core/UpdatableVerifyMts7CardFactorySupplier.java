@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.core;
 import java.security.Provider;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,6 +15,8 @@ import java.util.TreeSet;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
@@ -49,6 +52,8 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFactorySupplier {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(UpdatableVerifyMts7CardFactorySupplier.class);
+
+	private static final ObjectMapper METADATA_MAPPER = new ObjectMapper();
 
 	/**
 	 * By default, a set must have at least one issuer key which can be used.
@@ -295,14 +300,16 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 */
 
 	public synchronized void update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
-		if (participants.equals(current.participants)) {
+		// Keep the comparison snapshot and cached keys independent of the caller's mutable metadata.
+		List<ParticipantMetadata> snapshot = Arrays.asList(METADATA_MAPPER.convertValue(participants, ParticipantMetadata[].class));
+		if (snapshot.equals(current.participants)) {
 			LOGGER.debug("Participant metadata unchanged, keeping the issuer keys in use");
 			if (loadedFromSourceAt != null) {
 				current.keys.confirmUpToDate(loadedFromSourceAt);
 			}
 			return;
 		}
-		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)), loadedFromSourceAt);
+		Current updated = build(Collections.unmodifiableList(snapshot), loadedFromSourceAt);
 
 		int valid = 0;
 		int invalid = 0;
@@ -346,7 +353,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 		current = updated;
 		LOGGER.info("Issuer keys updated: {} participants ({} with issuer keys which can be used), {} issuer keys which can be used, {} which cannot",
-				participants.size(), participantsWithValidKeys.size(), valid, invalid);
+				snapshot.size(), participantsWithValidKeys.size(), valid, invalid);
 	}
 
 	/**
