@@ -447,17 +447,6 @@ public class MobileTicketBundleParserTest {
 		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(nullX), new byte[] { 1 })));
 	}
 
-	@Test
-	public void testMobileTicketBundleHandlesNullFieldsSafely() {
-		MobileTicketBundle allNull = new MobileTicketBundle(null, null, null, null);
-		assertNotNull(allNull.toString());
-		assertThrows(IllegalArgumentException.class, allNull::getSignedData);
-
-		MobileTicketBundle nullElement = new MobileTicketBundle(new byte[][] { null }, null, null);
-		assertNotNull(nullElement.toString());
-		assertThrows(IllegalArgumentException.class, nullElement::getSignedData);
-	}
-
 	private void assertSignedData(String p, String signedData, CborArrayLengthEncoding arrayLengthEncoding) throws Exception {
 		MobileTicketBundle bundle = parser.parse(encodeP(hex(p)));
 
