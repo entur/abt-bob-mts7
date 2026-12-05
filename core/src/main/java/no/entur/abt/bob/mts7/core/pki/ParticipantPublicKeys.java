@@ -104,13 +104,20 @@ public class ParticipantPublicKeys {
 			Map<Long, Issuer> keys = new HashMap<>();
 
 			for (ParticipantMetadata p : items) {
+				if (p == null || p.getPid() == null) {
+					continue;
+				}
 
 				List<MtbJwkPublic> mtbPublicKeys = p.getMtbPublicKeys();
 
-				Map<String, IssuerKey> map = new HashMap<>(mtbPublicKeys.size() * 4);
+				Map<String, IssuerKey> map = new HashMap<>(mtbPublicKeys != null ? mtbPublicKeys.size() * 4 : 0);
 
-				for (MtbJwkPublic jwkPublic : mtbPublicKeys) {
-					map.put(jwkPublic.getKid(), new IssuerKey(jwkPublic));
+				if (mtbPublicKeys != null) {
+					for (MtbJwkPublic jwkPublic : mtbPublicKeys) {
+						if (jwkPublic != null && jwkPublic.getKid() != null) {
+							map.put(jwkPublic.getKid(), new IssuerKey(jwkPublic));
+						}
+					}
 				}
 
 				Issuer key = new Issuer(p.getOrganisationName(), p.getPid(), map, factory);

@@ -451,4 +451,22 @@ public class ParticipantPublicKeysTest {
 		assertEquals(1, participants.size());
 	}
 
+	@Test
+	public void testNullMtbPublicKeysAndNullIdentifiersAreHandledSafely() throws Exception {
+		ParticipantMetadata withNullKeys = new ParticipantMetadata().pid(10L).organisationName("NoKeys").mtbPublicKeys(null);
+		ParticipantMetadata withNullKid = new ParticipantMetadata().pid(11L).organisationName("NullKid")
+				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid(null));
+		ParticipantMetadata withNullPid = new ParticipantMetadata().pid(null).organisationName("NullPid");
+
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
+				.withParticipants(Arrays.asList(withNullKeys, withNullKid, withNullPid, null))
+				.build();
+
+		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
+		assertTrue(keys.getIssuer(10).getKeyIds().isEmpty());
+		assertTrue(keys.getIssuer(11).getKeyIds().isEmpty());
+		assertEquals(0, keys.createKeys());
+		assertTrue(keys.isEmpty());
+	}
+
 }
