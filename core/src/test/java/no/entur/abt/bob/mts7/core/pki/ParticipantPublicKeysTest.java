@@ -9,7 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -454,19 +457,63 @@ public class ParticipantPublicKeysTest {
 	@Test
 	public void testNullMtbPublicKeysAndNullIdentifiersAreHandledSafely() throws Exception {
 		ParticipantMetadata withNullKeys = new ParticipantMetadata().pid(10L).organisationName("NoKeys").mtbPublicKeys(null);
-		ParticipantMetadata withNullKid = new ParticipantMetadata().pid(11L).organisationName("NullKid")
+		ParticipantMetadata withNullKidAndNullJwk = new ParticipantMetadata().pid(11L).organisationName("NullKid")
+				.addMtbPublicKeysItem(null)
 				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid(null));
-		ParticipantMetadata withNullPid = new ParticipantMetadata().pid(null).organisationName("NullPid");
+		ParticipantMetadata withNullPid = new ParticipantMetadata().pid(null).organisationName("NullPid")
+				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid("dropped"));
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(Arrays.asList(withNullKeys, withNullKid, withNullPid, null))
-				.build();
+		PrintStream originalErr = System.err;
+		ByteArrayOutputStream captured = new ByteArrayOutputStream();
+		ParticipantPublicKeys keys;
+		try {
+			System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8.name()));
+			keys = ParticipantPublicKeys.newBuilder()
+					.withParticipants(Arrays.asList(withNullKeys, withNullKidAndNullJwk, withNullPid, null))
+					.build();
+		} finally {
+			System.setErr(originalErr);
+		}
 
 		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
 		assertTrue(keys.getIssuer(10).getKeyIds().isEmpty());
 		assertTrue(keys.getIssuer(11).getKeyIds().isEmpty());
 		assertEquals(0, keys.createKeys());
 		assertTrue(keys.isEmpty());
+
+		String logs = captured.toString(StandardCharsets.UTF_8.name());
+		assertTrue(logs.contains("Dropping null public key for participant 11"), logs);
+		assertTrue(logs.contains("Dropping public key with null kid (kty=EC) for participant 11"), logs);
+		assertTrue(logs.contains("Skipping participant 'NullPid' with null pid (dropping 1 public key(s))"), logs);
+		assertTrue(logs.contains("Skipping null participant metadata entry"), logs);
+	}
+
+	@Test
+	public void testDuplicateKidAndDuplicatePidLogWarnings() throws Exception {
+		ParticipantMetadata first = new ParticipantMetadata().pid(12L).organisationName("First")
+				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid("dup-kid"))
+				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid("dup-kid"));
+		ParticipantMetadata second = new ParticipantMetadata().pid(12L).organisationName("Second")
+				.addMtbPublicKeysItem(new MtbJwkPublic().kty("EC").kid("replacement-kid"));
+
+		PrintStream originalErr = System.err;
+		ByteArrayOutputStream captured = new ByteArrayOutputStream();
+		ParticipantPublicKeys keys;
+		try {
+			System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8.name()));
+			keys = ParticipantPublicKeys.newBuilder()
+					.withParticipants(Arrays.asList(first, second))
+					.build();
+		} finally {
+			System.setErr(originalErr);
+		}
+
+		assertEquals(Collections.singleton(12L), keys.getParticipantIds());
+		assertEquals(Collections.singleton("replacement-kid"), keys.getIssuer(12).getKeyIds());
+
+		String logs = captured.toString(StandardCharsets.UTF_8.name());
+		assertTrue(logs.contains("Duplicate public key kid 'dup-kid' for participant 12; replacing previous key"), logs);
+		assertTrue(logs.contains("Duplicate participant metadata for pid 12 ('Second'); replacing previous participant with 1 public key(s)"), logs);
 	}
 
 }

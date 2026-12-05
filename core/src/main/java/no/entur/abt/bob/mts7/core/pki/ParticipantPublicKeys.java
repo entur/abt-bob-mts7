@@ -13,6 +13,9 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -37,6 +40,8 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
  */
 
 public class ParticipantPublicKeys {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(ParticipantPublicKeys.class);
 
 	public static Builder newBuilder() {
 		return new Builder();
@@ -104,7 +109,14 @@ public class ParticipantPublicKeys {
 			Map<Long, Issuer> keys = new HashMap<>();
 
 			for (ParticipantMetadata p : items) {
-				if (p == null || p.getPid() == null) {
+				if (p == null) {
+					LOGGER.warn("Skipping null participant metadata entry");
+					continue;
+				}
+				if (p.getPid() == null) {
+					List<MtbJwkPublic> droppedKeys = p.getMtbPublicKeys();
+					LOGGER.warn("Skipping participant '{}' with null pid (dropping {} public key(s))", p.getOrganisationName(),
+							droppedKeys != null ? droppedKeys.size() : 0);
 					continue;
 				}
 
@@ -114,15 +126,23 @@ public class ParticipantPublicKeys {
 
 				if (mtbPublicKeys != null) {
 					for (MtbJwkPublic jwkPublic : mtbPublicKeys) {
-						if (jwkPublic != null && jwkPublic.getKid() != null) {
-							map.put(jwkPublic.getKid(), new IssuerKey(jwkPublic));
+						if (jwkPublic == null) {
+							LOGGER.warn("Dropping null public key for participant {}", p.getPid());
+						} else if (jwkPublic.getKid() == null) {
+							LOGGER.warn("Dropping public key with null kid (kty={}) for participant {}", jwkPublic.getKty(), p.getPid());
+						} else if (map.put(jwkPublic.getKid(), new IssuerKey(jwkPublic)) != null) {
+							LOGGER.warn("Duplicate public key kid '{}' for participant {}; replacing previous key", jwkPublic.getKid(), p.getPid());
 						}
 					}
 				}
 
 				Issuer key = new Issuer(p.getOrganisationName(), p.getPid(), map, factory);
 
-				keys.put(p.getPid(), key);
+				Issuer previous = keys.put(p.getPid(), key);
+				if (previous != null) {
+					LOGGER.warn("Duplicate participant metadata for pid {} ('{}'); replacing previous participant with {} public key(s)", p.getPid(),
+							p.getOrganisationName(), previous.keys.size());
+				}
 			}
 
 			return new ParticipantPublicKeys(keys, loadedFromSourceAt, loadedLocallyAt != null ? loadedLocallyAt : Instant.now());
