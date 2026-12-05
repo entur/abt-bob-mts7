@@ -10,15 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.security.Provider;
-import java.util.HashMap;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
@@ -48,8 +47,8 @@ import no.entur.abt.bob.mts7.reader.EmulatedMts7CardVerifiers;
 /**
  * The processor which verifies the trust chain (door 2) and the key pair (door 3) of a card while it is read.
  * <p>
- * One card is a real one, from a recording. The others are emulated cards, which are read with a challenge which is random, so that what a card does is said
- * by name.
+ * One card is a real one, from a recording. The others are emulated cards, which are read with a challenge which is random, so that what a card does is said by
+ * name.
  */
 
 public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
@@ -72,9 +71,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:20230213");
-		issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 	}
 
 	@BeforeEach
@@ -85,16 +82,14 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 
 	@Test
 	public void testBuilderWithoutIssuerKeysIsRejected() {
-		VerifyTrustChainMts7ProcessorFactory.Builder builder = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withExecutor(executor);
+		VerifyTrustChainMts7ProcessorFactory.Builder builder = VerifyTrustChainMts7ProcessorFactory.newBuilder().withExecutor(executor);
 
 		assertThrows(IllegalStateException.class, () -> builder.build());
 	}
 
 	@Test
 	public void testBuilderWithoutExecutorIsRejected() {
-		VerifyTrustChainMts7ProcessorFactory.Builder builder = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(issuerKeys);
+		VerifyTrustChainMts7ProcessorFactory.Builder builder = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(issuerKeys);
 
 		assertThrows(IllegalStateException.class, () -> builder.build());
 	}
@@ -140,11 +135,9 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		byte[] garbage = new byte[64];
 		Arrays.fill(garbage, (byte) 0x42);
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerSignature(garbage)
-				.build();
-		assertThrows(TrustChainInvalidCardMts7Exception.class,
-				() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0), "Expected card not to be trusted");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerSignature(garbage).build();
+		assertThrows(TrustChainInvalidCardMts7Exception.class, () -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0),
+				"Expected card not to be trusted");
 	}
 
 	@Test
@@ -157,8 +150,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.build();
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 		OutdatedIssuerKeysException cause = assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 		assertEquals(10, cause.getIssuerId());
 	}
@@ -170,8 +162,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 
 		assertFalse(factory.isTrustUnknownRootKeys());
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 		OutdatedIssuerKeysException cause = assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 		assertEquals(10, cause.getIssuerId());
 
@@ -182,8 +173,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
 				.build();
 		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer).build();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> EmulatedMts7CardVerifiers.process(sure.create(), otherCard).waitForVerify(0));
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> EmulatedMts7CardVerifiers.process(sure.create(), otherCard).waitForVerify(0));
 	}
 
 	@Test
@@ -191,9 +181,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		// keys are loaded, but not the issuer key of the card
 		ParticipantMetadata eleven = EmulatedMts7CardIssuer.ec(11, "11:1").toParticipantMetadata();
 		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(
-				ParticipantPublicKeys.newBuilder()
-						.withParticipant(eleven)
-						.build(), executor);
+				ParticipantPublicKeys.newBuilder().withParticipant(eleven).build(), executor);
 
 		assertFalse(factory.isTrustUnknownRootKeys());
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
@@ -211,9 +199,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.withTrustUnknownRootKeys(true)
 				.build();
 
-		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		Mts7Card card = EmulatedMts7CardVerifiers.process(factory.create(), EmulatedMts7Card.newBuilder(resources).build()).waitForVerify(0);
 
 		assertTrue(factory.isTrustUnknownRootKeys());
@@ -231,9 +217,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.build();
 
 		// the certificate of a valid card, without its private key
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
 		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 	}
 
@@ -261,9 +245,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		byte[] garbage = new byte[64];
 		Arrays.fill(garbage, (byte) 0x42);
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerSignature(garbage)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerSignature(garbage).build();
 		TrustChainInvalidCardMts7Exception e = assertThrows(TrustChainInvalidCardMts7Exception.class,
 				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 
@@ -281,8 +263,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.build();
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(UnableToConstructIssuerKeyException.class, e.getCause());
 		assertTrue(e.getCause().getMessage().contains("not supported"), e.getCause().getMessage());
@@ -312,8 +293,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		}), executor);
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(UnableToConstructIssuerKeyException.class, e.getCause());
 	}
@@ -330,9 +310,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 		for (ParticipantPublicKeys keys : new ParticipantPublicKeys[] { unsupportedRootKey(), rootKey(broken) }) {
 			VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(keys, executor);
 
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-					.withAlgorithm("HS256")
-					.build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withAlgorithm("HS256").build();
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
 					() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 			assertEquals(InvalidCardMts7Exception.class, e.getClass());
@@ -360,8 +338,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.build();
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
+		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 
 		assertInstanceOf(NoSuchAlgorithmMts7Exception.class, e.getCause());
 	}
@@ -391,12 +368,9 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
 		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String majorVersion : new String[] { "2", null }) {
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-					.withMajorVersion(majorVersion)
-					.build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withMajorVersion(majorVersion).build();
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-					() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0),
-					String.valueOf(majorVersion));
+					() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0), String.valueOf(majorVersion));
 			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
 		}
 	}
@@ -404,9 +378,7 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 	@Test
 	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
 		// anyone can encode a certificate like that, so the card is to blame, and not the verifier
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLongerElementLengthEncoding()
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLongerElementLengthEncoding().build();
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0));
 
@@ -423,13 +395,9 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				.build();
 
 		// an algorithm which is not in MTS1, and no algorithm
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withAlgorithm("ES384")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withAlgorithm("ES384").build();
 		assertThrows(InvalidCardMts7Exception.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
-		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer)
-				.withoutAlgorithm()
-				.build();
+		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer).withoutAlgorithm().build();
 		assertThrows(InvalidCardMts7Exception.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), otherCard).waitForVerify(0));
 	}
 

@@ -2,11 +2,11 @@ package no.entur.abt.bob.mts7.emulator.authenticate;
 
 import java.security.PrivateKey;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
  * Valid: the card signs the challenge with its private key. MTS7 section 4.1.4: the challenge is signed as it is, without hashing it, and the signature of an

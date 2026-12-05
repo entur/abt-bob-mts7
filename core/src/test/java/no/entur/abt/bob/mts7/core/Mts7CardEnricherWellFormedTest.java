@@ -9,8 +9,8 @@ import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
  * Which data {@linkplain Mts7CardEnricher#isWellFormed(byte[])} finds well-formed: a sequence of complete BER-TLV data objects, with padding ('00' or 'FF')
- * before, between or after them (ISO/IEC 7816-4 section 5.2.2). The outermost data objects are checked, and those in the File Management Data (64), where
- * the application-related data is.
+ * before, between or after them (ISO/IEC 7816-4 section 5.2.2). The outermost data objects are checked, and those in the File Management Data (64), where the
+ * application-related data is.
  */
 
 public class Mts7CardEnricherWellFormedTest {

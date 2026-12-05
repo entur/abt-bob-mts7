@@ -22,10 +22,7 @@ public final class StatusWords {
 	 */
 
 	public static byte[] more(int count) {
-		return ResponseAPDU.newBuilder()
-				.withStatusWord(0x61, Math.min(count, 0xFF))
-				.build()
-				.getBytes();
+		return ResponseAPDU.newBuilder().withStatusWord(0x61, Math.min(count, 0xFF)).build().getBytes();
 	}
 
 	/**
@@ -34,10 +31,7 @@ public final class StatusWords {
 	 */
 
 	public static byte[] wrongLe(int le) {
-		return ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, le & 0xFF)
-				.build()
-				.getBytes();
+		return ResponseAPDU.newBuilder().withStatusWord(0x6C, le & 0xFF).build().getBytes();
 	}
 
 	/**
@@ -82,11 +76,7 @@ public final class StatusWords {
 	 */
 
 	public static byte[] success(byte[] data) {
-		return ResponseAPDU.newBuilder()
-				.withData(data)
-				.withStatusWord(0x9000)
-				.build()
-				.getBytes();
+		return ResponseAPDU.newBuilder().withData(data).withStatusWord(0x9000).build().getBytes();
 	}
 
 	/**
@@ -99,18 +89,11 @@ public final class StatusWords {
 		if (statusWord.length != 2) {
 			throw new IllegalArgumentException("Expected a status word of two bytes, not " + statusWord.length);
 		}
-		return ResponseAPDU.newBuilder()
-				.withData(data)
-				.withStatusWord(statusWord[0] & 0xFF, statusWord[1] & 0xFF)
-				.build()
-				.getBytes();
+		return ResponseAPDU.newBuilder().withData(data).withStatusWord(statusWord[0] & 0xFF, statusWord[1] & 0xFF).build().getBytes();
 	}
 
 	private static byte[] statusWord(int statusWord) {
-		return ResponseAPDU.newBuilder()
-				.withStatusWord(statusWord)
-				.build()
-				.getBytes();
+		return ResponseAPDU.newBuilder().withStatusWord(statusWord).build().getBytes();
 	}
 
 	private StatusWords() {

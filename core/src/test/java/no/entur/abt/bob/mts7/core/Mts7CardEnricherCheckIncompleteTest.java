@@ -20,19 +20,13 @@ public class Mts7CardEnricherCheckIncompleteTest {
 	private static final byte[] APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A0000007810101000A0000175F96B61D");
 
 	// a select application response with the application identifier in the application-related data in the File Management Data
-	private static final byte[] VALID = new ApplicationRelatedDataBuilder()
-			.withApplicationIdentifier(APPLICATION_IDENTIFIER)
-			.buildFileManagementData();
+	private static final byte[] VALID = new ApplicationRelatedDataBuilder().withApplicationIdentifier(APPLICATION_IDENTIFIER).buildFileManagementData();
 
 	// the application-related data with the application identifier, as GET DATA returns it
-	private static final byte[] APPLICATION_RELATED_DATA = new ApplicationRelatedDataBuilder()
-			.withApplicationIdentifier(APPLICATION_IDENTIFIER)
-			.build();
+	private static final byte[] APPLICATION_RELATED_DATA = new ApplicationRelatedDataBuilder().withApplicationIdentifier(APPLICATION_IDENTIFIER).build();
 
 	// application-related data with the lifecycle status, but without an application identifier
-	private static final byte[] WITHOUT_APPLICATION_IDENTIFIER = new ApplicationRelatedDataBuilder()
-			.withLifecycleStatus(0x00)
-			.build();
+	private static final byte[] WITHOUT_APPLICATION_IDENTIFIER = new ApplicationRelatedDataBuilder().withLifecycleStatus(0x00).build();
 
 	// not well-formed: an empty File Management Data, and a tag without a length
 	private static final byte[] MALFORMED = ByteArrayHexStringConverter.hexStringToByteArray("640080");

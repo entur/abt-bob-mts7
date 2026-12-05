@@ -1,13 +1,14 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.security.Provider;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -20,21 +21,18 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
-import java.security.SecureRandom;
-
-import org.junit.jupiter.api.BeforeAll;
-
-import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
-import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
  * Test running the processors on an executor provided by the application, i.e. threads which are reused for the next card.
@@ -51,9 +49,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 	}
 
 	@AfterEach
@@ -158,9 +154,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 
 		for (int i = 0; i < 10; i++) {
 			// a card which is not read to the end, i.e. the processor is stopped while it waits for input
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-					.withGetMobileTicketBundle(mtb -> mtb.lost())
-					.build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.lost()).build();
 
 			assertThatRead(() -> factory.create(card, null)).isLost();
 		}

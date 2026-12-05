@@ -3,17 +3,16 @@ package no.entur.abt.bob.mts7.test.mtb;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
-import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
-import java.util.Collections;
-
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 
 /**
  * Deliberately invalid Mobile Ticket Bundles (GET DATA responses), mostly with a field missing from the Issuer Signature Protected Header, and deliberately
@@ -38,20 +37,11 @@ public class InvalidMobileTicketBundles {
 	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
 
 	// select application with Le, as the reader sends it, so that the card can return its File Management Data
-	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
-	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E).withNe(256).build().getBytes();
 
-	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes();
 
 	/**
 	 * The issuer key (as in the participant metadata) which signed the bundles.
@@ -165,8 +155,8 @@ public class InvalidMobileTicketBundles {
 	}
 
 	/**
-	 * The exchanges of a case, as a reader which read the card would have recorded them: select application, GET DATA of the application-related data if
-	 * the case has a response to it, GET NEXT DATA of the MTB, and INTERNAL AUTHENTICATE with the challenge.
+	 * The exchanges of a case, as a reader which read the card would have recorded them: select application, GET DATA of the application-related data if the
+	 * case has a response to it, GET NEXT DATA of the MTB, and INTERNAL AUTHENTICATE with the challenge.
 	 *
 	 * @param c case
 	 * @return the commands and the responses
@@ -181,10 +171,7 @@ public class InvalidMobileTicketBundles {
 		}
 		exchanges.add(GET_NEXT_DATA_COMMAND, c.getDataResponseApdu());
 
-		byte[] internalAuthenticate = Mts7Commands.newInternalAuthenticateBuilder(challengeBytes())
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] internalAuthenticate = Mts7Commands.newInternalAuthenticateBuilder(challengeBytes()).withNe(256).build().getBytes();
 		exchanges.add(internalAuthenticate, internalAuthenticateResponseApdu());
 
 		return exchanges;

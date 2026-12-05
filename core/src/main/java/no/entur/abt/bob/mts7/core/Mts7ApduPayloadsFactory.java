@@ -9,13 +9,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
@@ -419,8 +419,8 @@ public class Mts7ApduPayloadsFactory {
 	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the reader
 	 * could have sent.</li>
 	 * <li>The card rejects a short Le of 00 with 6700. That is the last length a reader can send the command with (see
-	 * {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
-	 * be read at all.</li>
+	 * {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself
+	 * with it, cannot be read at all.</li>
 	 * </ul>
 	 * Only the last exchange of the chain is looked at for this, as what came before it was followed up by the reader. A card can also just stop responding, or
 	 * return a response which is not success; neither ends up here, as the first never reaches the backend, and the second is a complete chain.
@@ -431,8 +431,8 @@ public class Mts7ApduPayloadsFactory {
 	 * @throws MalformedCardCommandException   if a GET RESPONSE command is not as MTS7 specifies it (a problem with the reader)
 	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands,
 	 *                                         asks for other lengths although it was sent the Le which it asked for, or rejects the last command with wrong
-	 *                                         length (6700) although there are no other lengths to send it with (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])})
-	 *                                         (a problem on the card side)
+	 *                                         length (6700) although there are no other lengths to send it with (see
+	 *                                         {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}) (a problem on the card side)
 	 */
 
 	protected static InsufficientCardCommandsException checkChain(Chain chain) throws MalformedCardCommandException, UnexpectedCardResponseException {
@@ -534,8 +534,8 @@ public class Mts7ApduPayloadsFactory {
 	 * <p>
 	 * Select application in extended length is rejected with other status words too. Extended length is optional (MTS7 section 3.1.4), and whether a card
 	 * supports it is not known before its application is selected, so a card need not make anything of such a command: it may not find the application
-	 * identifier in it, and answer that the application is not found (6A82), as a card on a reader did. Any error (SW1 from 64 to 6F) to it is therefore
-	 * the card rejecting the lengths. A warning (62xx or 63xx) is not: the card then did make out the command, and the response is about the application.
+	 * identifier in it, and answer that the application is not found (6A82), as a card on a reader did. Any error (SW1 from 64 to 6F) to it is therefore the
+	 * card rejecting the lengths. A warning (62xx or 63xx) is not: the card then did make out the command, and the response is about the application.
 	 *
 	 * @param command  the command
 	 * @param response the response to it

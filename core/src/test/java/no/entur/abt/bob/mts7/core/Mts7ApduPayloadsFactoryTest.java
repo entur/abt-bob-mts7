@@ -17,8 +17,7 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 
 /**
- * Valid reads, which MTB is kept, and the application-related data. Responses in parts, lengths and problems of the reader each have a test class of their
- * own.
+ * Valid reads, which MTB is kept, and the application-related data. Responses in parts, lengths and problems of the reader each have a test class of their own.
  */
 
 public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactoryTest {
@@ -99,10 +98,7 @@ public class Mts7ApduPayloadsFactoryTest extends AbstractMts7ApduPayloadsFactory
 	@Test
 	public void testSelectOfTheFullApplicationIdentifier() throws Exception {
 		// it starts with the part which MTS7 selects
-		byte[] select = Mts7Commands.newSelectBuilder(APPLICATION_IDENTIFIER)
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] select = Mts7Commands.newSelectBuilder(APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, SELECT_APPLICATION_RESPONSE)

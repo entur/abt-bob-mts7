@@ -24,36 +24,18 @@ public abstract class AbstractMts7ApduPayloadsFactoryTest {
 	// select application without Le, as in MTS7 appendix A
 	protected static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).build().getBytes();
 
-	protected static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
-			.withNe(256)
-			.build()
-			.getBytes();
+	protected static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E).withNe(256).build().getBytes();
 
-	protected static final byte[] GET_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x7F21)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	protected static final byte[] GET_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x7F21).withNe(65536).build().getBytes();
 
-	protected static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	protected static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes();
 
-	protected static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder()
-			.withNe(65536)
-			.build()
-			.getBytes();
+	protected static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder().withNe(65536).build().getBytes();
 
-	protected static final byte[] GET_RESPONSE_SHORT_COMMAND = Mts7Commands.newGetResponseBuilder()
-			.withNe(256)
-			.build()
-			.getBytes();
+	protected static final byte[] GET_RESPONSE_SHORT_COMMAND = Mts7Commands.newGetResponseBuilder().withNe(256).build().getBytes();
 
 	// internal authenticate command with an all-zeroes challenge
-	protected static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE)
-			.withNe(256)
-			.build()
-			.getBytes();
+	protected static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE).withNe(256).build().getBytes();
 
 	// the responses of the recorded card, of which the signature is of the all-zeroes challenge
 	protected static final byte[] SELECT_APPLICATION_RESPONSE = ByteArrayHexStringConverter
@@ -85,7 +67,8 @@ public abstract class AbstractMts7ApduPayloadsFactoryTest {
 			.build()
 			.getBytes();
 
-	protected static final byte[] SELECT_APPLICATION_RESPONSE_SECOND_PART = Arrays.copyOfRange(SELECT_APPLICATION_RESPONSE, 16, SELECT_APPLICATION_RESPONSE.length);
+	protected static final byte[] SELECT_APPLICATION_RESPONSE_SECOND_PART = Arrays.copyOfRange(SELECT_APPLICATION_RESPONSE, 16,
+			SELECT_APPLICATION_RESPONSE.length);
 
 	// the MTB in two halves: the first says that there is more, without saying how much (61 00)
 	protected static final byte[] GET_DATA_RESPONSE_FIRST_PART = ResponseAPDU.newBuilder()
@@ -110,37 +93,19 @@ public abstract class AbstractMts7ApduPayloadsFactoryTest {
 	protected static final byte[] SIGNATURE_RESPONSE_SECOND_PART = Arrays.copyOfRange(SIGNATURE_RESPONSE, 32, SIGNATURE_RESPONSE.length);
 
 	// responses with nothing but a status word
-	protected static final byte[] SUCCESS = ResponseAPDU.newBuilder()
-			.withStatusWord(0x9000)
-			.build()
-			.getBytes();
+	protected static final byte[] SUCCESS = ResponseAPDU.newBuilder().withStatusWord(0x9000).build().getBytes();
 
-	protected static final byte[] WRONG_LENGTH = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6700)
-			.build()
-			.getBytes();
+	protected static final byte[] WRONG_LENGTH = ResponseAPDU.newBuilder().withStatusWord(0x6700).build().getBytes();
 
 	// there is more, without saying how much
-	protected static final byte[] MORE = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6100)
-			.build()
-			.getBytes();
+	protected static final byte[] MORE = ResponseAPDU.newBuilder().withStatusWord(0x6100).build().getBytes();
 
 	// security status not satisfied
-	protected static final byte[] NOT_SATISFIED = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6985)
-			.build()
-			.getBytes();
+	protected static final byte[] NOT_SATISFIED = ResponseAPDU.newBuilder().withStatusWord(0x6985).build().getBytes();
 
-	protected static final byte[] FILE_NOT_FOUND = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6A82)
-			.build()
-			.getBytes();
+	protected static final byte[] FILE_NOT_FOUND = ResponseAPDU.newBuilder().withStatusWord(0x6A82).build().getBytes();
 
-	protected static final byte[] REFERENCED_DATA_NOT_FOUND = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6A88)
-			.build()
-			.getBytes();
+	protected static final byte[] REFERENCED_DATA_NOT_FOUND = ResponseAPDU.newBuilder().withStatusWord(0x6A88).build().getBytes();
 
 	protected final Mts7ApduPayloadsFactory factory = new Mts7ApduPayloadsFactory();
 

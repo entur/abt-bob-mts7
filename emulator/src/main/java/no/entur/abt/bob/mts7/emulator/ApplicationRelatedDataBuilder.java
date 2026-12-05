@@ -4,11 +4,11 @@ import java.io.ByteArrayOutputStream;
 
 /**
  * Builds the TLV coded application-related data (6E) of a card (MTS7 section 4.1.1), which the card returns to GET DATA, and inside the File Management Data
- * (64) to select application. A data object is there only if it is given, and they come in the order in which a card has them: the application identifier
- * (4F), the signature counter (93 in 7A), the lifecycle status (8A) and the extended length information (7F66).
+ * (64) to select application. A data object is there only if it is given, and they come in the order in which a card has them: the application identifier (4F),
+ * the signature counter (93 in 7A), the lifecycle status (8A) and the extended length information (7F66).
  * <p>
- * The values need not be valid, for example an application identifier of another length than 16 bytes, but the data is always well-formed. For data which
- * is not, write out the bytes.
+ * The values need not be valid, for example an application identifier of another length than 16 bytes, but the data is always well-formed. For data which is
+ * not, write out the bytes.
  */
 
 public class ApplicationRelatedDataBuilder {
@@ -56,7 +56,7 @@ public class ApplicationRelatedDataBuilder {
 	}
 
 	/**
-	 * @param maximumCommandApduLength the maximum length of a command APDU, in two bytes
+	 * @param maximumCommandApduLength  the maximum length of a command APDU, in two bytes
 	 * @param maximumResponseApduLength the maximum length of a response APDU, in two bytes
 	 * @return this builder
 	 */
@@ -90,7 +90,8 @@ public class ApplicationRelatedDataBuilder {
 			// a tag of two bytes, with the two lengths as integers (02) of two bytes
 			int command = maximumCommandApduLength;
 			int response = maximumResponseApduLength;
-			write(value, new byte[] { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response });
+			write(value,
+					new byte[] { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response });
 		}
 		return EmulatedMts7CardResources.tlv(0x6E, value.toByteArray());
 	}

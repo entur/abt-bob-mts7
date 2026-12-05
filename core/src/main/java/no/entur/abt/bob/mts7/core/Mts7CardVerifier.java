@@ -40,13 +40,13 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  * <li>its application-related data: {@linkplain #complete(Mts7Card, VerifiedCardCertificate, byte[], byte[])}, after which the card is verified.</li>
  * </ol>
  * The order decides who is to blame for a card with more than one thing wrong with it, so whoever takes a card through the steps keeps it. The last step
- * refuses a card whose signature is not verified, so that leaving the second step out does not verify a card. The steps do not
- * wait for anything and have no threads: a card factory takes a card which is read through them at once ({@linkplain #verify(Mts7ApduPayloads)}), and a
- * processor takes each step when the response for it arrives from the card, while the card is on the reader.
+ * refuses a card whose signature is not verified, so that leaving the second step out does not verify a card. The steps do not wait for anything and have no
+ * threads: a card factory takes a card which is read through them at once ({@linkplain #verify(Mts7ApduPayloads)}), and a processor takes each step when the
+ * response for it arrives from the card, while the card is on the reader.
  * <p>
  * What is not in the steps is what to do when a response is missing, as only the one who reads the card knows why: the card was not read to the end, or the
- * reader did not send a command. The card is then checked as far as it can be ({@linkplain #checkIncomplete(byte[], byte[], boolean)}) before the reader
- * is blamed.
+ * reader did not send a command. The card is then checked as far as it can be ({@linkplain #checkIncomplete(byte[], byte[], boolean)}) before the reader is
+ * blamed.
  * <p>
  * There are two kinds: one which verifies the trust chain of the card, with the keys of the issuers, and one which verifies the key pair only, and takes the
  * public key of the card from its certificate as it is. They differ in the second half of the first step, and nowhere else.
@@ -132,8 +132,8 @@ public class Mts7CardVerifier {
 	 *
 	 * @param mobileTicketBundle the Mobile Ticket Bundle of the card
 	 * @return the certificate, which is not verified
-	 * @throws UnsupportedElementEncodingMts7Exception if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem
-	 *                                                 on the card side)
+	 * @throws UnsupportedElementEncodingMts7Exception if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem on
+	 *                                                 the card side)
 	 * @throws InvalidCardMts7Exception                if the certificate is not as specified (a problem on the card side)
 	 */
 
@@ -168,8 +168,8 @@ public class Mts7CardVerifier {
 	}
 
 	/**
-	 * Verify the certificate of a card: get the public key of the card from it, with the issuer signature verified (door 2) if this verifier verifies the
-	 * trust chain, and check that the card is not revoked.
+	 * Verify the certificate of a card: get the public key of the card from it, with the issuer signature verified (door 2) if this verifier verifies the trust
+	 * chain, and check that the card is not revoked.
 	 *
 	 * @param certificate the certificate of the card
 	 * @return the verified certificate, with the public key of the card
@@ -231,8 +231,8 @@ public class Mts7CardVerifier {
 	// step 2: the signature of the card
 
 	/**
-	 * Door 3: check that the card has the private key, from its signature of the challenge. The challenge is checked before the response of the card to it,
-	 * as a card may well reject another challenge.
+	 * Door 3: check that the card has the private key, from its signature of the challenge. The challenge is checked before the response of the card to it, as
+	 * a card may well reject another challenge.
 	 *
 	 * @param certificate the verified certificate of the card
 	 * @param challenge   the challenge which was sent to the card
@@ -255,16 +255,16 @@ public class Mts7CardVerifier {
 	// step 3: the application-related data
 
 	/**
-	 * Enrich the card with its application-related data, from the select application response or from GET DATA of it, and check it against the certificate
-	 * (see {@linkplain VerifyMts7CardFactory#checkParticipantIdentifier(Mts7Card, IssuerSignatureProtectedHeader)}). This is the last step: the card is
-	 * verified after it.
+	 * Enrich the card with its application-related data, from the select application response or from GET DATA of it, and check it against the certificate (see
+	 * {@linkplain VerifyMts7CardFactory#checkParticipantIdentifier(Mts7Card, IssuerSignatureProtectedHeader)}). This is the last step: the card is verified
+	 * after it.
 	 *
 	 * @param card                      the card
 	 * @param certificate               the verified certificate of the card
 	 * @param selectApplicationResponse the select application response, or null
 	 * @param applicationRelatedData    the response to GET DATA of the application-related data, or null
-	 * @throws InvalidCardMts7Exception          if the application-related data is malformed, or not of the issuer of the certificate (a problem on the
-	 *                                           card side)
+	 * @throws InvalidCardMts7Exception          if the application-related data is malformed, or not of the issuer of the certificate (a problem on the card
+	 *                                           side)
 	 * @throws InsufficientCardCommandsException if the reader did not retrieve the application-related data (a problem with the reader)
 	 * @throws IllegalStateException             if the signature of the card is not verified with this certificate: the second step was left out
 	 */
@@ -285,8 +285,8 @@ public class Mts7CardVerifier {
 	 *
 	 * @param card        the card, which has been enriched with its application-related data
 	 * @param certificate the verified certificate of the card, which is noted on the card (again) here
-	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate, or the certificate cannot be noted on the
-	 *                                  card (a problem on the card side)
+	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate, or the certificate cannot be noted on the card
+	 *                                  (a problem on the card side)
 	 * @throws IllegalStateException    if the signature of the card is not verified with this certificate: the second step was left out
 	 */
 
@@ -329,9 +329,9 @@ public class Mts7CardVerifier {
 	// all of the steps, for a card which is read
 
 	/**
-	 * Verify a card from its payloads, when all of it is read. The card is checked as far as it can be before a problem with the reader is reported, so that
-	 * a card which is not valid is to blame for that, whatever else it did: the certificate needs the MTB, door 3 also the signature, and the
-	 * application-related data is read last.
+	 * Verify a card from its payloads, when all of it is read. The card is checked as far as it can be before a problem with the reader is reported, so that a
+	 * card which is not valid is to blame for that, whatever else it did: the certificate needs the MTB, door 3 also the signature, and the application-related
+	 * data is read last.
 	 *
 	 * @param card the payloads read from the card
 	 * @return the verified card

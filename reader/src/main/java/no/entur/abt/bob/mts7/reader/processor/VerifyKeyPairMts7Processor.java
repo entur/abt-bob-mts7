@@ -2,7 +2,6 @@ package no.entur.abt.bob.mts7.reader.processor;
 
 import java.util.concurrent.Executor;
 
-
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;

@@ -9,13 +9,13 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Random;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
-import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.tlv.parser.LenientTlvPullParser;
 
@@ -61,8 +61,8 @@ public class Mts7ApduExchangesFactory {
 	protected final Random random;
 
 	/**
-	 * @param random where the challenge of each read comes from. A verifier of the exchanges relies on the challenge being new for each read, and impossible
-	 *               to know beforehand (see <code>docs/TRUST_CHAIN.md</code>), so this is to be a {@linkplain SecureRandom}, or for tests only
+	 * @param random where the challenge of each read comes from. A verifier of the exchanges relies on the challenge being new for each read, and impossible to
+	 *               know beforehand (see <code>docs/TRUST_CHAIN.md</code>), so this is to be a {@linkplain SecureRandom}, or for tests only
 	 */
 
 	public Mts7ApduExchangesFactory(Random random) {
@@ -89,9 +89,9 @@ public class Mts7ApduExchangesFactory {
 	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
 	 * @return the exchanges
 	 * @throws IOException   if the card cannot be reached
-	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the card
-	 *                       side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception}, a problem with the
-	 *                       reader)
+	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on
+	 *                       the card side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception}, a
+	 *                       problem with the reader)
 	 */
 
 	public Mts7ApduExchanges createCard(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {

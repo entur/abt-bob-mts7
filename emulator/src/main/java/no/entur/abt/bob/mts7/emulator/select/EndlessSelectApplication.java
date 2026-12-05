@@ -1,12 +1,12 @@
 package no.entur.abt.bob.mts7.emulator.select;
 
-import no.entur.abt.bob.mts7.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.emulator.ScriptedCommandHandler;
+import no.entur.abt.bob.mts7.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 /**
- * Sabotage: the card answers the command, and every GET RESPONSE after it, with that there is more, for as long as the reader asks: with nothing else, or
- * with some data each time.
+ * Sabotage: the card answers the command, and every GET RESPONSE after it, with that there is more, for as long as the reader asks: with nothing else, or with
+ * some data each time.
  */
 
 public class EndlessSelectApplication extends ScriptedCommandHandler implements SelectApplication {

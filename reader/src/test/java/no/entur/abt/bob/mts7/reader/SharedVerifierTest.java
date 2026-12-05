@@ -39,9 +39,7 @@ public class SharedVerifierTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer))
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer)).build();
 		executor = Executors.newCachedThreadPool();
 	}
 
@@ -53,9 +51,7 @@ public class SharedVerifierTest {
 	@Test
 	public void testProcessorWithTheVerifierOfACardFactoryWhichVerifiesTheTrustChain() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 		Mts7Processor processor = new VerifyTrustChainMts7Processor(factory.getVerifier(), executor);
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(processor, card).waitForVerify(0);
@@ -71,9 +67,7 @@ public class SharedVerifierTest {
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(processor, card).waitForVerify(0);
 
-		assertThat(verified)
-				.hasVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(verified).hasVerifiedKeyPair().hasNotVerifiedTrustChain();
 	}
 
 	@Test
@@ -86,10 +80,7 @@ public class SharedVerifierTest {
 
 	@Test
 	public void testProcessorOfTheKeyPairOnlyWithAVerifierOfTheTrustChain() throws Exception {
-		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build()
-				.getVerifier();
+		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build().getVerifier();
 
 		assertThrows(IllegalArgumentException.class, () -> new VerifyKeyPairMts7Processor(verifier, executor));
 	}

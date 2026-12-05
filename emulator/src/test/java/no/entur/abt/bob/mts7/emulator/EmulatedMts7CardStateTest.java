@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.emulator;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
+import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -12,10 +12,9 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 
-
 /**
- * What the card keeps track of from one command to the next: whether its application is selected, and whether its MTB has been returned. The answers are
- * those of a card on a reader, to the same commands. And what a test is told when it asks for something which did not happen.
+ * What the card keeps track of from one command to the next: whether its application is selected, and whether its MTB has been returned. The answers are those
+ * of a card on a reader, to the same commands. And what a test is told when it asks for something which did not happen.
  */
 
 public class EmulatedMts7CardStateTest {
@@ -34,7 +33,8 @@ public class EmulatedMts7CardStateTest {
 	private static final byte[] GET_NEXT_DATA_EXTENDED_LENGTH = hexStringToByteArray("00CC7F21000000");
 	private static final byte[] GET_RESPONSE = hexStringToByteArray("00C0000000");
 	private static final byte[] GET_NEXT_DATA_WITH_LE_OF_SIXTEEN = hexStringToByteArray("00CC7F2110");
-	private static final byte[] INTERNAL_AUTHENTICATE = hexStringToByteArray("0088000020" + "0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20" + "00");
+	private static final byte[] INTERNAL_AUTHENTICATE = hexStringToByteArray(
+			"0088000020" + "0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20" + "00");
 
 	// as a reader does not send them
 	private static final byte[] GET_DATA = hexStringToByteArray("00CA7F21000000");
@@ -111,9 +111,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testSelectOfTheWholeApplicationIdentifier() throws Exception {
 		// with the participant identifier and the serial of the card: a card on a reader did not know itself by that name
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 
 		byte[] response = card.transceive(hexStringToByteArray("00A4040010A0000007810101000A0000175F96B61D00"));
 
@@ -217,10 +215,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testGetNextDataAfterTheStartOfTheMobileTicketBundle() throws Exception {
 		// the card has started to return its MTB, and the reader does not get the rest of it: there is no next all the same
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
-				.withMaximumResponseLength(200)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(200).build();
 		card.transceive(SELECT);
 		byte[] start = card.transceive(GET_NEXT_DATA);
 
@@ -276,9 +271,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testGetNextDataAfterCardRejectedTheLength() throws Exception {
 		// the card has not started to return its MTB when it rejects the length of the command, so the reader gets it when it asks again
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.retried()).build();
 
 		card.read();
 
@@ -519,9 +512,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testLostInTheMiddleOfMobileTicketBundleWhichIsReturnedAtOnce() throws Exception {
 		// with extended length, the card returns its MTB in one response, so there is no GET RESPONSE to be lost at
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2)).build();
 
 		assertThatThrownBy(() -> card.read()).isInstanceOf(IllegalStateException.class);
 	}
@@ -552,9 +543,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testLostInTheMiddleOfMobileTicketBundleInParts() throws Exception {
 		// with extended length, but in parts of 50 bytes: the card is lost at the second GET RESPONSE which the reader sends
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2).inParts(50))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(2).inParts(50)).build();
 
 		assertThatThrownBy(() -> card.read()).hasMessageContaining(EmulatedMts7Card.LOST_MESSAGE);
 		// select, get next data and a get response were answered, and the second get response was not
@@ -565,9 +554,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testInPartsAndLostInTheMiddleOfMobileTicketBundle() throws Exception {
 		// chosen the other way around
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.inParts(50).lostInTheMiddle(2))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(50).lostInTheMiddle(2)).build();
 
 		assertThatThrownBy(() -> card.read()).hasMessageContaining(EmulatedMts7Card.LOST_MESSAGE);
 		assertThat(card.getCommands()).hasSize(4);
@@ -577,9 +564,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testLostInTheMiddleOfMobileTicketBundleInPartsWhichAreReturnedBeforeTheCardIsLost() throws Exception {
 		// in two or three parts, so there is no hundredth GET RESPONSE
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(100).inParts(200))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.lostInTheMiddle(100).inParts(200)).build();
 
 		assertThatThrownBy(() -> card.read()).isInstanceOf(IllegalStateException.class);
 	}
@@ -616,9 +601,7 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testGetNextDataWithAnLeOfSixteenWhichIsIgnored() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLeIgnored(true).build();
 		byte[] mtb = card.getResources().getMobileTicketBundle();
 		int length = Math.min(mtb.length, 256);
 		card.transceive(SELECT);
@@ -633,9 +616,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testGetNextDataInExtendedLengthWithAnLeOfSixteenWhichIsIgnored() throws Exception {
 		// all of the MTB, which is less than the maximum response length of the card
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLeIgnored(true).build();
 		byte[] mtb = card.getResources().getMobileTicketBundle();
 		card.transceive(SELECT);
 
@@ -649,11 +630,7 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testGetResponseWithAnLeOfOneWhichIsIgnored() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
-				.withMaximumResponseLength(200)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(200).withLeIgnored(true).build();
 		byte[] mtb = card.getResources().getMobileTicketBundle();
 		card.transceive(SELECT);
 		card.transceive(GET_NEXT_DATA);
@@ -668,11 +645,7 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testGetResponseWithoutLeWhichIsIgnored() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
-				.withMaximumResponseLength(200)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(200).withLeIgnored(true).build();
 		byte[] mtb = card.getResources().getMobileTicketBundle();
 		card.transceive(SELECT);
 		card.transceive(GET_NEXT_DATA);
@@ -698,9 +671,7 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testGetNextDataWithoutLeWhichIsIgnored() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLeIgnored(true).build();
 		byte[] mtb = card.getResources().getMobileTicketBundle();
 		int length = Math.min(mtb.length, 256);
 		card.transceive(SELECT);
@@ -714,9 +685,7 @@ public class EmulatedMts7CardStateTest {
 	@Test
 	public void testResponsesWithinLengthsOfACardWhichIgnoresLe() throws Exception {
 		// more than the Le of 16, and within what a command in short length has room for
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLeIgnored(true).build();
 		card.transceive(SELECT);
 
 		card.transceive(GET_NEXT_DATA_WITH_LE_OF_SIXTEEN);
@@ -739,11 +708,7 @@ public class EmulatedMts7CardStateTest {
 
 	@Test
 	public void testReadOfACardWhichIgnoresLe() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
-				.withMaximumResponseLength(200)
-				.withLeIgnored(true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withExtendedLength(false).withMaximumResponseLength(200).withLeIgnored(true).build();
 
 		card.read();
 

@@ -7,8 +7,8 @@ import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 /**
- * Sabotage: the card returns one MTB the first time it is read, and another one after that. A command which the card did not execute, as it rejected its
- * length (6700) or asked for another Le (6Cxx), and which the reader therefore sends again, is of the same read.
+ * Sabotage: the card returns one MTB the first time it is read, and another one after that. A command which the card did not execute, as it rejected its length
+ * (6700) or asked for another Le (6Cxx), and which the reader therefore sends again, is of the same read.
  */
 
 public class ChangingGetMobileTicketBundle implements GetMobileTicketBundle {

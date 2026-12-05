@@ -24,9 +24,7 @@ public class EmulatedMts7CardCopyTest {
 
 	@Test
 	public void testCopyOfCardWhichAsksForAnotherLengthOfItsSignature() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.retried()).build();
 		card.read(new Random(1));
 
 		EmulatedMts7Card copy = card.copy();
@@ -38,9 +36,7 @@ public class EmulatedMts7CardCopyTest {
 	@Test
 	public void testCardWhichAsksForAnotherLengthOfItsSignatureIsReadOtherwiseTheSecondTime() throws Exception {
 		// why a card is copied: the second time, it signs at once
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.retried()).build();
 		card.read(new Random(1));
 		int firstRead = card.getCommands().size();
 
@@ -52,9 +48,7 @@ public class EmulatedMts7CardCopyTest {
 
 	@Test
 	public void testCopyOfCardWhichAsksForAnotherLengthOfTheApplicationResponse() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSelectApplication(select -> select.wrongLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSelectApplication(select -> select.wrongLe()).build();
 		// the reader gives up on the card
 		catchThrowable(() -> card.read(new Random(1)));
 
@@ -66,9 +60,7 @@ public class EmulatedMts7CardCopyTest {
 
 	@Test
 	public void testCopyOfCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.inParts(10))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(10)).build();
 		card.read(new Random(1));
 
 		EmulatedMts7Card copy = card.copy();

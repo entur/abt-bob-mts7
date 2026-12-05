@@ -19,8 +19,8 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
- * Extracts as much info as possible, also for partial reads, and from exchanges which are not as a reader following MTS7 sends them: what cannot be made
- * out is left out. Does not throw exceptions.
+ * Extracts as much info as possible, also for partial reads, and from exchanges which are not as a reader following MTS7 sends them: what cannot be made out is
+ * left out. Does not throw exceptions.
  * <p>
  * Note that no info can be trusted unless all checks are completed.
  * <p>

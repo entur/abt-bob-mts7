@@ -2,12 +2,12 @@ package no.entur.abt.bob.mts7.emulator.mtb;
 
 import java.util.function.Supplier;
 
-import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
+import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 
 /**
- * Chooses what an emulated card does when it is asked for its MTB, its certificate, among the implementations of {@linkplain GetMobileTicketBundle}: what a valid card does, or a sabotage. The last choice
- * counts, and {@linkplain #changing(byte[])} adds to it. By default it returns it.
+ * Chooses what an emulated card does when it is asked for its MTB, its certificate, among the implementations of {@linkplain GetMobileTicketBundle}: what a
+ * valid card does, or a sabotage. The last choice counts, and {@linkplain #changing(byte[])} adds to it. By default it returns it.
  * <p>
  * The handler is created by {@linkplain #build()}, from the resources of the card, and whatever goes wrong in creating it is thrown there.
  */
@@ -165,8 +165,8 @@ public class GetMobileTicketBundleBuilder {
 	}
 
 	/**
-	 * Sabotage: the card does what is chosen the first time it is read (by default it returns its MTB), and returns another MTB after that. This adds to
-	 * the choice, whether it is made before or after.
+	 * Sabotage: the card does what is chosen the first time it is read (by default it returns its MTB), and returns another MTB after that. This adds to the
+	 * choice, whether it is made before or after.
 	 *
 	 * @param later the CBOR encoded MTB which the card returns from the second read
 	 * @return this builder

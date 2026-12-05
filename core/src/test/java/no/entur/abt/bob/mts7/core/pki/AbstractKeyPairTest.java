@@ -7,8 +7,8 @@ import java.security.interfaces.ECPrivateKey;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
- * The key pairs which the tests of the public keys of the card and of the issuer sign and verify with: two EC key pairs on P-256, and an RSA key pair of
- * 2048 bits, as MTS7 has. They are made once, as an RSA key pair takes a while to make. And how the issuer and the card sign with them.
+ * The key pairs which the tests of the public keys of the card and of the issuer sign and verify with: two EC key pairs on P-256, and an RSA key pair of 2048
+ * bits, as MTS7 has. They are made once, as an RSA key pair takes a while to make. And how the issuer and the card sign with them.
  */
 
 public abstract class AbstractKeyPairTest extends AbstractTest {
@@ -21,8 +21,7 @@ public abstract class AbstractKeyPairTest extends AbstractTest {
 	protected static final KeyPair RSA_KEY_PAIR = EmulatedMts7CardIssuer.generateRsaKeyPair();
 
 	/**
-	 * Sign as the issuer does (MTS1): the hash of the data, with ES256 or RS256 by the type of the key, and an EC signature as r and s concatenated, as in
-	 * JWS.
+	 * Sign as the issuer does (MTS1): the hash of the data, with ES256 or RS256 by the type of the key, and an EC signature as r and s concatenated, as in JWS.
 	 *
 	 * @param key  the private key, EC or RSA
 	 * @param data the data

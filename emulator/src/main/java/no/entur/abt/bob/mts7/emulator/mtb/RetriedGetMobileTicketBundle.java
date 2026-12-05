@@ -1,9 +1,9 @@
 package no.entur.abt.bob.mts7.emulator.mtb;
 
+import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.emulator.GetMobileTicketBundle;
 import no.entur.abt.bob.mts7.emulator.ScriptedCommandHandler;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
-import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
 
 /**
  * Not a sabotage: the card rejects the length of the first command, and then returns its MTB as a valid card does.

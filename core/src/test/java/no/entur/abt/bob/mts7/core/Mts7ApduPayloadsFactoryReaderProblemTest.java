@@ -15,8 +15,8 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 
 /**
- * Exchanges which cannot be from a card are a problem with the reader, never a RuntimeException. Every command is checked before the response of the
- * card, as the card can only answer the command it got.
+ * Exchanges which cannot be from a card are a problem with the reader, never a RuntimeException. Every command is checked before the response of the card, as
+ * the card can only answer the command it got.
  */
 
 public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPayloadsFactoryTest {
@@ -137,10 +137,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testInternalAuthenticateWithoutChallengeIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[0])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[0]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -155,10 +152,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf16BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[16])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[16]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -173,10 +167,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf31BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[31])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[31]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -191,10 +182,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf33BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[33])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[33]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -209,10 +197,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeOf64BytesIsReaderProblem() {
 		// the challenge SHALL be a SHA-256 hash, i.e. 32 bytes (MTS7, section 4.1.4)
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[64])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[64]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -227,10 +212,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testChallengeIsCheckedBeforeTheResponse() {
 		// the card rejects a challenge of the wrong length (wrong length), but that is the fault of the reader
-		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[16])
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = Mts7Commands.newInternalAuthenticateBuilder(new byte[16]).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
@@ -257,10 +239,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 	@Test
 	public void testRejectedSelectOfTheFullApplicationIdentifierIsReaderProblem() {
 		// only the 6 bytes of the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
-		byte[] select = Mts7Commands.newSelectBuilder(APPLICATION_IDENTIFIER)
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] select = Mts7Commands.newSelectBuilder(APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(select, FILE_NOT_FOUND)
@@ -303,10 +282,7 @@ public class Mts7ApduPayloadsFactoryReaderProblemTest extends AbstractMts7ApduPa
 
 	@Test
 	public void testGetDataWithDataIsReaderProblem() {
-		byte[] getDataWithData = Mts7Commands.newGetDataBuilder(0x7F21)
-				.withData(new byte[] { 0x01 })
-				.build()
-				.getBytes();
+		byte[] getDataWithData = Mts7Commands.newGetDataBuilder(0x7F21).withData(new byte[] { 0x01 }).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)

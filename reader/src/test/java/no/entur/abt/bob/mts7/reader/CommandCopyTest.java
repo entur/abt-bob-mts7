@@ -30,10 +30,7 @@ public class CommandCopyTest {
 	public void testChangedCommandsOfExchangesAreNotSentInTheNextRead() throws Exception {
 		// a card which returns its responses in parts, so that there are GET RESPONSE commands
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer).withRandom(EmulatedMts7CardIssuer.random(2)).withMaximumResponseLength(100).build();
 		Mts7ApduExchanges firstExchanges = first.read(new Random(3));
 		List<String> firstCommands = new ArrayList<>();
 		for (Mts7ApduExchange exchange : firstExchanges.getExchanges()) {
@@ -44,10 +41,7 @@ public class CommandCopyTest {
 			Arrays.fill(exchange.getCommand(), (byte) 0xFF);
 		}
 
-		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(issuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(issuer).withRandom(EmulatedMts7CardIssuer.random(2)).withMaximumResponseLength(100).build();
 		Mts7ApduExchanges secondExchanges = second.read(new Random(3));
 		List<String> secondCommands = new ArrayList<>();
 		for (Mts7ApduExchange exchange : secondExchanges.getExchanges()) {
@@ -96,9 +90,7 @@ public class CommandCopyTest {
 	public void testEachExchangeHasItsOwnCommand() throws Exception {
 		// GET RESPONSE is sent several times, and changing one of them does not change the others
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withMaximumResponseLength(100).build();
 		List<Mts7ApduExchange> exchanges = card.read().getExchanges();
 		List<String> commands = new ArrayList<>();
 		for (Mts7ApduExchange exchange : exchanges) {
@@ -118,10 +110,7 @@ public class CommandCopyTest {
 	public void testCardWhichChangesTheCommandsWhichItIsGiven() throws Exception {
 		// the card, or the reader which it is in, gets the commands as arrays
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer).withRandom(EmulatedMts7CardIssuer.random(2)).withMaximumResponseLength(100).build();
 		Mts7Exchange changing = new Mts7Exchange() {
 
 			@Override
@@ -142,10 +131,7 @@ public class CommandCopyTest {
 			firstCommands.add(ByteArrayHexStringConverter.toHexString(command));
 		}
 
-		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(issuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(issuer).withRandom(EmulatedMts7CardIssuer.random(2)).withMaximumResponseLength(100).build();
 		second.read(new Random(3));
 		List<String> secondCommands = new ArrayList<>();
 		for (byte[] command : second.getCommands()) {

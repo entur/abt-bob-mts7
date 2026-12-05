@@ -34,8 +34,8 @@ import no.entur.abt.bob.mts7.reader.EmulatedMts7CardVerifiers;
 /**
  * The processor which verifies the key pair of a card only (door 3), while the card is read.
  * <p>
- * One card is a real one, from a recording. The others are emulated cards, which are read with a challenge which is random, so that what a card does is said
- * by name.
+ * One card is a real one, from a recording. The others are emulated cards, which are read with a challenge which is random, so that what a card does is said by
+ * name.
  */
 
 public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
@@ -83,9 +83,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWithEcKey() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0);
 
@@ -97,10 +95,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWithRsaKey() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair())
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair()).withSerial(0x175F96B61DL).build();
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0);
 
@@ -114,10 +109,9 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	public void testCardWithoutPrivateKeyIsRejected() throws Exception {
 		// as from a cloned card, which does not have the private key
 		assertThrows(KeyPairInvalidCardMts7Exception.class,
-				() -> EmulatedMts7CardVerifiers.process(processorFactory.create(),
-						EmulatedMts7Card.newBuilder(issuer)
-								.withInternalAuthenticate(authenticate -> authenticate.cloned())
-								.build())
+				() -> EmulatedMts7CardVerifiers
+						.process(processorFactory.create(),
+								EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.cloned()).build())
 						.waitForVerify(0));
 	}
 
@@ -140,12 +134,9 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
 		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String majorVersion : new String[] { "2", null }) {
-			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-					.withMajorVersion(majorVersion)
-					.build();
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withMajorVersion(majorVersion).build();
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
-					() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0),
-					String.valueOf(majorVersion));
+					() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0), String.valueOf(majorVersion));
 			assertTrue(e.getMessage().contains("ajor version"), e.getMessage());
 		}
 	}
@@ -153,9 +144,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 	@Test
 	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
 		// anyone can encode a certificate like that, so the card is to blame, and not the verifier
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withLongerElementLengthEncoding()
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withLongerElementLengthEncoding().build();
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class,
 				() -> EmulatedMts7CardVerifiers.process(processorFactory.create(), card).waitForVerify(0));
 

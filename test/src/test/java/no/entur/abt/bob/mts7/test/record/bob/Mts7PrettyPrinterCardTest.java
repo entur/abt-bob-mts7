@@ -74,7 +74,8 @@ public class Mts7PrettyPrinterCardTest {
 
 		byte[] response = printer.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"));
 
-		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000"),
+		assertArrayEquals(
+				ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F660802020105020201029000"),
 				response);
 		assertEquals(10, printer.analyzer.getParticipantIdentifier());
 		assertEquals(1, printer.analyzer.getVersion());

@@ -4,9 +4,8 @@ import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
- * All the verifiers of the library: on the backend, where everything is read first and then verified, and on the device, where the card is verified while
- * it is read. The test gives them to the assertions which verify a card with all of them, as reading needs core and reader, which this artifact cannot
- * depend on.
+ * All the verifiers of the library: on the backend, where everything is read first and then verified, and on the device, where the card is verified while it is
+ * read. The test gives them to the assertions which verify a card with all of them, as reading needs core and reader, which this artifact cannot depend on.
  */
 
 public interface Mts7CardVerifiers {

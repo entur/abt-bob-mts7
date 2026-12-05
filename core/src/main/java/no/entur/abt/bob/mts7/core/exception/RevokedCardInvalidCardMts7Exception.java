@@ -4,8 +4,8 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 
 /**
- * The card is revoked: its token identifier is among the revoked cards which the verifier was given (see
- * {@linkplain no.entur.abt.bob.mts7.core.RevokedCards}) (a problem on the card side).
+ * The card is revoked: its token identifier is among the revoked cards which the verifier was given (see {@linkplain no.entur.abt.bob.mts7.core.RevokedCards})
+ * (a problem on the card side).
  */
 
 public class RevokedCardInvalidCardMts7Exception extends InvalidCardMts7Exception {

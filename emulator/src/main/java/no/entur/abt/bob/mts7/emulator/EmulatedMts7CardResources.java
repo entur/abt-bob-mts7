@@ -18,9 +18,9 @@ import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 
 /**
- * What an {@linkplain EmulatedMts7Card} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued by
- * a {@linkplain EmulatedMts7CardIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its handlers, which get
- * the resources they need.
+ * What an {@linkplain EmulatedMts7Card} has, and what its {@linkplain CardCommandHandler handlers} share: its key pair, its certificate (MTB), which is issued
+ * by a {@linkplain EmulatedMts7CardIssuer}, its application-related data, and how long its responses are. Build these first, and then the card with its
+ * handlers, which get the resources they need.
  * <p>
  * By default the certificate is that of a valid card. The builder has options for a certificate which is wrong:
  * <ul>
@@ -29,11 +29,11 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * {@linkplain Builder#withKeyId(String)}),</li>
  * <li>not as specified, but signed by the issuer: any value for the algorithm of the issuer signature, the issuer id and the token public key
  * ({@linkplain Builder#withAlgorithm(String)}, {@linkplain Builder#withIssuerId(String)}, {@linkplain Builder#withKeyType(String)},
- * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}), or none
- * ({@linkplain Builder#withoutAlgorithm()}, {@linkplain Builder#withoutTokenPublicKey()}).</li>
+ * {@linkplain Builder#withCurve(String)}, {@linkplain Builder#withTokenPublicKey(TokenPublicKey)}), or none ({@linkplain Builder#withoutAlgorithm()},
+ * {@linkplain Builder#withoutTokenPublicKey()}).</li>
  * </ul>
- * And for what the issuer signature does not protect: another major version, or none ({@linkplain Builder#withMajorVersion(String)}), an element with a
- * longer length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
+ * And for what the issuer signature does not protect: another major version, or none ({@linkplain Builder#withMajorVersion(String)}), an element with a longer
+ * length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
  * ({@linkplain Builder#withChangedIssuerSignature()}, {@linkplain Builder#withIssuerSignature(byte[])}). And for what the issuer signs: the elements joined
  * together, or the header only, which is not what MTS1 says, or the array with another length encoding, which is
  * ({@linkplain Builder#withArrayLengthEncoding(CborArrayLengthEncoding)}). For any other change after signing, have the card return other bytes than
@@ -109,8 +109,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)} for a card
-		 *               which is the same every time
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)}
+		 *               for a card which is the same every time
 		 * @return this builder
 		 */
 
@@ -132,8 +132,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need
-		 *                 not be a number, as MTS1 specifies. The issuer signature is valid.
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need not be
+		 *                 a number, as MTS1 specifies. The issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -143,8 +143,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer
-		 *              signature is valid
+		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer signature
+		 *              is valid
 		 * @return this builder
 		 */
 
@@ -154,8 +154,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate does not say. It need
-		 *                  not be a timestamp.
+		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate
+		 *                  does not say. It need not be a timestamp.
 		 * @return this builder
 		 */
 
@@ -165,8 +165,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not say. It need not
-		 *                be a timestamp.
+		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not
+		 *                say. It need not be a timestamp.
 		 * @return this builder
 		 */
 
@@ -176,8 +176,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
-		 *                  be one which MTS1 has. The issuer signature is valid.
+		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not be
+		 *                  one which MTS1 has. The issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -209,8 +209,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it,
-		 * and stays valid.
+		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it, and
+		 * stays valid.
 		 *
 		 * @param majorVersion the major version, by default 1, or null for an MTB without one
 		 * @return this builder
@@ -222,8 +222,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements
-		 * as they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
+		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements as
+		 * they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
 		 *
 		 * @return this builder
 		 */
@@ -293,8 +293,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
-		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
+		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it: by
+		 *                              default the AID, the version, the participant identifier and the serial (16 bytes)
 		 * @return this builder
 		 */
 
@@ -314,8 +314,8 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
-		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain #toTokenPublicKey(KeyPair)}). It need
-		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain #toTokenPublicKey(KeyPair)}). It need not
+		 * be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
 		 *
 		 * @param tokenPublicKey the token public key
 		 * @return this builder
@@ -398,8 +398,8 @@ public class EmulatedMts7CardResources {
 
 		/**
 		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
-		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader
-		 * did not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
+		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader did
+		 * not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
 		 * <p>
 		 * The other responses (select application, the application-related data and the signature) are returned whole whatever Le is, also without this, as
 		 * that card did.
@@ -484,8 +484,8 @@ public class EmulatedMts7CardResources {
 			}
 
 			// the Ticket Bundle is the second element
-			byte[] array = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { signedElements[0], signedElements[1], signature },
-					arrayLengthEncoding, longerElementLengthEncoding ? 1 : -1);
+			byte[] array = UncheckedMobileTicketBundleWriter.writeArray(new byte[][] { signedElements[0], signedElements[1], signature }, arrayLengthEncoding,
+					longerElementLengthEncoding ? 1 : -1);
 			byte[] mtb = writer.writeContainer(majorVersion, array);
 
 			return new EmulatedMts7CardResources(this, keyPair, mtb, signature);
@@ -575,13 +575,11 @@ public class EmulatedMts7CardResources {
 	}
 
 	/**
-	 * @return the TLV coded application-related data (6E): the application identifier, the signature counter, the lifecycle status and the maximum APDU
-	 *         lengths
+	 * @return the TLV coded application-related data (6E): the application identifier, the signature counter, the lifecycle status and the maximum APDU lengths
 	 */
 
 	public byte[] getApplicationRelatedData() {
-		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder()
-				.withApplicationIdentifier(applicationIdentifier)
+		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder().withApplicationIdentifier(applicationIdentifier)
 				.withSignatureCounter(signatureCounter)
 				.withExtendedLengthInformation(MAXIMUM_COMMAND_APDU_LENGTH, getMaximumResponseApduLength());
 		if (lifecycleStatus != null) {
@@ -592,8 +590,8 @@ public class EmulatedMts7CardResources {
 
 	/**
 	 * The maximum length of a response APDU, which the card says in its application-related data. The data of a response of the valid handlers is at most a
-	 * part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le can ask for,
-	 * and the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
+	 * part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le can ask for, and
+	 * the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
 	 *
 	 * @return the maximum number of bytes of a response, with its status word
 	 */
@@ -625,8 +623,8 @@ public class EmulatedMts7CardResources {
 	}
 
 	/**
-	 * The thumbprint of the public key of the card, which a verifier works out from a valid certificate: the first half of the SHA-256 digest of the
-	 * required parameters of the JWK, in lexicographic order (RFC 7638). It is worked out here on its own, not with the library.
+	 * The thumbprint of the public key of the card, which a verifier works out from a valid certificate: the first half of the SHA-256 digest of the required
+	 * parameters of the JWK, in lexicographic order (RFC 7638). It is worked out here on its own, not with the library.
 	 *
 	 * @return the thumbprint (16 bytes)
 	 */

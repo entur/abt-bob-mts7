@@ -20,8 +20,8 @@ import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 
 /**
- * An issuer with a key pair of its own, which is generated when the issuer is created, for issuing the certificates (MTB) of {@linkplain EmulatedMts7Card}s. The
- * public key is given as the parameters of a JWK, as in the participant metadata, so that a test can give it to a verifier as a root key.
+ * An issuer with a key pair of its own, which is generated when the issuer is created, for issuing the certificates (MTB) of {@linkplain EmulatedMts7Card}s.
+ * The public key is given as the parameters of a JWK, as in the participant metadata, so that a test can give it to a verifier as a root key.
  * <p>
  * Also has the encodings which the card and the issuer share: MTS1 and MTS7 have EC signatures as r and s concatenated, and keys as JWK.
  */
@@ -77,8 +77,8 @@ public class EmulatedMts7CardIssuer {
 	}
 
 	/**
-	 * A source of random numbers which gives the same numbers every time, for keys, certificates and signatures which are the same from run to run, so that
-	 * a test which fails can be run again with the same bytes. They are the same for a version of java, not between versions.
+	 * A source of random numbers which gives the same numbers every time, for keys, certificates and signatures which are the same from run to run, so that a
+	 * test which fails can be run again with the same bytes. They are the same for a version of java, not between versions.
 	 *
 	 * @param seed the seed
 	 * @return the source
@@ -155,8 +155,8 @@ public class EmulatedMts7CardIssuer {
 
 	/**
 	 * The same issuer, with the same key pair, which publishes its key with a signature constraint (<code>bob_sc</code>, MTS4 section 2.1): for the
-	 * certificates of cards only (<code>id</code>), or for tickets only (<code>ticket</code>). The issuer signs the certificate of a card all the same: a
-	 * card from an issuer whose key is for tickets only has a valid signature, and is to be rejected.
+	 * certificates of cards only (<code>id</code>), or for tickets only (<code>ticket</code>). The issuer signs the certificate of a card all the same: a card
+	 * from an issuer whose key is for tickets only has a valid signature, and is to be rejected.
 	 *
 	 * @param signatureConstraint the signature constraint, or null for none
 	 * @return the issuer with the constraint

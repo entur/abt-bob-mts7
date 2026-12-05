@@ -10,8 +10,9 @@ import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 
 /**
- * A simulated MTS7 card which returns the MTB (for GET DATA and GET NEXT DATA) in responses of at most <code>maximumResponseLength</code> bytes (or Ne, if less), and the rest using response
- * chaining (61xx and GET RESPONSE). A card which does not support extended length rejects a command with an extended Le with 6700 (wrong length).
+ * A simulated MTS7 card which returns the MTB (for GET DATA and GET NEXT DATA) in responses of at most <code>maximumResponseLength</code> bytes (or Ne, if
+ * less), and the rest using response chaining (61xx and GET RESPONSE). A card which does not support extended length rejects a command with an extended Le with
+ * 6700 (wrong length).
  * <p>
  * The commands are recorded, so that a test can check what was sent.
  */
@@ -50,8 +51,7 @@ public class SimulatedCard implements Card {
 	 * Constructor for a card which also returns its application-related data for GET DATA, as a card whose select application response does not have it.
 	 *
 	 * @param selectApplicationResponse         response APDU to SELECT
-	 * @param getApplicationRelatedDataResponse response APDU to GET DATA of the application-related data (6E), or null for 6A88 (referenced data not
-	 *                                          found)
+	 * @param getApplicationRelatedDataResponse response APDU to GET DATA of the application-related data (6E), or null for 6A88 (referenced data not found)
 	 * @param extendedLength                    whether extended length APDUs are supported
 	 * @param maximumResponseLength             the maximum number of bytes of the MTB in each response
 	 * @param mtb                               the MTB

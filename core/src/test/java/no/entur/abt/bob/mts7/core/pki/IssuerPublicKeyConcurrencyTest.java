@@ -86,9 +86,7 @@ public class IssuerPublicKeyConcurrencyTest extends AbstractTest {
 	public void testFirstUseOfLazyKey() throws Exception {
 		// the issuer keys are created on first use, so let the threads race for it
 		for (int round = 0; round < 30; round++) {
-			ParticipantPublicKeys fresh = ParticipantPublicKeys.newBuilder()
-					.withParticipants(participantMetadata)
-					.build();
+			ParticipantPublicKeys fresh = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 			List<Throwable> failures = ConcurrentRunner.run(THREADS, 5, (thread, iteration) -> {
 				IssuerPublicKey issuerPublicKey = fresh.getIssuerPublicKey(PID, KID);

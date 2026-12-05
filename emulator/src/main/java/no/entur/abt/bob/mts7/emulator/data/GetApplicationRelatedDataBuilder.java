@@ -2,12 +2,12 @@ package no.entur.abt.bob.mts7.emulator.data;
 
 import java.util.function.Supplier;
 
-import no.entur.abt.bob.mts7.emulator.GetApplicationRelatedData;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
+import no.entur.abt.bob.mts7.emulator.GetApplicationRelatedData;
 
 /**
- * Chooses what an emulated card does when it is asked for its application-related data (6E), among the implementations of {@linkplain GetApplicationRelatedData}: what a valid card does, or a sabotage. The last choice
- * counts. By default it returns it.
+ * Chooses what an emulated card does when it is asked for its application-related data (6E), among the implementations of
+ * {@linkplain GetApplicationRelatedData}: what a valid card does, or a sabotage. The last choice counts. By default it returns it.
  * <p>
  * The handler is created by {@linkplain #build()}, from the resources of the card, and whatever goes wrong in creating it is thrown there.
  */

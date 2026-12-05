@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
@@ -27,10 +27,7 @@ import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsFactoryTest {
 
 	// the card asks for the Le of its signature (6C 40)
-	private static final byte[] WRONG_LE = ResponseAPDU.newBuilder()
-			.withStatusWord(0x6C, SIGNATURE.length)
-			.build()
-			.getBytes();
+	private static final byte[] WRONG_LE = ResponseAPDU.newBuilder().withStatusWord(0x6C, SIGNATURE.length).build().getBytes();
 
 	// internal authenticate with the Le which the card asks for
 	private static final byte[] INTERNAL_AUTHENTICATE_WITH_EXACT_LE = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE)
@@ -39,31 +36,19 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 			.getBytes();
 
 	// internal authenticate with an Le for less than an RSA signature, which the card may not be able to return its signature within
-	private static final byte[] INTERNAL_AUTHENTICATE_WITH_SHORT_LE = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE)
-			.withNe(64)
-			.build()
-			.getBytes();
+	private static final byte[] INTERNAL_AUTHENTICATE_WITH_SHORT_LE = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE).withNe(64).build().getBytes();
 
 	private static final byte[] EXTENDED_INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(CHALLENGE)
 			.withNe(65536)
 			.build()
 			.getBytes();
 
-	private static final byte[] EXTENDED_SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	private static final byte[] EXTENDED_SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(65536).build().getBytes();
 
 	// the application is terminated (62 85)
-	private static final byte[] TERMINATED = ResponseAPDU.newBuilder()
-			.withStatusWord(0x62, 0x85)
-			.build()
-			.getBytes();
+	private static final byte[] TERMINATED = ResponseAPDU.newBuilder().withStatusWord(0x62, 0x85).build().getBytes();
 
-	private static final byte[] GET_NEXT_DATA_SHORT_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] GET_NEXT_DATA_SHORT_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(256).build().getBytes();
 
 	@Test
 	public void testSelectedApplicationWhoseGetResponseIsRejectedIsReadOn() throws Exception {
@@ -104,10 +89,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testRejectedExtendedSelectIsReaderProblem() {
 		// a card which did not say that there is more has not selected the application
-		byte[] extendedSelect = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withNe(65536)
-				.build()
-				.getBytes();
+		byte[] extendedSelect = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(65536).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(extendedSelect, WRONG_LENGTH)
@@ -481,10 +463,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testRejectedSelectWithLeOf00IsCardProblem() {
 		// select application with a short Le of 00, as in MTS7 section 4.1.1
-		byte[] selectWithLe = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] selectWithLe = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(selectWithLe, WRONG_LENGTH)
@@ -510,10 +489,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testRejectedSelectWithAnotherLeIsReaderProblem() {
 		// but not with another Le than those of the examples in MTS7
-		byte[] selectWithOtherLe = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-				.withNe(16)
-				.build()
-				.getBytes();
+		byte[] selectWithOtherLe = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(16).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(selectWithOtherLe, WRONG_LENGTH)
@@ -542,14 +518,8 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testWrongLeToSelectAndGetNextDataIsSentAgain() throws Exception {
 		// the card asks for the exact Le (ISO/IEC 7816-4 section 5.6), also to select application and get next data
-		byte[] selectWrongLe = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, 0x2B)
-				.build()
-				.getBytes();
-		byte[] getNextDataWrongLe = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, 0x00)
-				.build()
-				.getBytes();
+		byte[] selectWrongLe = ResponseAPDU.newBuilder().withStatusWord(0x6C, 0x2B).build().getBytes();
+		byte[] getNextDataWrongLe = ResponseAPDU.newBuilder().withStatusWord(0x6C, 0x00).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, selectWrongLe)
@@ -606,10 +576,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testSelectNotSentAgainWithTheLeWhichTheCardAskedForIsReaderProblem() {
 		// reported at once, as the card did not execute it
-		byte[] wrongLe = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, 0x2B)
-				.build()
-				.getBytes();
+		byte[] wrongLe = ResponseAPDU.newBuilder().withStatusWord(0x6C, 0x2B).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, wrongLe)
@@ -672,10 +639,7 @@ public class Mts7ApduPayloadsFactoryLengthTest extends AbstractMts7ApduPayloadsF
 	@Test
 	public void testRejectedInternalAuthenticateWithAnotherShortLeThanTheCardAskedForIsReaderProblem() {
 		// the card asked for another Le than the one which the reader sent
-		byte[] otherLe = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, 0x48)
-				.build()
-				.getBytes();
+		byte[] otherLe = ResponseAPDU.newBuilder().withStatusWord(0x6C, 0x48).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)

@@ -17,8 +17,8 @@ import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
- * Every response may come in parts (MTS7 section 2.1): the card says that there is more (61xx), and the reader retrieves it with GET RESPONSE. Whoever
- * stops before the last part is to blame.
+ * Every response may come in parts (MTS7 section 2.1): the card says that there is more (61xx), and the reader retrieves it with GET RESPONSE. Whoever stops
+ * before the last part is to blame.
  */
 
 public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7ApduPayloadsFactoryTest {
@@ -279,10 +279,7 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 	@Test
 	public void testEachMissingResponseHasItsOwnReaderProblem() throws Exception {
 		// neither the rest of the select application response nor the signature was retrieved
-		byte[] wrongLe = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6C, 0x40)
-				.build()
-				.getBytes();
+		byte[] wrongLe = ResponseAPDU.newBuilder().withStatusWord(0x6C, 0x40).build().getBytes();
 
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE_FIRST_PART)
@@ -309,9 +306,7 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS; i++) {
 			builder.withExchange(GET_RESPONSE_COMMAND, MORE);
 		}
-		Mts7ApduExchanges exchanges = builder
-				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
-				.build();
+		Mts7ApduExchanges exchanges = builder.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE).build();
 
 		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
 	}
@@ -325,9 +320,7 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
 			builder.withExchange(GET_RESPONSE_COMMAND, MORE);
 		}
-		Mts7ApduExchanges exchanges = builder
-				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
-				.build();
+		Mts7ApduExchanges exchanges = builder.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE).build();
 
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
 	}

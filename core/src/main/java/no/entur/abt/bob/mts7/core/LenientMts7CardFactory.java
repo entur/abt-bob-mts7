@@ -1,6 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
@@ -9,6 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InsufficientCardCommandsException;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
@@ -26,9 +26,9 @@ import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
  * 
  * Extracts as much info as possible from the payloads of a card, also if some of them are missing. Does not throw exceptions.
  * <p>
- * The payloads are those which {@linkplain Mts7ApduPayloadsFactory} makes from the exchanges with a card, for the details of a card which is then not
- * verified. That factory rejects exchanges which are not complete or not as MTS7 says, so for those the caller sets what it has on a
- * {@linkplain Mts7ApduPayloads} itself.
+ * The payloads are those which {@linkplain Mts7ApduPayloadsFactory} makes from the exchanges with a card, for the details of a card which is then not verified.
+ * That factory rejects exchanges which are not complete or not as MTS7 says, so for those the caller sets what it has on a {@linkplain Mts7ApduPayloads}
+ * itself.
  *
  * Note that no info can be trusted unless all checks are completed.
  * <p>
@@ -82,10 +82,10 @@ public class LenientMts7CardFactory {
 	/**
 	 * Extract the details of a card.
 	 * <p>
-	 * On the card which is returned, {@linkplain Mts7Card#isVerifiedPrivateKeyPresent()} says only that the card signed the challenge with the private
-	 * key for the public key which its certificate states. It can be true for a card which {@linkplain VerifyKeyPairMts7CardFactory} rejects, as none
-	 * of the other checks are done here: not of the major version, of the algorithm of the issuer signature, of the validity period, of whether the
-	 * card is revoked, or of the application-related data against the certificate.
+	 * On the card which is returned, {@linkplain Mts7Card#isVerifiedPrivateKeyPresent()} says only that the card signed the challenge with the private key for
+	 * the public key which its certificate states. It can be true for a card which {@linkplain VerifyKeyPairMts7CardFactory} rejects, as none of the other
+	 * checks are done here: not of the major version, of the algorithm of the issuer signature, of the validity period, of whether the card is revoked, or of
+	 * the application-related data against the certificate.
 	 *
 	 * @param card the payloads of the card, of which any may be missing
 	 * @return the card with the details which could be read, never null

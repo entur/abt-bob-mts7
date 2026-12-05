@@ -4,9 +4,9 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Returns the response of another handler in parts, using response chaining (61xx and GET RESPONSE), as a card may do with any response (MTS7 section
- * 2.1). If the handler returns its response in parts itself, each of its parts is returned in parts. A response which is neither successful nor says that
- * there is more is returned as it is.
+ * Returns the response of another handler in parts, using response chaining (61xx and GET RESPONSE), as a card may do with any response (MTS7 section 2.1). If
+ * the handler returns its response in parts itself, each of its parts is returned in parts. A response which is neither successful nor says that there is more
+ * is returned as it is.
  */
 
 public abstract class InPartsCommandHandler implements CardCommandHandler {

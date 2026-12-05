@@ -41,9 +41,7 @@ public class ParticipantPublicKeysTest {
 		assertEquals(MtbJwkPublic.BobScEnum.TICKET, parsed[0].getMtbPublicKeys().get(0).getBobSc());
 		assertEquals(1, parsed[0].getAuthtokenPublicKeys().size());
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(Arrays.asList(parsed))
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants(Arrays.asList(parsed)).build();
 		assertNotNull(keys);
 	}
 
@@ -56,9 +54,7 @@ public class ParticipantPublicKeysTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(mapper.readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		for (ParticipantMetadata p : participantMetadata) {
 			List<MtbJwkPublic> mtbPublicKeys = p.getMtbPublicKeys();
@@ -83,9 +79,7 @@ public class ParticipantPublicKeysTest {
 
 	@Test
 	public void testKeyIsCreatedOnce() throws Exception {
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(readParticipantMetadata())
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata()).build();
 
 		// the same key is returned, so that it is reused
 		assertSame(participantPublicKeys.getIssuerPublicKey(10, "10:20230213"), participantPublicKeys.getIssuerPublicKey(10, "10:20230213"));
@@ -94,9 +88,7 @@ public class ParticipantPublicKeysTest {
 
 	@Test
 	public void testUnknownKeys() throws Exception {
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(readParticipantMetadata())
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata()).build();
 
 		assertEquals(null, participantPublicKeys.getIssuerPublicKey(10, "unknown"));
 		assertEquals(null, participantPublicKeys.getIssuerPublicKey(-1, "10:20230213"));
@@ -110,9 +102,7 @@ public class ParticipantPublicKeysTest {
 		MtbJwkPublic invalid = new MtbJwkPublic().kty("EC").kid("99:invalid").crv("P-256").x("AAAA").y("AAAA");
 		participantMetadata.add(new ParticipantMetadata().pid(99L).organisationName("Invalid").addMtbPublicKeysItem(invalid));
 
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		// the other keys are fine
 		assertNotNull(participantPublicKeys.getIssuerPublicKey(10, "10:20230213"));
@@ -125,9 +115,7 @@ public class ParticipantPublicKeysTest {
 	public void testParticipantsAndKeys() throws Exception {
 		List<ParticipantMetadata> participantMetadata = readParticipantMetadata();
 
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		Set<Long> participantIds = participantPublicKeys.getParticipantIds();
 		assertEquals(participantMetadata.size(), participantIds.size());
@@ -246,9 +234,7 @@ public class ParticipantPublicKeysTest {
 	@Test
 	public void testIssuers() throws Exception {
 		List<ParticipantMetadata> participantMetadata = readParticipantMetadata();
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		List<ParticipantPublicKeys.Issuer> issuers = participantPublicKeys.getIssuers();
 
@@ -298,9 +284,7 @@ public class ParticipantPublicKeysTest {
 		MtbJwkPublic invalid = new MtbJwkPublic().kty("EC").kid("99:invalid").crv("P-256").x("AAAA").y("AAAA");
 		participantMetadata.add(new ParticipantMetadata().pid(99L).organisationName("Invalid").addMtbPublicKeysItem(invalid));
 
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		assertEquals(1, participantPublicKeys.createKeys());
 
@@ -380,10 +364,7 @@ public class ParticipantPublicKeysTest {
 		Instant loaded = Instant.parse("2026-11-27T12:00:00Z");
 		Instant local = loaded.plusSeconds(3600);
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.withLoadedFromSourceAt(loaded)
-				.withLoadedLocallyAt(local)
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withLoadedFromSourceAt(loaded).withLoadedLocallyAt(local).build();
 		assertEquals(loaded, keys.getLoadedFromSourceAt());
 		assertEquals(local, keys.getLoadedLocallyAt());
 		assertNull(keys.getCheckedUpToDateAt());
@@ -417,6 +398,7 @@ public class ParticipantPublicKeysTest {
 		assertNull(keys.getLoadedFromSourceAt());
 		assertEquals(checked, keys.getConfirmedUpToDateAt());
 	}
+
 	@Test
 	public void testParticipantAfterParticipantsWhichCannotBeModified() throws Exception {
 		ParticipantMetadata first = new ParticipantMetadata().pid(10L).organisationName("First");
@@ -425,10 +407,7 @@ public class ParticipantPublicKeysTest {
 		// a list which cannot be added to, as from parsing the participant metadata
 		List<ParticipantMetadata> participants = Collections.unmodifiableList(Arrays.asList(first));
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participants)
-				.withParticipant(second)
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants(participants).withParticipant(second).build();
 
 		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
 	}
@@ -441,10 +420,7 @@ public class ParticipantPublicKeysTest {
 		List<ParticipantMetadata> participants = new ArrayList<>();
 		participants.add(first);
 
-		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participants)
-				.withParticipant(second)
-				.build();
+		ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants(participants).withParticipant(second).build();
 
 		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), keys.getParticipantIds());
 		// the list of the caller is as it was

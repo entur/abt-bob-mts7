@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.reader.processor;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,9 +19,9 @@ import org.junit.jupiter.api.TestFactory;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
-import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
@@ -46,9 +46,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 	public static void load() throws Exception {
 		bundles = InvalidMobileTicketBundles.load();
 
-		issuers = ParticipantPublicKeys.newBuilder()
-				.withParticipant(bundles.issuer.toParticipantMetadata())
-				.build();
+		issuers = ParticipantPublicKeys.newBuilder().withParticipant(bundles.issuer.toParticipantMetadata()).build();
 
 		executor = Executors.newCachedThreadPool();
 	}

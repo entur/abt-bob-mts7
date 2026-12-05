@@ -3,8 +3,8 @@ package no.entur.abt.bob.mts7.emulator;
 import java.io.IOException;
 
 /**
- * A handler which answers with given responses: the first response to the first command, and so on, and the last one to every command after that. The
- * sabotages are made from this.
+ * A handler which answers with given responses: the first response to the first command, and so on, and the last one to every command after that. The sabotages
+ * are made from this.
  * <p>
  * A response of {@linkplain #LOST} is a card which does not respond, and a response of {@linkplain #VALID} is what the valid handler which was given answers.
  */

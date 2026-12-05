@@ -12,8 +12,8 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
 
 /**
- * Assertions on an {@linkplain EmulatedMts7Card}: what it got from the reader and what it returned, after it was read, and how it is judged by all the verifiers of
- * the library.
+ * Assertions on an {@linkplain EmulatedMts7Card}: what it got from the reader and what it returned, after it was read, and how it is judged by all the
+ * verifiers of the library.
  */
 
 public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAssert, EmulatedMts7Card> {
@@ -53,7 +53,8 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 			failWithMessage("Expected the card to have been read %s times, but it got %s commands", reads, commands);
 		}
 		if (commands > MAXIMUM_COMMANDS * reads) {
-			failWithMessage("Expected the reader to stop asking within %s commands in %s reads, but the card got %s", MAXIMUM_COMMANDS * reads, reads, commands);
+			failWithMessage("Expected the reader to stop asking within %s commands in %s reads, but the card got %s", MAXIMUM_COMMANDS * reads, reads,
+					commands);
 		}
 		return this;
 	}
@@ -104,8 +105,8 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	}
 
 	/**
-	 * No response of the card has more data than its command asked for (Le), or than the card says that a response may have, in its application-related
-	 * data. For a card which ignores Le, what a command asked for is what the form of the command has room for: 256 bytes in short length.
+	 * No response of the card has more data than its command asked for (Le), or than the card says that a response may have, in its application-related data.
+	 * For a card which ignores Le, what a command asked for is what the form of the command has room for: 256 bytes in short length.
 	 *
 	 * @return this
 	 */
@@ -174,15 +175,11 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 		int commands = actual.getCommands().size();
 		Mts7Card backend = verify("backend", () -> verifiers.verifyOnBackend(actual));
 		hasStoppedTheReader("backend", actual, commands);
-		Mts7CardAssertions.assertThat(backend)
-				.as("on the backend")
-				.isVerified();
+		Mts7CardAssertions.assertThat(backend).as("on the backend").isVerified();
 
 		Mts7Card device = verify("device", () -> verifiers.verifyOnDevice(onDevice));
 		hasStoppedTheReader("device", onDevice, 0);
-		Mts7CardAssertions.assertThat(device)
-				.as("on the device")
-				.isVerified();
+		Mts7CardAssertions.assertThat(device).as("on the device").isVerified();
 		return this;
 	}
 
@@ -190,7 +187,7 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 	 * The card is to blame, on the backend and on the device, with exactly this exception. The card is read on the backend, and a
 	 * {@linkplain EmulatedMts7Card#copy() copy} of it on the device. Each time, the reader must stop asking, whatever the card answers.
 	 *
-	 * @param expected the problem on the card side
+	 * @param expected  the problem on the card side
 	 * @param verifiers the verifiers on the backend and on the device
 	 * @return this
 	 */
@@ -200,14 +197,10 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 		EmulatedMts7Card onDevice = actual.copy();
 
 		int commands = actual.getCommands().size();
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual))
-				.as("on the backend")
-				.blamesTheCardWith(expected);
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual)).as("on the backend").blamesTheCardWith(expected);
 		hasStoppedTheReader("backend", actual, commands);
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
-				.as("on the device")
-				.blamesTheCardWith(expected);
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice)).as("on the device").blamesTheCardWith(expected);
 		hasStoppedTheReader("device", onDevice, 0);
 		return this;
 	}
@@ -224,13 +217,9 @@ public class EmulatedMts7CardAssert extends AbstractAssert<EmulatedMts7CardAsser
 		isNotNull();
 		EmulatedMts7Card onDevice = actual.copy();
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual))
-				.as("on the backend")
-				.isLost();
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnBackend(actual)).as("on the backend").isLost();
 
-		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice))
-				.as("on the device")
-				.isLost();
+		EmulatedMts7CardAssertions.assertThatRead(() -> verifiers.verifyOnDevice(onDevice)).as("on the device").isLost();
 		return this;
 	}
 

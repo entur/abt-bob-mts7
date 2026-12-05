@@ -1,6 +1,5 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.time.Instant;
@@ -8,6 +7,7 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
@@ -34,8 +34,8 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
  * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
  * {@linkplain UnknownIssuerKeyPolicy}). With {@linkplain Builder#withTrustUnknownRootKeys(boolean)}, such a card is accepted if it proves that it has the
- * private key (door 3 only, as {@linkplain VerifyKeyPairMts7CardFactory}), and {@linkplain Mts7Card#isVerifiedTrustChain()} is false. A card whose root key
- * is known must still pass both doors.
+ * private key (door 3 only, as {@linkplain VerifyKeyPairMts7CardFactory}), and {@linkplain Mts7Card#isVerifiedTrustChain()} is false. A card whose root key is
+ * known must still pass both doors.
  * <p>
  * Instances are thread safe, so a single instance should be shared by all threads (this requires that the {@linkplain ParticipantPublicKeys} is shared too).
  * 
@@ -261,8 +261,8 @@ public class VerifyMts7CardFactory {
 		this.cborMapper = cborMapper;
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
-		this.verifier = Mts7CardVerifier.trustChain(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, iccPublicKeyFactory, enricher, cborMapper,
-				thumbprintFactory, revokedCards);
+		this.verifier = Mts7CardVerifier.trustChain(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, iccPublicKeyFactory, enricher,
+				cborMapper, thumbprintFactory, revokedCards);
 	}
 
 	/**
@@ -322,12 +322,12 @@ public class VerifyMts7CardFactory {
 	}
 
 	/**
-	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted
-	 * out with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
+	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted out
+	 * with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
 	 * <p>
-	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this
-	 * read (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from
-	 * a reader which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
+	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this read
+	 * (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from a reader
+	 * which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
 	 *
 	 * @param exchanges the commands which were sent to the card, and its responses
 	 * @return the verified card
@@ -392,14 +392,14 @@ public class VerifyMts7CardFactory {
 
 	/**
 	 * Note on the card what its certificate (the Issuer Signature Protected Header) says about itself: who issued it, with which key, and for how long it is
-	 * valid. The period is not checked against the time by this library (see {@linkplain Mts7Card#getExpires()}), so it is passed on to whoever uses the
-	 * card. What is noted is only as the issuer wrote it if the trust chain of the card is verified.
+	 * valid. The period is not checked against the time by this library (see {@linkplain Mts7Card#getExpires()}), so it is passed on to whoever uses the card.
+	 * What is noted is only as the issuer wrote it if the trust chain of the card is verified.
 	 *
 	 * @param card   the card
 	 * @param header the Issuer Signature Protected Header of the card
-	 * @throws InvalidCardMts7Exception if <code>nbf</code> or <code>exp</code> is not a timestamp in the basic format of MTS8 (section 2.2), so that it
-	 *                                  cannot be told for how long the certificate is valid (a problem on the card side). The issuer and its key are
-	 *                                  then noted on the card, and neither end of the validity period
+	 * @throws InvalidCardMts7Exception if <code>nbf</code> or <code>exp</code> is not a timestamp in the basic format of MTS8 (section 2.2), so that it cannot
+	 *                                  be told for how long the certificate is valid (a problem on the card side). The issuer and its key are then noted on the
+	 *                                  card, and neither end of the validity period
 	 */
 
 	public static void setCertificate(Mts7Card card, IssuerSignatureProtectedHeader header) throws InvalidCardMts7Exception {
@@ -430,11 +430,10 @@ public class VerifyMts7CardFactory {
 	 * Check that the participant identifier in the application identifier of the card is the issuer of its certificate (<code>iid</code> in the Issuer
 	 * Signature Protected Header).
 	 * <p>
-	 * The application identifier (version, participant identifier and serial, MTS7 section 3.1.2) is returned by the card as it is: no signature covers it.
-	 * The issuer in the certificate is covered by the issuer signature, when the trust chain is verified. So the participant identifier is only worth
-	 * something if it is the same as the issuer, and a card which says that it is of one participant, with a certificate from another, contradicts itself:
-	 * the card is to blame. This does not make the serial any more trustworthy: nothing which the issuer signed has it, so only the thumbprint identifies a
-	 * verified card.
+	 * The application identifier (version, participant identifier and serial, MTS7 section 3.1.2) is returned by the card as it is: no signature covers it. The
+	 * issuer in the certificate is covered by the issuer signature, when the trust chain is verified. So the participant identifier is only worth something if
+	 * it is the same as the issuer, and a card which says that it is of one participant, with a certificate from another, contradicts itself: the card is to
+	 * blame. This does not make the serial any more trustworthy: nothing which the issuer signed has it, so only the thumbprint identifies a verified card.
 	 *
 	 * @param card   the card, which has been enriched with its application-related data
 	 * @param header the Issuer Signature Protected Header of the card

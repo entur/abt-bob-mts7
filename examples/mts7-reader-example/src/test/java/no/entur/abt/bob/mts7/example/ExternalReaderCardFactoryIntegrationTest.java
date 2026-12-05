@@ -42,9 +42,7 @@ public class ExternalReaderCardFactoryIntegrationTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(mapper.readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 	}
 
 	public static class DefaultMts7Card implements Mts7Exchange {

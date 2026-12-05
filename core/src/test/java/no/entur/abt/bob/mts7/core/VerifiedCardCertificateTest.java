@@ -27,18 +27,13 @@ public class VerifiedCardCertificateTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer))
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer)).build();
 	}
 
 	@Test
 	public void testCertificateWhoseTrustChainIsVerified() throws Exception {
 		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).build();
-		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build()
-				.getVerifier();
+		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build().getVerifier();
 		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(emulated.getResources().getMobileTicketBundle()));
 		Mts7Card card = new Mts7Card();
 
@@ -98,9 +93,7 @@ public class VerifiedCardCertificateTest {
 
 	@Test
 	public void testLastStepAfterASignatureWhichIsNotValid() throws Exception {
-		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build();
+		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
 		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory().getVerifier();
 		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
@@ -147,10 +140,7 @@ public class VerifiedCardCertificateTest {
 		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).build();
 		EmulatedMts7Card other = EmulatedMts7Card.newBuilder(issuer).build();
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
-		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build()
-				.getVerifier();
+		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build().getVerifier();
 		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
 		VerifiedCardCertificate otherCertificate = verifier.verify(verifier.parse(other.getResources().getMobileTicketBundle()));
 		Mts7Card card = new Mts7Card();
@@ -167,10 +157,7 @@ public class VerifiedCardCertificateTest {
 	public void testLastStepOnACardWhichTheCertificateWasNotNotedOn() throws Exception {
 		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).build();
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
-		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build()
-				.getVerifier();
+		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build().getVerifier();
 		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
 		Mts7Card card = new Mts7Card();
 		verifier.verifyPrivateKey(certificate, payloads.getInternalAuthenticateInput(), payloads.getInternalAuthenticateOutput());

@@ -3,8 +3,8 @@ package no.entur.abt.bob.mts7.test.record;
 import java.io.IOException;
 
 /**
- * An exception which was thrown when a card was recorded, and which was not an {@linkplain IOException} itself, as it is read from a recording: the name of
- * its class and its message. The class itself is not loaded when a recording is read, so the exception is not what it was, but says what it was.
+ * An exception which was thrown when a card was recorded, and which was not an {@linkplain IOException} itself, as it is read from a recording: the name of its
+ * class and its message. The class itself is not loaded when a recording is read, so the exception is not what it was, but says what it was.
  */
 
 public class RecordedCardException extends IOException {

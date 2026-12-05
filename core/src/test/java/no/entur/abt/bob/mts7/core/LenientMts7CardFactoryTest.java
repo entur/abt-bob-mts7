@@ -1,19 +1,19 @@
 package no.entur.abt.bob.mts7.core;
 
 import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
-import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
-import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 public class LenientMts7CardFactoryTest {
 
@@ -46,9 +46,7 @@ public class LenientMts7CardFactoryTest {
 	@Test
 	public void testEmulatedCard() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
@@ -61,68 +59,48 @@ public class LenientMts7CardFactoryTest {
 	@Test
 	public void testCertificateWhichIsValidFromSomethingWhichIsNotATimestamp() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("tomorrow")
-				.withExpires("20301231T235959Z")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("tomorrow").withExpires("20301231T235959Z").build();
 
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		// the card is read as far as it goes: the validity period is left out, also the part of it which is a timestamp
-		assertThat(details).isVerifiedWithoutTrustChain()
-				.hasIssuerIdentifier("10")
-				.hasIssuerKeyIdentifier("10:1")
-				.hasNotBefore(null)
-				.hasExpires(null);
+		assertThat(details).isVerifiedWithoutTrustChain().hasIssuerIdentifier("10").hasIssuerKeyIdentifier("10:1").hasNotBefore(null).hasExpires(null);
 	}
 
 	@Test
 	public void testCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
 		// the other way around: from when the certificate is valid is a timestamp, and is read first
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("20200101T000000Z")
-				.withExpires("2030-12-31")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("20200101T000000Z").withExpires("2030-12-31").build();
 
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		// not half of a validity period
-		assertThat(details).isVerifiedWithoutTrustChain()
-				.hasIssuerIdentifier("10")
-				.hasIssuerKeyIdentifier("10:1")
-				.hasNotBefore(null)
-				.hasExpires(null);
+		assertThat(details).isVerifiedWithoutTrustChain().hasIssuerIdentifier("10").hasIssuerKeyIdentifier("10:1").hasNotBefore(null).hasExpires(null);
 	}
 
 	@Test
 	public void testEmulatedCardWhoseSelectApplicationResponseIsEmpty() throws Exception {
 		// the reader asks for the application-related data, which has the participant identifier and the serial
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.withSelectApplication(select -> select.empty())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).withSelectApplication(select -> select.empty()).build();
 
 		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(card.read());
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details).isVerifiedWithoutTrustChain()
-				.hasParticipantIdentifier(10);
+		assertThat(details).isVerifiedWithoutTrustChain().hasParticipantIdentifier(10);
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
 	@Test
 	public void testNoInteralAuthenticate() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		// the card was read up to its signature: the select application response and the MTB
@@ -132,18 +110,14 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details)
-				.hasNotVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasNotVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
 	@Test
 	public void testNoGetNextData() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 
 		// the card was read up to its MTB: the select application response only
@@ -152,9 +126,7 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details)
-				.hasNotVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasNotVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
@@ -169,18 +141,14 @@ public class LenientMts7CardFactoryTest {
 	@Test
 	public void testExchanges() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		Mts7ApduExchanges exchanges = card.read();
 
 		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details)
-				.hasVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 	}
 
@@ -188,9 +156,7 @@ public class LenientMts7CardFactoryTest {
 	public void testExchangesWithoutInternalAuthenticate() throws Exception {
 		// the card was read up to its signature, which the other factories reject as missing commands
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		List<Mts7ApduExchange> read = card.read().getExchanges();
 		// select application and the MTB, in one response each
 		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
@@ -204,9 +170,7 @@ public class LenientMts7CardFactoryTest {
 
 		assertEquals(3, read.size());
 		assertThrows(ReaderMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(exchanges));
-		assertThat(details)
-				.hasNotVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasNotVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 		assertArrayEquals(card.getResources().getThumbprint(), details.getThumbprint());
 	}
@@ -214,21 +178,15 @@ public class LenientMts7CardFactoryTest {
 	@Test
 	public void testExchangesOfSelectApplicationOnly() throws Exception {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		List<Mts7ApduExchange> read = card.read().getExchanges();
-		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder()
-				.withExchange(read.get(0).getCommand(), read.get(0).getResponse())
-				.build();
+		Mts7ApduExchanges exchanges = Mts7ApduExchanges.newBuilder().withExchange(read.get(0).getCommand(), read.get(0).getResponse()).build();
 
 		Mts7ApduPayloads payloads = new LenientMts7ApduPayloadsFactory().createCard(exchanges);
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details)
-				.hasNotVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasNotVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(details.getSerial()));
 		assertNull(details.getThumbprint());
 	}
@@ -239,9 +197,7 @@ public class LenientMts7CardFactoryTest {
 
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
-		assertThat(details)
-				.hasNotVerifiedKeyPair()
-				.hasNotVerifiedTrustChain();
+		assertThat(details).hasNotVerifiedKeyPair().hasNotVerifiedTrustChain();
 		assertNull(details.getSerial());
 	}
 

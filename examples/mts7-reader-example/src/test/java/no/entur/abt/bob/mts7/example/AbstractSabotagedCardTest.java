@@ -7,9 +7,8 @@ import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
- * For the tests of cards which sabotage the reading, or which are forged or cloned: an issuer whose key the verifier has, and a verifier which reads a
- * card in both of the ways which the library offers. On the backend, everything is read first and then verified. On the device, the card is verified while
- * it is read.
+ * For the tests of cards which sabotage the reading, or which are forged or cloned: an issuer whose key the verifier has, and a verifier which reads a card in
+ * both of the ways which the library offers. On the backend, everything is read first and then verified. On the device, the card is verified while it is read.
  * <p>
  * The cards are {@linkplain EmulatedMts7Card}s, which need no card reader, so the tests are run by the build. The README lists the cases.
  */
@@ -27,9 +26,7 @@ public abstract class AbstractSabotagedCardTest {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 
 		// the key of the issuer, as from the participant metadata
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 
 		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}

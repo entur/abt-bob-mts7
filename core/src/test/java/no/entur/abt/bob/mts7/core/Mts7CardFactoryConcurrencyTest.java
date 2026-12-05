@@ -1,7 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
 import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.test.util.ConcurrentRunner;
@@ -40,9 +40,7 @@ public class Mts7CardFactoryConcurrencyTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(new ObjectMapper().readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 
 		byte[] challenge = ByteArrayHexStringConverter.hexStringToByteArray("0000000000000000000000000000000000000000000000000000000000000000");
 		byte[] selectApplicationResponse = ByteArrayHexStringConverter

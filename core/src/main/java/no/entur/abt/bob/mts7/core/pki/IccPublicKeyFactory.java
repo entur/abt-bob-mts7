@@ -130,8 +130,8 @@ public class IccPublicKeyFactory {
 
 	/**
 	 * Check that a member of the token public key is written in the one way which RFC 7518 has for it: base64url without padding, of exactly the bytes of the
-	 * number. The thumbprint of the card, which is its token identifier, is a hash of the members as they are written (MTS1 section 2.4, RFC 7638). A key
-	 * which could be written in more than one way would be one card with more than one identifier.
+	 * number. The thumbprint of the card, which is its token identifier, is a hash of the members as they are written (MTS1 section 2.4, RFC 7638). A key which
+	 * could be written in more than one way would be one card with more than one identifier.
 	 *
 	 * @param name   the name of the member
 	 * @param value  the member

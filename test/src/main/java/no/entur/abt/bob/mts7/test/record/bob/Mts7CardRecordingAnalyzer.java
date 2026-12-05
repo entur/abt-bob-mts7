@@ -121,8 +121,8 @@ public class Mts7CardRecordingAnalyzer extends AbstractCardRecordingAnalyzer {
 	}
 
 	/**
-	 * A response which the card returns in parts (61xx, and the rest for GET RESPONSE) is put together, so that the listener gets the whole response, with
-	 * the status word of its last part, when the last part has come.
+	 * A response which the card returns in parts (61xx, and the rest for GET RESPONSE) is put together, so that the listener gets the whole response, with the
+	 * status word of its last part, when the last part has come.
 	 *
 	 * @param responseApdu the response to the last command
 	 * @throws IOException if the listener cannot handle the response

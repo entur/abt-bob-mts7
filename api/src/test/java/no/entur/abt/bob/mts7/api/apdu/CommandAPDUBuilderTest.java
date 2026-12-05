@@ -17,10 +17,7 @@ public class CommandAPDUBuilderTest {
 
 	@Test
 	public void testCommandOfItsOwn() {
-		byte[] command = CommandAPDU.newBuilder(0x80, 0xCA, 0x9F, 0x7F)
-				.withNe(256)
-				.build()
-				.getBytes();
+		byte[] command = CommandAPDU.newBuilder(0x80, 0xCA, 0x9F, 0x7F).withNe(256).build().getBytes();
 
 		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("80CA9F7F00");
 	}
@@ -28,29 +25,21 @@ public class CommandAPDUBuilderTest {
 	@Test
 	public void testNeOfMoreThan256IsExtended() {
 		// the constructor uses the extended form when the short one does not have room
-		byte[] command = CommandAPDU.newBuilder(0x00, 0xC0, 0x00, 0x00)
-				.withNe(257)
-				.build()
-				.getBytes();
+		byte[] command = CommandAPDU.newBuilder(0x00, 0xC0, 0x00, 0x00).withNe(257).build().getBytes();
 
 		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00C00000000101");
 	}
 
 	@Test
 	public void testDataOfMoreThan255BytesIsExtended() {
-		byte[] command = CommandAPDU.newBuilder(0x00, 0x88, 0x00, 0x00)
-				.withData(new byte[256])
-				.build()
-				.getBytes();
+		byte[] command = CommandAPDU.newBuilder(0x00, 0x88, 0x00, 0x00).withData(new byte[256]).build().getBytes();
 
 		assertThat(ByteArrayHexStringConverter.toHexString(command)).isEqualTo("00880000000100" + "00".repeat(256));
 	}
 
 	@Test
 	public void testWithoutNeHasNoLe() {
-		CommandAPDU command = CommandAPDU.newBuilder(0x00, 0x88, 0x00, 0x00)
-				.withData(CHALLENGE)
-				.build();
+		CommandAPDU command = CommandAPDU.newBuilder(0x00, 0x88, 0x00, 0x00).withData(CHALLENGE).build();
 
 		assertThat(command.getNe()).isEqualTo(0);
 		assertThat(command.getData()).isEqualTo(CHALLENGE);
@@ -58,8 +47,7 @@ public class CommandAPDUBuilderTest {
 
 	@Test
 	public void testNeOfMoreThan65536IsRejected() {
-		CommandAPDU.Builder builder = CommandAPDU.newBuilder(0x00, 0xC0, 0x00, 0x00)
-				.withNe(65537);
+		CommandAPDU.Builder builder = CommandAPDU.newBuilder(0x00, 0xC0, 0x00, 0x00).withNe(65537);
 
 		assertThatIllegalArgumentException().isThrownBy(() -> builder.build());
 	}

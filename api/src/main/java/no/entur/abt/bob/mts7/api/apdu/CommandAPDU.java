@@ -577,8 +577,8 @@ public final class CommandAPDU implements java.io.Serializable {
 	}
 
 	/**
-	 * Builds a command APDU from its header, its data and Ne, with {@linkplain CommandAPDU#CommandAPDU(int, int, int, int, byte[], int) the constructor},
-	 * which works out the Lc and the Le, and uses the extended form only when Nc is more than 255 or Ne more than 256.
+	 * Builds a command APDU from its header, its data and Ne, with {@linkplain CommandAPDU#CommandAPDU(int, int, int, int, byte[], int) the constructor}, which
+	 * works out the Lc and the Le, and uses the extended form only when Nc is more than 255 or Ne more than 256.
 	 */
 
 	public static class Builder {
@@ -609,8 +609,8 @@ public final class CommandAPDU implements java.io.Serializable {
 		}
 
 		/**
-		 * The maximum number of bytes of data which the command asks for (Ne), not its encoded form (Le), as for the constructors: 256 is a short Le of 00,
-		 * and 65536 an extended Le of 0000. Without it, Ne is 0, and the command has no Le.
+		 * The maximum number of bytes of data which the command asks for (Ne), not its encoded form (Le), as for the constructors: 256 is a short Le of 00, and
+		 * 65536 an extended Le of 0000. Without it, Ne is 0, and the command has no Le.
 		 *
 		 * @param ne the maximum number of bytes of data in the response
 		 * @return this builder

@@ -9,9 +9,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The emulated card built {@linkplain EmulatedMts7Card.Builder#asSamtrafikenCard() as the card of Samtrafiken}, with the commands which were sent to that
- * card on a reader, and what it answered: the status word and the number of bytes. The MTB of that card is 258 bytes, and so is the MTB here, so it comes
- * in two responses: 256 bytes and 2.
+ * The emulated card built {@linkplain EmulatedMts7Card.Builder#asSamtrafikenCard() as the card of Samtrafiken}, with the commands which were sent to that card
+ * on a reader, and what it answered: the status word and the number of bytes. The MTB of that card is 258 bytes, and so is the MTB here, so it comes in two
+ * responses: 256 bytes and 2.
  */
 
 public class SamtrafikenEmulatedMts7CardTest {

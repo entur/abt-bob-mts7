@@ -21,8 +21,8 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
  * <p>
  * By default, a card whose root key (the public key of its issuer, by <code>iid</code> and <code>kid</code>) is not among the
  * {@linkplain ParticipantPublicKeys} is rejected: the card is to blame, unless no keys are loaded at all, which is a problem with the verifier (see
- * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}). With {@linkplain Builder#withTrustUnknownRootKeys(boolean)}, such a card is accepted
- * if it proves that it has the private key (as with {@linkplain VerifyKeyPairMts7ProcessorFactory}), and
+ * {@linkplain no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy}). With {@linkplain Builder#withTrustUnknownRootKeys(boolean)}, such a card is accepted if it
+ * proves that it has the private key (as with {@linkplain VerifyKeyPairMts7ProcessorFactory}), and
  * {@linkplain no.entur.abt.bob.mts7.api.Mts7Card#isVerifiedTrustChain()} is false. A card whose root key is known must still pass both checks.
  *
  * <p>
@@ -61,8 +61,8 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	}
 
 	/**
-	 * Builds a factory. The issuer keys and the executor are required. The helpers which are not given are created with the provider; give them to share
-	 * them with other factories.
+	 * Builds a factory. The issuer keys and the executor are required. The helpers which are not given are created with the provider; give them to share them
+	 * with other factories.
 	 */
 
 	public static class Builder {
@@ -198,8 +198,8 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 			}
 			return new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy,
 					iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider), enricher != null ? enricher : new Mts7CardEnricher(),
-					cborMapper != null ? cborMapper : new CBORMapper(), thumbprintFactory != null ? thumbprintFactory : new ThumbprintFactory(provider), executor,
-					revokedCards);
+					cborMapper != null ? cborMapper : new CBORMapper(), thumbprintFactory != null ? thumbprintFactory : new ThumbprintFactory(provider),
+					executor, revokedCards);
 		}
 	}
 

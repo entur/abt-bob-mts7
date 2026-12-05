@@ -1,8 +1,8 @@
 package no.entur.abt.bob.mts7.emulator.select;
 
 import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
-import no.entur.abt.bob.mts7.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.emulator.InPartsCommandHandler;
+import no.entur.abt.bob.mts7.emulator.SelectApplication;
 
 /**
  * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE).

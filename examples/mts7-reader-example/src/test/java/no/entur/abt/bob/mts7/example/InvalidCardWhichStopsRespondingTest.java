@@ -11,19 +11,16 @@ import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Excep
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
- * A card which is not valid, and which stops responding when it is asked to sign. This is where the backend and the device differ: the device has verified
- * what it has read when the card stops responding, so the card is to blame for that, and what the reader got is suppressed. The backend verifies nothing of
- * a card which was not completely read.
+ * A card which is not valid, and which stops responding when it is asked to sign. This is where the backend and the device differ: the device has verified what
+ * it has read when the card stops responding, so the card is to blame for that, and what the reader got is suppressed. The backend verifies nothing of a card
+ * which was not completely read.
  */
 
 public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTest {
 
 	// a certificate which an impostor has signed
 	private static EmulatedMts7Card forged() {
-		return EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.withInternalAuthenticate(authenticate -> authenticate.lost())
-				.build();
+		return EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).withInternalAuthenticate(authenticate -> authenticate.lost()).build();
 	}
 
 	@Test
@@ -33,17 +30,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testForgedOnTheDevice() throws Exception {
-		assertThatRead(() -> verifiers.verifyOnDevice(forged()))
-				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class)
-				.hasSuppressedLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(forged())).blamesTheCardWith(TrustChainInvalidCardMts7Exception.class).hasSuppressedLost();
 	}
 
 	// a certificate which names an issuer which the verifier has not heard of
 	private static EmulatedMts7Card unknownIssuer() {
-		return EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("12")
-				.withInternalAuthenticate(authenticate -> authenticate.lost())
-				.build();
+		return EmulatedMts7Card.newBuilder(issuer).withIssuerId("12").withInternalAuthenticate(authenticate -> authenticate.lost()).build();
 	}
 
 	@Test
@@ -53,9 +45,7 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testUnknownIssuerOnTheDevice() throws Exception {
-		assertThatRead(() -> verifiers.verifyOnDevice(unknownIssuer()))
-				.blamesTheCardWith(UnknownIssuerKeyInvalidCardMts7Exception.class)
-				.hasSuppressedLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(unknownIssuer())).blamesTheCardWith(UnknownIssuerKeyInvalidCardMts7Exception.class).hasSuppressedLost();
 	}
 
 	// application-related data without an application identifier
@@ -73,16 +63,12 @@ public class InvalidCardWhichStopsRespondingTest extends AbstractSabotagedCardTe
 
 	@Test
 	public void testWithoutApplicationIdentifierOnTheDevice() throws Exception {
-		assertThatRead(() -> verifiers.verifyOnDevice(withoutApplicationIdentifier()))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
-				.hasSuppressedLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(withoutApplicationIdentifier())).blamesTheCardWith(InvalidCardMts7Exception.class).hasSuppressedLost();
 	}
 
 	@Test
 	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.lost())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.lost()).build();
 
 		assertThat(card).isLostToAll(verifiers);
 	}

@@ -89,8 +89,8 @@ public class CardRecordingIntegrationTest {
 				}
 				new CardRecordingFactory().write(randomValue, LocalDateTime.now(), card, file);
 
-				System.out
-						.println("Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
+				System.out.println(
+						"Recorded participant " + mts7Card.getParticipantIdentifier() + " with " + card.getInvocations().size() + " commands to " + file);
 			}
 		}
 	}

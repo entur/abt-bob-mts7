@@ -3,8 +3,8 @@ package no.entur.abt.bob.mts7.test.apdu;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 
 /**
- * Builders of the commands which a reader sends to an MTS7 card, for tests which need such a command, or one which a reader should not send, without
- * writing it out as hex. Each is a {@linkplain CommandAPDU#newBuilder(int, int, int, int) builder of CommandAPDU} with the header of the command.
+ * Builders of the commands which a reader sends to an MTS7 card, for tests which need such a command, or one which a reader should not send, without writing it
+ * out as hex. Each is a {@linkplain CommandAPDU#newBuilder(int, int, int, int) builder of CommandAPDU} with the header of the command.
  */
 
 public final class Mts7Commands {

@@ -1,9 +1,9 @@
 package no.entur.abt.bob.mts7.api.apdu;
 
 /**
- * What the lengths of a command (Lc and Le) say about who is to blame when a card rejects it with wrong length (6700), by what MTS7 requires of a card. The reader which sends the commands
- * and the verifier which later reads the exchanges must agree on this: otherwise the reader gives up where the verifier says that it should have gone on, or
- * the other way around, and the wrong one is blamed. So both use these.
+ * What the lengths of a command (Lc and Le) say about who is to blame when a card rejects it with wrong length (6700), by what MTS7 requires of a card. The
+ * reader which sends the commands and the verifier which later reads the exchanges must agree on this: otherwise the reader gives up where the verifier says
+ * that it should have gone on, or the other way around, and the wrong one is blamed. So both use these.
  */
 
 public final class Mts7CommandLengths {
@@ -37,12 +37,12 @@ public final class Mts7CommandLengths {
 	 * lengths for a reader to send the command with:
 	 * <ul>
 	 * <li>A card MUST support the commands of ISO/IEC 7816-4, and MUST support response chaining with GET RESPONSE (MTS7 section 2.1). Extended length is what
-	 * it need not support (section 3.1.4). So every card accepts a command with short lengths which asks for all of the response (a short Le of 00): what
-	 * does not fit in one response, the card returns in parts.</li>
+	 * it need not support (section 3.1.4). So every card accepts a command with short lengths which asks for all of the response (a short Le of 00): what does
+	 * not fit in one response, the card returns in parts.</li>
 	 * <li>Select application need not return anything (File Management Data is a SHOULD, section 3.1.1), so every card accepts it without Le as well.</li>
 	 * </ul>
-	 * A card may reject anything else: an extended length, a short Le for an exact number of bytes, or a command which leaves out Le where there is a
-	 * response. Then the reader is to send the command again with a short Le of 00, and is to blame if it does not.
+	 * A card may reject anything else: an extended length, a short Le for an exact number of bytes, or a command which leaves out Le where there is a response.
+	 * Then the reader is to send the command again with a short Le of 00, and is to blame if it does not.
 	 *
 	 * @param command the command
 	 * @return true if the card must accept the lengths of the command

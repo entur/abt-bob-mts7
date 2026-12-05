@@ -185,7 +185,8 @@ public class LenientMts7ApduPayloadsFactoryTest {
 
 		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
-		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
+		assertArrayEquals(
+				ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
 				decoded.getApplicationRelatedDataOutput());
 		assertArrayEquals(new byte[0], decoded.getSelectApplicationOutput());
 		// it is not the MTB
@@ -196,13 +197,15 @@ public class LenientMts7ApduPayloadsFactoryTest {
 	public void testGetApplicationRelatedDataInParts() throws Exception {
 		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
 		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("9000"));
-		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"), ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A00000078101" + "611F"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00CA006E00"),
+				ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A00000078101" + "611F"));
 		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("00C0000000"),
 				ByteArrayHexStringConverter.hexStringToByteArray("01000A0000175F96B61D7A0593030000248A01007F66080202010502020102" + "9000"));
 
 		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 
-		assertArrayEquals(ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
+		assertArrayEquals(
+				ByteArrayHexStringConverter.hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030000248A01007F66080202010502020102"),
 				decoded.getApplicationRelatedDataOutput());
 	}
 
@@ -357,7 +360,8 @@ public class LenientMts7ApduPayloadsFactoryTest {
 		// the command says that it has 32 bytes of challenge, and has four: the challenge is not known, so the signature says nothing
 		Mts7ApduExchanges exchanges = new Mts7ApduExchanges();
 		exchanges.add(SELECT_BOB_COMMAND, ByteArrayHexStringConverter.hexStringToByteArray("64009000"));
-		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "01020304"), ByteArrayHexStringConverter.hexStringToByteArray("0102039000"));
+		exchanges.add(ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "01020304"),
+				ByteArrayHexStringConverter.hexStringToByteArray("0102039000"));
 
 		Mts7ApduPayloads decoded = factory.createCard(exchanges);
 

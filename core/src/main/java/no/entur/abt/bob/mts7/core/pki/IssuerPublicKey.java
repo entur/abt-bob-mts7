@@ -56,8 +56,8 @@ public class IssuerPublicKey {
 	 * @param publicKey   the key
 	 * @param algorithm   signature algorithm, as in {@linkplain Signature#getInstance(String)}
 	 * @param provider    provider, or null for the default
-	 * @param ticketsOnly whether the key has the signature constraint <code>ticket</code> (<code>bob_sc</code>, MTS4 section 2.1), so that it is not for
-	 *                    the certificate of a card
+	 * @param ticketsOnly whether the key has the signature constraint <code>ticket</code> (<code>bob_sc</code>, MTS4 section 2.1), so that it is not for the
+	 *                    certificate of a card
 	 */
 
 	public IssuerPublicKey(long pid, String kid, PublicKey publicKey, String algorithm, Provider provider, boolean ticketsOnly) {
@@ -179,6 +179,7 @@ public class IssuerPublicKey {
 	public String getKid() {
 		return kid;
 	}
+
 	/**
 	 * The signature constraint of the key (<code>bob_sc</code>, MTS4 section 2.1). The certificate of a card is an ID MTB: it has the public key of the card
 	 * (<code>tpk</code>), and no tickets. A key with the constraint <code>ticket</code> is for MTBs with tickets only, and a validator MUST reject an ID MTB

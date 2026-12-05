@@ -10,9 +10,8 @@ import java.time.temporal.ChronoField;
 
 /**
  * The timestamps of the Mobile Ticket Specifications in the basic format (MTS8 section 2.2, a profile of ISO 8601:2004), which <code>exp</code> and
- * <code>nbf</code> of the Issuer Signature Protected Header have (MTS1 section 2.4): the date, <code>T</code>, the time with seconds and possibly a fraction
- * of a second, and an offset, which is <code>Z</code> or hours and minutes. For example <code>19850412T232050.52Z</code> and
- * <code>19961219T163957-0800</code>.
+ * <code>nbf</code> of the Issuer Signature Protected Header have (MTS1 section 2.4): the date, <code>T</code>, the time with seconds and possibly a fraction of
+ * a second, and an offset, which is <code>Z</code> or hours and minutes. For example <code>19850412T232050.52Z</code> and <code>19961219T163957-0800</code>.
  * <p>
  * A timestamp always has an offset, so it is a point in time.
  */

@@ -16,19 +16,14 @@ public class ResponseAPDUTest {
 
 	@Test
 	public void testDataAndSuccessIsSuccess() {
-		ResponseAPDU response = ResponseAPDU.newBuilder()
-				.withData(DATA)
-				.withStatusWord(0x9000)
-				.build();
+		ResponseAPDU response = ResponseAPDU.newBuilder().withData(DATA).withStatusWord(0x9000).build();
 
 		assertThat(response.isSuccess()).isTrue();
 	}
 
 	@Test
 	public void testSuccessWithoutDataIsSuccess() {
-		ResponseAPDU response = ResponseAPDU.newBuilder()
-				.withStatusWord(0x9000)
-				.build();
+		ResponseAPDU response = ResponseAPDU.newBuilder().withStatusWord(0x9000).build();
 
 		assertThat(response.isSuccess()).isTrue();
 	}
@@ -36,40 +31,28 @@ public class ResponseAPDUTest {
 	@Test
 	public void testMoreIsNotSuccess() {
 		// there is more to get with GET RESPONSE
-		ResponseAPDU response = ResponseAPDU.newBuilder()
-				.withData(DATA)
-				.withStatusWord(0x61, 0x1B)
-				.build();
+		ResponseAPDU response = ResponseAPDU.newBuilder().withData(DATA).withStatusWord(0x61, 0x1B).build();
 
 		assertThat(response.isSuccess()).isFalse();
 	}
 
 	@Test
 	public void testWrongLengthIsNotSuccess() {
-		ResponseAPDU response = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6700)
-				.build();
+		ResponseAPDU response = ResponseAPDU.newBuilder().withStatusWord(0x6700).build();
 
 		assertThat(response.isSuccess()).isFalse();
 	}
 
 	@Test
 	public void testBytesOfDataAndSuccessIsSuccess() {
-		byte[] response = ResponseAPDU.newBuilder()
-				.withData(DATA)
-				.withStatusWord(0x9000)
-				.build()
-				.getBytes();
+		byte[] response = ResponseAPDU.newBuilder().withData(DATA).withStatusWord(0x9000).build().getBytes();
 
 		assertThat(ResponseAPDU.isSuccess(response)).isTrue();
 	}
 
 	@Test
 	public void testBytesOfWrongLengthIsNotSuccess() {
-		byte[] response = ResponseAPDU.newBuilder()
-				.withStatusWord(0x6700)
-				.build()
-				.getBytes();
+		byte[] response = ResponseAPDU.newBuilder().withStatusWord(0x6700).build().getBytes();
 
 		assertThat(ResponseAPDU.isSuccess(response)).isFalse();
 	}

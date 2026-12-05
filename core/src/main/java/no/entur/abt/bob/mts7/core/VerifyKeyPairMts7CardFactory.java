@@ -1,11 +1,11 @@
 package no.entur.abt.bob.mts7.core;
 
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
@@ -63,8 +63,8 @@ public class VerifyKeyPairMts7CardFactory {
 	 *
 	 * @param provider     security provider (for signatures and digests), or null for the default
 	 * @param revokedCards the cards which are revoked, or null if no card is. A card which is revoked is rejected with
-	 *                     {@linkplain RevokedCardInvalidCardMts7Exception}. The certificate of the card is not verified here, so the token identifier which
-	 *                     is checked is the one which the card states, and has the private key for.
+	 *                     {@linkplain RevokedCardInvalidCardMts7Exception}. The certificate of the card is not verified here, so the token identifier which is
+	 *                     checked is the one which the card states, and has the private key for.
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
@@ -116,12 +116,12 @@ public class VerifyKeyPairMts7CardFactory {
 	}
 
 	/**
-	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted
-	 * out with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
+	 * Verify a card from the exchanges with it, as a reader recorded them, for example on a device which sent them to a backend: the payloads are sorted out
+	 * with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
 	 * <p>
-	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this
-	 * read (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from
-	 * a reader which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
+	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this read
+	 * (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from a reader
+	 * which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
 	 *
 	 * @param exchanges the commands which were sent to the card, and its responses
 	 * @return the verified card
@@ -165,10 +165,9 @@ public class VerifyKeyPairMts7CardFactory {
 	/**
 	 * Check the major version (v) of a Mobile Ticket Bundle, which must be the one which this library verifies (MTS1 section 2.6).
 	 * <p>
-	 * The MTB Container is a map with two entries: the major version (v), and the Issuer Signed Ticket Bundle (p). The issuer signature is the last element
-	 * of p, and covers the other elements of p. So the major version is not protected by the issuer signature: whoever has the MTB can change it, or leave
-	 * it out, and the issuer signature still verifies. It is therefore checked on its own, for every card. The MTB comes from the card, so the card is to
-	 * blame.
+	 * The MTB Container is a map with two entries: the major version (v), and the Issuer Signed Ticket Bundle (p). The issuer signature is the last element of
+	 * p, and covers the other elements of p. So the major version is not protected by the issuer signature: whoever has the MTB can change it, or leave it out,
+	 * and the issuer signature still verifies. It is therefore checked on its own, for every card. The MTB comes from the card, so the card is to blame.
 	 *
 	 * @param mobileTicketBundle the Mobile Ticket Bundle of the card
 	 * @throws InvalidCardMts7Exception if the major version is missing, or another one (a problem on the card side)

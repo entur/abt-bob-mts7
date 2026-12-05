@@ -1,9 +1,9 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
+import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
 import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.ScriptedCommandHandler;
 import no.entur.abt.bob.mts7.emulator.StatusWords;
-import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
 
 /**
  * Not a sabotage: the card asks for the Le of its signature to the first command, and then signs as a valid card does.

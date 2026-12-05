@@ -9,8 +9,8 @@ import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 
 /**
- * Assertions on how reading and verifying a card went, when the card was not verified: who is to blame. What was thrown is the subject, so the assertions
- * on an exception, such as on its message, can follow.
+ * Assertions on how reading and verifying a card went, when the card was not verified: who is to blame. What was thrown is the subject, so the assertions on an
+ * exception, such as on its message, can follow.
  */
 
 public class Mts7CardReadAssert extends AbstractThrowableAssert<Mts7CardReadAssert, Throwable> {

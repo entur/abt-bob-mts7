@@ -29,9 +29,7 @@ public abstract class AbstractTest extends AbstractExecutorTest {
 		List<ParticipantMetadata> participantMetadata = Arrays.asList(mapper.readValue(is, ParticipantMetadata[].class));
 		assertFalse(participantMetadata.isEmpty());
 
-		participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(participantMetadata)
-				.build();
+		participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(participantMetadata).build();
 	}
 
 }

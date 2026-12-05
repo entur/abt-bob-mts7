@@ -1,24 +1,24 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 
 /**
- * A card which is not valid must not get the reader or the verifier blamed for that: cards which make the reader fail where they can, read on the device,
- * which verifies the card while it is read.
+ * A card which is not valid must not get the reader or the verifier blamed for that: cards which make the reader fail where they can, read on the device, which
+ * verifies the card while it is read.
  * <p>
  * The cards are emulated cards, so that what a card does is said by name. Each card has a valid certificate, unless the test says otherwise.
  */
@@ -34,9 +34,7 @@ public class BlameShiftTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 
 		verifiers = new EmulatedMts7CardVerifiers(keys);
 	}
@@ -60,9 +58,7 @@ public class BlameShiftTest {
 	@Test
 	public void testCardWhichRejectsTheFirstLengthOfItsMobileTicketBundleIsVerified() throws Exception {
 		// 6700 (wrong length) to the first command, and the MTB when the reader asks again
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.retried()).build();
 
 		Mts7Card verified = verifiers.verifyOnDevice(card);
 
@@ -72,9 +68,7 @@ public class BlameShiftTest {
 	@Test
 	public void testCardWhichAsksForAnotherLeForItsSignatureIsVerified() throws Exception {
 		// 6C40 to the first command, and the signature when the reader asks again with that Le
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.retried()).build();
 
 		Mts7Card verified = verifiers.verifyOnDevice(card);
 
@@ -86,45 +80,33 @@ public class BlameShiftTest {
 	@Test
 	public void testMobileTicketBundleWhichIsNullIsCardProblem() throws Exception {
 		// CBOR null
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.nullBundle())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.nullBundle()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
 
 	@Test
 	public void testCardWhichRejectsEveryLengthOfItsMobileTicketBundleIsToBlame() throws Exception {
 		// wrong length to every length
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.wrongLength()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichDoesNotReturnTheRestOfItsMobileTicketBundleIsToBlame() throws Exception {
 		// the first 100 bytes, and that there is more, but not with any length of GET RESPONSE
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.incomplete(100))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.incomplete(100)).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichRejectsTheLeItAskedForItsMobileTicketBundleWithIsToBlame() throws Exception {
 		// wrong length to the Le which the card asked for
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.wrongLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.wrongLe()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	// the signature: as a cloned card would, to get around door 3
@@ -132,55 +114,40 @@ public class BlameShiftTest {
 	@Test
 	public void testCardWhoseSignatureNeverComesIsToBlame() throws Exception {
 		// there is more, but not with any length of GET RESPONSE
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.incomplete())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.incomplete()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichAsksForALeForTheRestOfItsSignatureAndRejectsItIsToBlame() throws Exception {
 		// there is more, another Le for GET RESPONSE, and then wrong length
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.incompleteAskingForLe()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichRejectsTheLeItAskedForItsSignatureWithIsToBlame() throws Exception {
 		// wrong length to the Le which the card asked for
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.wrongLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.wrongLe()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichAsksForAnotherLeForItsSignatureEveryTimeIsToBlame() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.alwaysWrongLe()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testSignatureWhichIsNotOneIsCardProblem() throws Exception {
 		// success, without a signature
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.empty())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.empty()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(KeyPairInvalidCardMts7Exception.class);
 	}
 
 	// the application-related data, which the reader asks for when the select application response does not have it
@@ -192,8 +159,7 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
@@ -204,8 +170,7 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.incomplete())
 				.build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	// the select application response: only the application-related data is needed from it, which the card also returns to GET DATA
@@ -250,9 +215,7 @@ public class BlameShiftTest {
 	@Test
 	public void testCardWhichDoesNotReturnTheRestOfItsSelectApplicationResponseIsVerified() throws Exception {
 		// there is more, but not with any length of GET RESPONSE: the card returns its application-related data to GET DATA
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSelectApplication(select -> select.incomplete())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSelectApplication(select -> select.incomplete()).build();
 
 		Mts7Card verified = verifiers.verifyOnDevice(card);
 
@@ -266,37 +229,29 @@ public class BlameShiftTest {
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 	}
 
 	@Test
 	public void testCardWhichRejectsTheLeItAskedForSelectApplicationWithIsToBlame() throws Exception {
 		// wrong length to the Le which the card asked for
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSelectApplication(select -> select.wrongLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSelectApplication(select -> select.wrongLe()).build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(UnableToSelectApplicationException.class);
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(UnableToSelectApplicationException.class);
 	}
 
 	// a card which stops responding
 
 	@Test
 	public void testValidCardWhichStopsRespondingAtItsMobileTicketBundleIsNotToBlame() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.lost())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.lost()).build();
 
 		assertThatRead(() -> verifiers.verifyOnDevice(card)).isLost();
 	}
 
 	@Test
 	public void testValidCardWhichStopsRespondingAtItsSignatureIsNotToBlame() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.lost())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.lost()).build();
 
 		assertThatRead(() -> verifiers.verifyOnDevice(card)).isLost();
 	}
@@ -309,9 +264,7 @@ public class BlameShiftTest {
 				.withGetMobileTicketBundle(mtb -> mtb.lost())
 				.build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
-				.hasSuppressedLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(InvalidCardMts7Exception.class).hasSuppressedLost();
 	}
 
 	@Test
@@ -321,8 +274,6 @@ public class BlameShiftTest {
 				.withInternalAuthenticate(authenticate -> authenticate.lost())
 				.build();
 
-		assertThatRead(() -> verifiers.verifyOnDevice(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
-				.hasSuppressedLost();
+		assertThatRead(() -> verifiers.verifyOnDevice(card)).blamesTheCardWith(InvalidCardMts7Exception.class).hasSuppressedLost();
 	}
 }

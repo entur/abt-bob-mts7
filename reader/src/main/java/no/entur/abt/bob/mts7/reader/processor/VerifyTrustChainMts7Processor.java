@@ -2,7 +2,6 @@ package no.entur.abt.bob.mts7.reader.processor;
 
 import java.util.concurrent.Executor;
 
-
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
@@ -46,7 +45,8 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory factory,
 			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory, executor);
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory,
+				executor);
 	}
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,

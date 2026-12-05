@@ -14,12 +14,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.Mts1Algorithms;
@@ -32,8 +32,8 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyTrustChainMts7ProcessorFacto
 
 /**
  * The order of the checks of a card, which decides who is to blame for a card with more than one thing wrong with it, or which was not completely read. The
- * same for the card factories and the processors, and for those which verify the trust chain and those which verify the key pair only, apart from the
- * issuer of the certificate, which only the former look up.
+ * same for the card factories and the processors, and for those which verify the trust chain and those which verify the key pair only, apart from the issuer of
+ * the certificate, which only the former look up.
  */
 
 public class VerificationOrderTest {
@@ -45,9 +45,7 @@ public class VerificationOrderTest {
 	@BeforeAll
 	public static void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer))
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(issuer)).build();
 		executor = Executors.newCachedThreadPool();
 	}
 
@@ -60,22 +58,15 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testRevokedCardWithACertificateWhichIsNotValidFromATimestampOnTheBackendVerifyingTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("garbage")
-				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withRevokedCards(thumbprint -> true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("garbage").build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).withRevokedCards(thumbprint -> true).build();
 
 		assertThrows(RevokedCardInvalidCardMts7Exception.class, () -> factory.create(card.read()));
 	}
 
 	@Test
 	public void testRevokedCardWithACertificateWhichIsNotValidFromATimestampWithAProcessorVerifyingTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("garbage")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("garbage").build();
 		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(executor)
@@ -90,9 +81,7 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testRevokedCardWithACertificateWhichIsNotValidFromATimestampOnTheBackendVerifyingTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("garbage")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("garbage").build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(null, thumbprint -> true);
 
 		assertThrows(RevokedCardInvalidCardMts7Exception.class, () -> factory.create(card.read()));
@@ -100,9 +89,7 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testRevokedCardWithACertificateWhichIsNotValidFromATimestampWithAProcessorVerifyingTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withNotBefore("garbage")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withNotBefore("garbage").build();
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(null, executor, thumbprint -> true).create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
@@ -116,9 +103,7 @@ public class VerificationOrderTest {
 				.withNotBefore("garbage")
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 
 		// not a subclass, as that of a signature which is not valid
 		assertEquals(InvalidCardMts7Exception.class, assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read())).getClass());
@@ -130,11 +115,7 @@ public class VerificationOrderTest {
 				.withNotBefore("garbage")
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
@@ -176,9 +157,7 @@ public class VerificationOrderTest {
 				.withParticipantId(12)
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 
 		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(card.read()));
 	}
@@ -189,11 +168,7 @@ public class VerificationOrderTest {
 				.withParticipantId(12)
 				.withInternalAuthenticate(authenticate -> authenticate.cloned())
 				.build();
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
@@ -229,31 +204,21 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testIssuerWhichIsNotANumberWithoutTheSignatureOnTheBackendVerifyingTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
 		payloads.setSelectApplicationOutput(read.getSelectApplicationOutput());
 		payloads.setGetDataOutput(read.getGetDataOutput());
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 
 		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(payloads));
 	}
 
 	@Test
 	public void testIssuerWhichIsNotANumberWithoutTheSignatureWithAProcessorVerifyingTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 		processor.onSelectApplication(read.getSelectApplicationOutput());
 		processor.onGetData(read.getGetDataOutput());
 		processor.close();
@@ -265,21 +230,15 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testIssuerWhichIsNotANumberOnTheBackendVerifyingTheTrustChain() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 
 		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read()));
 	}
 
 	@Test
 	public void testIssuerWhichIsNotANumberWithoutTheSignatureOnTheBackendVerifyingTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 		Mts7ApduPayloads payloads = new Mts7ApduPayloads();
 		payloads.setSelectApplicationOutput(read.getSelectApplicationOutput());
@@ -291,9 +250,7 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testIssuerWhichIsNotANumberWithoutTheSignatureWithAProcessorVerifyingTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
 		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(null, executor).create();
 		processor.onSelectApplication(read.getSelectApplicationOutput());
@@ -307,9 +264,7 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testIssuerWhichIsNotANumberOnTheBackendVerifyingTheKeyPairOnly() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
 		assertThrows(InvalidCardMts7Exception.class, () -> factory.create(card.read()));
@@ -319,14 +274,8 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testAlgorithmOfACardWhichIsNotSignedByItsIssuer() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.build();
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).build();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
@@ -336,14 +285,8 @@ public class VerificationOrderTest {
 
 	@Test
 	public void testAlgorithmOfACardWhoseIssuerIsNotANumber() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withIssuerId("abc")
-				.build();
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withIssuerId("abc").build();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 
@@ -354,14 +297,8 @@ public class VerificationOrderTest {
 	@Test
 	public void testNoAlgorithmOfACardWithoutTheAlgorithmOfItsIssuerSignature() throws Exception {
 		// rejected before the algorithm of the card is looked at
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withoutAlgorithm()
-				.build();
-		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withExecutor(executor)
-				.build()
-				.create();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withoutAlgorithm().build();
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder().withParticipantPublicKeys(keys).withExecutor(executor).build().create();
 
 		EmulatedMts7CardVerifiers.process(processor, card);
 

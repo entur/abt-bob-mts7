@@ -69,8 +69,8 @@ public class VerifyKeyPairMts7ProcessorFactory implements Mts7ProcessorFactory {
 	 * @param provider     security provider (for signatures and digests), or null for the default
 	 * @param executor     executor for the processors
 	 * @param revokedCards the cards which are revoked, or null if no card is. A card which is revoked is rejected with
-	 *                     {@linkplain no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception}. The certificate of the card is not
-	 *                     verified here, so the token identifier which is checked is the one which the card states, and has the private key for.
+	 *                     {@linkplain no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception}. The certificate of the card is not verified
+	 *                     here, so the token identifier which is checked is the one which the card states, and has the private key for.
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 

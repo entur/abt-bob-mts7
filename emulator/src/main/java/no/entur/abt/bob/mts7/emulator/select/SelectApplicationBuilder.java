@@ -2,12 +2,12 @@ package no.entur.abt.bob.mts7.emulator.select;
 
 import java.util.function.Supplier;
 
-import no.entur.abt.bob.mts7.emulator.SelectApplication;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
+import no.entur.abt.bob.mts7.emulator.SelectApplication;
 
 /**
- * Chooses what an emulated card does when the application is selected, among the implementations of {@linkplain SelectApplication}: what a valid card does, or a sabotage. The last choice
- * counts. By default it returns the File Management Data.
+ * Chooses what an emulated card does when the application is selected, among the implementations of {@linkplain SelectApplication}: what a valid card does, or
+ * a sabotage. The last choice counts. By default it returns the File Management Data.
  * <p>
  * The handler is created by {@linkplain #build()}, from the resources of the card, and whatever goes wrong in creating it is thrown there.
  */

@@ -1,18 +1,18 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThatRead;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigInteger;
-import java.security.interfaces.RSAPublicKey;
-import java.security.interfaces.ECPublicKey;
 import java.security.KeyPair;
 import java.security.SecureRandom;
+import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -34,8 +34,8 @@ import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
-import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
@@ -64,20 +64,11 @@ public class EmulatedMts7CardTest {
 	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
 
 	// select application with Le, as the reader sends it, so that the card can return its File Management Data
-	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
-	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] GET_APPLICATION_RELATED_DATA_COMMAND = Mts7Commands.newGetDataBuilder(0x6E).withNe(256).build().getBytes();
 
-	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes();
 
 	// an issuer which signs with ES256, and one which signs with RS256; the verifier has the keys of both
 	private static EmulatedMts7CardIssuer ecIssuer;
@@ -94,9 +85,7 @@ public class EmulatedMts7CardTest {
 	public static void createIssuers() throws Exception {
 		ecIssuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		rsaIssuer = EmulatedMts7CardIssuer.rsa(11, "11:1");
-		keys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer))
-				.build();
+		keys = ParticipantPublicKeys.newBuilder().withParticipants(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer)).build();
 
 		rsaCardKeyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
 
@@ -119,9 +108,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testRsaCardFromEcIssuer() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -135,9 +122,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testRsaCardFromRsaIssuer() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -147,9 +132,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWithoutExtendedLength() throws Exception {
 		// the card rejects an extended Le, and the reader asks again with a short one
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExtendedLength(false)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -157,10 +140,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// parts of 50 bytes, with response chaining
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExtendedLength(false)
-				.withMaximumResponseLength(50)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExtendedLength(false).withMaximumResponseLength(50).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -168,10 +148,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testRsaCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// the MTB of an RSA card from an RSA issuer is the longest
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withMaximumResponseLength(100)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(100).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -179,9 +156,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWithoutFileManagementData() throws Exception {
 		// nothing but success to select application, so the reader asks for the application-related data
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSelectApplication(select -> select.empty())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.empty()).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -234,9 +209,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLength() throws Exception {
 		// the card says which Le to ask with, and the reader asks again
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withInternalAuthenticate(authenticate -> authenticate.exactLe())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.exactLe()).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -253,9 +226,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testCardWhichOnlySignsWhenAskedForTheExactLengthAndThenInParts() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(20)).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -265,36 +236,28 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testArrayLengthInTwoBytes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.TWO_BYTES).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testArrayLengthInThreeBytes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.THREE_BYTES).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testArrayOfIndefiniteLength() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	@Test
 	public void testArrayOfIndefiniteLengthFromRsaIssuer() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH).build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
 	}
@@ -304,9 +267,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testNoMobileTicketBundle() throws Exception {
 		// 6A88 (referenced data not found) to GET NEXT DATA: a card without an MTB, although it must have one
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88)).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
@@ -314,9 +275,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testConditionsOfUseNotSatisfiedToInternalAuthenticate() throws Exception {
 		// 6985
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.statusWord(0x6985)).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
@@ -324,9 +283,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testFileNotFoundToSelectApplication() throws Exception {
 		// 6A82
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSelectApplication(select -> select.statusWord(0x6A82))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.statusWord(0x6A82)).build();
 
 		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
@@ -345,9 +302,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testSelectApplicationResponseWithoutStatusWord() throws Exception {
 		// a single byte is what the card sent, so the card is to blame
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSelectApplication(select -> select.withoutStatusWord())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSelectApplication(select -> select.withoutStatusWord()).build();
 
 		assertThat(card).isBlamedByAllWith(UnableToSelectApplicationException.class, verifiers);
 	}
@@ -364,18 +319,14 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testMobileTicketBundleWithoutStatusWord() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord()).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
 
 	@Test
 	public void testSignatureWithoutStatusWord() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.withoutStatusWord()).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
@@ -383,10 +334,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testTooManyPartsIsCardProblem() throws Exception {
 		// the reader gives up after 256 GET RESPONSE commands: the MTB of an RSA card, a byte at a time, takes more
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withGetMobileTicketBundle(mtb -> mtb.inParts(1))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).withGetMobileTicketBundle(mtb -> mtb.inParts(1)).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
@@ -394,9 +342,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testEndlessDataIsCardProblem() throws Exception {
 		// the card keeps returning 200 bytes of data, and that there is more: the reader gives up, also when what it gets looks like a response
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withGetMobileTicketBundle(mtb -> mtb.endless(200))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.endless(200)).build();
 
 		assertThat(card).isBlamedByAllWith(UnexpectedCardResponseException.class, verifiers);
 	}
@@ -416,18 +362,14 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testCertificateWithoutIssuerId() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withIssuerId(null)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withIssuerId(null).build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testCertificateWithoutKeyId() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyId(null)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyId(null).build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
@@ -447,21 +389,16 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testWhatAVerifierReadsFromTheCard() throws Exception {
 		// the participant identifier is that of the issuer (10), as for any card which is valid
-		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSerial(0x0114C5C31EBBL)
-				.build();
+		EmulatedMts7Card onBackend = EmulatedMts7Card.newBuilder(ecIssuer).withSerial(0x0114C5C31EBBL).build();
 		Mts7Card backend = verifiers.verifyOnBackend(onBackend);
 		assertThat(backend).hasParticipantIdentifier(10)
 				.hasSerial(new byte[] { 0x00, 0x01, 0x14, (byte) 0xC5, (byte) 0xC3, 0x1E, (byte) 0xBB })
 				// the card says what a verifier is to find, so that a test need not have it as constants
 				.isOf(onBackend);
 
-		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSerial(0x0114C5C31EBBL)
-				.build();
+		EmulatedMts7Card onDevice = EmulatedMts7Card.newBuilder(ecIssuer).withSerial(0x0114C5C31EBBL).build();
 		Mts7Card device = verifiers.verifyOnDevice(onDevice);
-		assertThat(device).hasParticipantIdentifier(10)
-				.isOf(onDevice);
+		assertThat(device).hasParticipantIdentifier(10).isOf(onDevice);
 	}
 
 	// what the certificate of the card says about itself, which the library does not check against the time, so it is passed on with the card
@@ -472,9 +409,7 @@ public class EmulatedMts7CardTest {
 
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
-		assertThat(backend).isVerified()
-				.hasIssuerIdentifier("10")
-				.hasIssuerKeyIdentifier("10:1");
+		assertThat(backend).isVerified().hasIssuerIdentifier("10").hasIssuerKeyIdentifier("10:1");
 	}
 
 	@Test
@@ -483,9 +418,7 @@ public class EmulatedMts7CardTest {
 
 		Mts7Card device = verifiers.verifyOnDevice(card);
 
-		assertThat(device).isVerified()
-				.hasIssuerIdentifier("11")
-				.hasIssuerKeyIdentifier("11:1");
+		assertThat(device).isVerified().hasIssuerIdentifier("11").hasIssuerKeyIdentifier("11:1");
 	}
 
 	@Test
@@ -495,81 +428,58 @@ public class EmulatedMts7CardTest {
 
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
-		assertThat(backend).isVerified()
-				.hasNotBefore(null)
-				.hasExpires(null);
+		assertThat(backend).isVerified().hasNotBefore(null).hasExpires(null);
 	}
 
 	@Test
 	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheBackend() throws Exception {
 		// expired long ago: the library does not check that, but whoever uses the card can
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withNotBefore("20200101T000000Z")
-				.withExpires("20201231T235959Z")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withNotBefore("20200101T000000Z").withExpires("20201231T235959Z").build();
 
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
-		assertThat(backend).isVerified()
-				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
-				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
+		assertThat(backend).isVerified().hasNotBefore(Instant.parse("2020-01-01T00:00:00Z")).hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
 	}
 
 	@Test
 	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheDevice() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withNotBefore("20200101T000000Z")
-				.withExpires("20201231T235959Z")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withNotBefore("20200101T000000Z").withExpires("20201231T235959Z").build();
 
 		Mts7Card device = verifiers.verifyOnDevice(card);
 
-		assertThat(device).isVerified()
-				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
-				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
+		assertThat(device).isVerified().hasNotBefore(Instant.parse("2020-01-01T00:00:00Z")).hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
 	}
 
 	@Test
 	public void testCertificateWhichIsNotValidYetIsVerifiedAndSaysFromWhen() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withNotBefore("29990101T000000Z")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withNotBefore("29990101T000000Z").build();
 
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
-		assertThat(backend).isVerified()
-				.hasNotBefore(Instant.parse("2999-01-01T00:00:00Z"))
-				.hasExpires(null);
+		assertThat(backend).isVerified().hasNotBefore(Instant.parse("2999-01-01T00:00:00Z")).hasExpires(null);
 	}
 
 	@Test
 	public void testCertificateWhichExpiresAtATimeWithAnOffsetAndAFraction() throws Exception {
 		// the timestamps need not be in UTC, and may have a fraction of a second (MTS8 section 2.2)
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExpires("20301231T235959.5+0100")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExpires("20301231T235959.5+0100").build();
 
 		Mts7Card backend = verifiers.verifyOnBackend(card);
 
-		assertThat(backend).isVerified()
-				.hasExpires(Instant.parse("2030-12-31T22:59:59.500Z"));
+		assertThat(backend).isVerified().hasExpires(Instant.parse("2030-12-31T22:59:59.500Z"));
 	}
 
 	@Test
 	public void testCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
 		// signed by the issuer, but it cannot be told when the certificate expires
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExpires("2030-12-31")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExpires("2030-12-31").build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testCertificateWhichIsValidFromSomethingWhichIsNotATimestamp() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withNotBefore("tomorrow")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withNotBefore("tomorrow").build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
@@ -577,19 +487,14 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testForgedCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
 		// the issuer signature comes first: what a forged certificate says about when it expires is not looked at
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.withExpires("2030-12-31")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).withExpires("2030-12-31").build();
 
 		assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
 	public void testFactoryWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExpires("2030-12-31")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExpires("2030-12-31").build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
 		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(InvalidCardMts7Exception.class);
@@ -597,9 +502,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testProcessorWhichVerifiesTheKeyPairOnlyWithCertificateWhichExpiresAtSomethingWhichIsNotATimestamp() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withExpires("2030-12-31")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withExpires("2030-12-31").build();
 
 		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0))
 				.blamesTheCardWith(InvalidCardMts7Exception.class);
@@ -608,10 +511,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCertificateOfACardWhichIsVerifiedByItsKeyPairOnly() throws Exception {
 		// the issuer signature is not checked, so the certificate says what whoever made the card wrote: here a validity period, signed by an impostor
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.withExpires("20301231T235959Z")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).withExpires("20301231T235959Z").build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
 		Mts7Card verified = factory.create(card.read());
@@ -627,9 +527,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardOfAnotherParticipantThanItsIssuer() throws Exception {
 		// a valid certificate from issuer 10, on a card which says that it is of participant 36
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withParticipantId(36)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withParticipantId(36).build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
@@ -637,9 +535,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testRsaCardOfAnotherParticipantThanItsIssuer() throws Exception {
 		// a valid certificate from issuer 11, on a card which says that it is of participant 10, which is also an issuer
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withParticipantId(10)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).withParticipantId(10).build();
 
 		assertThat(card).isBlamedByAllWith(InvalidCardMts7Exception.class, verifiers);
 	}
@@ -656,9 +552,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testThumbprintOfAnRsaCard() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).build();
 		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertEquals(16, verified.getThumbprint().length);
@@ -668,9 +562,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testLifecycleStatus() throws Exception {
 		// 5 is the operational state, of a card which is personalised
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withLifecycleStatus(0x05)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withLifecycleStatus(0x05).build();
 		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertThat(verified).hasLifecycleStatus(LifecycleStatus.OPERATIONAL);
@@ -678,9 +570,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testWithoutLifecycleStatus() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withLifecycleStatus(null)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withLifecycleStatus(null).build();
 		Mts7Card verified = verifiers.verifyOnBackend(card);
 
 		assertThat(verified).isVerified();
@@ -692,10 +582,7 @@ public class EmulatedMts7CardTest {
 	public void testResponsesAreWithinTheLengthsWhichTheCardSays() throws Exception {
 		// An RSA card from an RSA issuer has the longest MTB. The card says how long a response may be in its application-related data, and a command
 		// says how much it asks for.
-		EmulatedMts7Card extendedLength = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withMaximumResponseLength(1024)
-				.build();
+		EmulatedMts7Card extendedLength = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(1024).build();
 		assertThat(verifiers.verifyOnBackend(extendedLength)).isVerified();
 		assertThat(extendedLength).hasResponsesWithinLengths();
 		assertEquals(1026, extendedLength.getResources().getMaximumResponseApduLength());
@@ -710,10 +597,7 @@ public class EmulatedMts7CardTest {
 		// a short Le asks for at most 256 bytes
 		assertEquals(258, shortLength.getResources().getMaximumResponseApduLength());
 
-		EmulatedMts7Card smallParts = EmulatedMts7Card.newBuilder(rsaIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withMaximumResponseLength(50)
-				.build();
+		EmulatedMts7Card smallParts = EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaCardKeyPair).withMaximumResponseLength(50).build();
 		assertThat(verifiers.verifyOnBackend(smallParts)).isVerified();
 		assertThat(smallParts).hasResponsesWithinLengths();
 	}
@@ -738,9 +622,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardWhichAsksForTheLengthOfItsSignature() throws Exception {
 		// the card asks for another Le before it signs: 64 bytes for an EC key
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withInternalAuthenticate(authenticate -> authenticate.retried())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withInternalAuthenticate(authenticate -> authenticate.retried()).build();
 
 		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 		assertThat(card).hasResponsesWithinLengths();
@@ -760,12 +642,9 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testReaderStopsAskingACardWhichNeverFinishes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withGetMobileTicketBundle(mtb -> mtb.endless())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.endless()).build();
 
-		assertThatRead(() -> verifiers.verifyOnBackend(card))
-				.blamesTheCardWith(UnexpectedCardResponseException.class);
+		assertThatRead(() -> verifiers.verifyOnBackend(card)).blamesTheCardWith(UnexpectedCardResponseException.class);
 		assertThat(card).hasStoppedTheReader();
 	}
 
@@ -775,16 +654,12 @@ public class EmulatedMts7CardTest {
 	public void testCardWhichIsTheSameEveryTime() throws Exception {
 		// with the same seeds: the same issuer, the same card, and the same signature of the same challenge
 		EmulatedMts7CardIssuer firstIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(firstIssuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.build();
+		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(firstIssuer).withRandom(EmulatedMts7CardIssuer.random(2)).build();
 		List<Mts7ApduExchange> firstExchanges = first.read(MockRandomFactory.newInstance(new byte[32])).getExchanges();
 		byte[] firstSignature = firstExchanges.get(firstExchanges.size() - 1).getResponse();
 
 		EmulatedMts7CardIssuer secondIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(secondIssuer)
-				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.build();
+		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(secondIssuer).withRandom(EmulatedMts7CardIssuer.random(2)).build();
 		List<Mts7ApduExchange> secondExchanges = second.read(MockRandomFactory.newInstance(new byte[32])).getExchanges();
 		byte[] secondSignature = secondExchanges.get(secondExchanges.size() - 1).getResponse();
 
@@ -793,15 +668,11 @@ public class EmulatedMts7CardTest {
 
 		// another seed for the card, another card
 		EmulatedMts7CardIssuer thirdIssuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
-		EmulatedMts7Card third = EmulatedMts7Card.newBuilder(thirdIssuer)
-				.withRandom(EmulatedMts7CardIssuer.random(3))
-				.build();
+		EmulatedMts7Card third = EmulatedMts7Card.newBuilder(thirdIssuer).withRandom(EmulatedMts7CardIssuer.random(3)).build();
 		assertFalse(Arrays.equals(first.getResources().getMobileTicketBundle(), third.getResources().getMobileTicketBundle()));
 
 		// and it is a valid card, for a verifier which has the key of the issuer
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(firstIssuer.toParticipantMetadata())
-				.build();
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(firstIssuer.toParticipantMetadata()).build();
 		Mts7Card verified = new VerifyMts7CardFactory(issuerKeys).create(third.read());
 		assertThat(verified).isVerified();
 	}
@@ -811,11 +682,8 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
 		// the signature of the issuer is valid, but the key is not for the certificate of a card
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
@@ -825,11 +693,8 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testRsaCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.rsa(13, "13:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.rsa(13, "13:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
@@ -839,11 +704,8 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testCardFromIssuerWhoseKeyIsForCardsOnlyOnTheBackend() throws Exception {
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
@@ -855,11 +717,8 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testCardFromIssuerWhoseKeyIsForCardsOnlyOnTheDevice() throws Exception {
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.ID);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
 		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
@@ -872,14 +731,9 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testForgedCardFromIssuerWhoseKeyIsForTicketsOnly() throws Exception {
 		// rejected for the key, before the signature is looked at
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
-		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipant(issuer.toParticipantMetadata())
-				.build();
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSigner(issuer.impostor())
-				.build();
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSigner(issuer.impostor()).build();
 
 		try (EmulatedMts7CardVerifiers issuerVerifiers = new EmulatedMts7CardVerifiers(issuerKeys)) {
 			assertThat(card).isBlamedByAllWith(TrustChainInvalidCardMts7Exception.class, issuerVerifiers);
@@ -889,8 +743,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testCardFromIssuerWhoseKeyIsForTicketsOnlyWhenTheKeyPairOnlyIsVerified() throws Exception {
 		// the issuer key is not used, so its constraint is not looked at
-		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
-				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1").withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
@@ -905,7 +758,8 @@ public class EmulatedMts7CardTest {
 	public void testProcessorWhichVerifiesTheTrustChain() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card)
+				.waitForVerify(0);
 
 		assertThat(verified).isVerified();
 	}
@@ -921,12 +775,10 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testProcessorWithForgedCard() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
 
-		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0))
-				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card)
+				.waitForVerify(0)).blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
 	// cards which are revoked, as the verifier is told
@@ -991,10 +843,7 @@ public class EmulatedMts7CardTest {
 	public void testRevokedCardSaysWhichCardItIs() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 		byte[] revoked = card.getResources().getThumbprint();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withRevokedCards(thumbprint -> true)
-				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).withRevokedCards(thumbprint -> true).build();
 
 		RevokedCardInvalidCardMts7Exception exception = assertThrows(RevokedCardInvalidCardMts7Exception.class, () -> factory.create(card.read()));
 
@@ -1004,13 +853,8 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testForgedCardWithTheKeyOfARevokedCard() throws Exception {
 		// not signed by the issuer: rejected for that, before anyone is asked whether it is revoked
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.withRevokedCards(thumbprint -> true)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).withRevokedCards(thumbprint -> true).build();
 
 		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
@@ -1074,9 +918,7 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testRevokedCardWhichIsSignedBySomeoneElseWithTheKeyPairOnly() throws Exception {
 		// the certificate is not verified, so the card is the revoked one for as long as it has its private key
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
 		byte[] revoked = card.getResources().getThumbprint();
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(null, thumbprint -> Arrays.equals(thumbprint, revoked));
 
@@ -1087,12 +929,8 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testSamtrafikenCardOnTheBackend() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asSamtrafikenCard()
-				.build();
-		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(keys)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).asSamtrafikenCard().build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder().withParticipantPublicKeys(keys).build();
 
 		Mts7Card verified = factory.create(card.read());
 
@@ -1101,9 +939,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testSamtrafikenCardWithAProcessor() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asSamtrafikenCard()
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).asSamtrafikenCard().build();
 		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(verifiers.getExecutor())
@@ -1121,9 +957,7 @@ public class EmulatedMts7CardTest {
 		// the card returns the certificate of another card of the same issuer, which it does not have the private key for
 		byte[] other = EmulatedMts7Card.newBuilder(ecIssuer).build().getResources().getMobileTicketBundle();
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withGetMobileTicketBundle(mtb -> mtb.valid(other))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withGetMobileTicketBundle(mtb -> mtb.valid(other)).build();
 
 		assertThat(card).isBlamedByAllWith(KeyPairInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1137,9 +971,7 @@ public class EmulatedMts7CardTest {
 		shortKey.setN(EmulatedMts7CardIssuer.toBase64Url(BigInteger.ONE.shiftLeft(1023).add(BigInteger.ONE), 0));
 		shortKey.setE(EmulatedMts7CardIssuer.toBase64Url(BigInteger.valueOf(65537), 0));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withTokenPublicKey(shortKey)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withTokenPublicKey(shortKey).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1153,10 +985,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
 		key.setX(EmulatedMts7CardIssuer.toBase64Url(((ECPublicKey) keyPair.getPublic()).getW().getAffineX(), 33));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(keyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1173,10 +1002,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
 		key.setX(EmulatedMts7CardIssuer.toBase64Url(((ECPublicKey) keyPair.getPublic()).getW().getAffineX(), 0));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(keyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1190,9 +1016,7 @@ public class EmulatedMts7CardTest {
 			keyPair = EmulatedMts7CardIssuer.generateEcKeyPair(random);
 		}
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(keyPair)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair).build();
 
 		assertThat(verifiers.verifyOnBackend(card)).isVerified();
 	}
@@ -1203,10 +1027,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
 		key.setY(key.getY() + "=");
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(keyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1217,10 +1038,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(keyPair);
 		key.setX(key.getX().substring(0, 20) + "\n" + key.getX().substring(20));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(keyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(keyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1230,10 +1048,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(rsaCardKeyPair);
 		key.setN(EmulatedMts7CardIssuer.toBase64Url(((RSAPublicKey) rsaCardKeyPair.getPublic()).getModulus(), 257));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1244,10 +1059,7 @@ public class EmulatedMts7CardTest {
 		TokenPublicKey key = EmulatedMts7CardResources.toTokenPublicKey(rsaCardKeyPair);
 		key.setE(EmulatedMts7CardIssuer.toBase64Url(((RSAPublicKey) rsaCardKeyPair.getPublic()).getPublicExponent(), 4));
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withKeyPair(rsaCardKeyPair)
-				.withTokenPublicKey(key)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withKeyPair(rsaCardKeyPair).withTokenPublicKey(key).build();
 
 		assertThat(card).isBlamedByAllWith(NonCompliantIccKeyInvalidCardMts7Exception.class, verifiers);
 	}
@@ -1272,12 +1084,9 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testMajorVersionOf23Bytes() throws Exception {
 		// the longest text which has its length in its first byte
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withMajorVersion("12345678901234567890123")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("12345678901234567890123").build();
 
-		assertThatRead(() -> verifiers.verifyOnBackend(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
+		assertThatRead(() -> verifiers.verifyOnBackend(card)).blamesTheCardWith(InvalidCardMts7Exception.class)
 				// the verifier read the version which was written
 				.hasMessageContaining("Major version 12345678901234567890123 ");
 	}
@@ -1285,23 +1094,17 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testMajorVersionOf24Bytes() throws Exception {
 		// the length is in a byte of its own
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withMajorVersion("123456789012345678901234")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("123456789012345678901234").build();
 
-		assertThatRead(() -> verifiers.verifyOnBackend(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
+		assertThatRead(() -> verifiers.verifyOnBackend(card)).blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasMessageContaining("Major version 123456789012345678901234 ");
 	}
 
 	@Test
 	public void testMajorVersionWithCharactersOfSeveralBytes() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withMajorVersion("version with æøå, which is more bytes than characters")
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withMajorVersion("version with æøå, which is more bytes than characters").build();
 
-		assertThatRead(() -> verifiers.verifyOnBackend(card))
-				.blamesTheCardWith(InvalidCardMts7Exception.class)
+		assertThatRead(() -> verifiers.verifyOnBackend(card)).blamesTheCardWith(InvalidCardMts7Exception.class)
 				.hasMessageContaining("Major version version with æøå, which is more bytes than characters ");
 	}
 
@@ -1311,9 +1114,7 @@ public class EmulatedMts7CardTest {
 	public void testReadWithoutSignatureIsBlamedOnTheReader() throws Exception {
 		// A backend which is sent a read without all of the commands blames the reader for that, whatever the card is: here a forged card, which was
 		// read up to its certificate, but not asked to sign.
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).build();
 
 		DefaultMts7Exchange exchanges = new DefaultMts7Exchange(card);
 		exchanges.transceive(SELECT_BOB_COMMAND);
@@ -1326,10 +1127,7 @@ public class EmulatedMts7CardTest {
 
 	@Test
 	public void testReadWithApplicationRelatedDataAndWithoutSignatureIsBlamedOnTheReader() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withSigner(ecIssuer.impostor())
-				.withSelectApplication(select -> select.empty())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).withSigner(ecIssuer.impostor()).withSelectApplication(select -> select.empty()).build();
 
 		DefaultMts7Exchange exchanges = new DefaultMts7Exchange(card);
 		exchanges.transceive(SELECT_BOB_COMMAND);

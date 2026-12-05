@@ -1,8 +1,8 @@
 package no.entur.abt.bob.mts7.emulator.authenticate;
 
 import no.entur.abt.bob.mts7.emulator.CardCommandHandler;
-import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 import no.entur.abt.bob.mts7.emulator.InPartsCommandHandler;
+import no.entur.abt.bob.mts7.emulator.InternalAuthenticate;
 
 /**
  * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE).

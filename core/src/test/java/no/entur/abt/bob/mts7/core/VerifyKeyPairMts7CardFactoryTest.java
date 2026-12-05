@@ -1,7 +1,6 @@
 package no.entur.abt.bob.mts7.core;
 
 import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
-import no.entur.abt.bob.mts7.api.Mts7Card;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
@@ -82,9 +82,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	public void testCardWithEcKey() throws Exception {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 		Mts7ApduExchanges exchanges = card.read();
 
 		Mts7Card verified = factory.create(exchanges);
@@ -99,10 +97,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	public void testCardWithRsaKey() throws Exception {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair())
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withKeyPair(EmulatedMts7CardIssuer.generateRsaKeyPair()).withSerial(0x175F96B61DL).build();
 		Mts7ApduExchanges exchanges = card.read();
 
 		Mts7Card verified = factory.create(exchanges);
@@ -118,9 +113,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
 		// the certificate of a card, signing with another private key
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withInternalAuthenticate(authenticate -> authenticate.cloned())
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
 		Mts7ApduExchanges cloned = card.read();
 		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> factory.create(cloned));
 
@@ -137,10 +130,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	public void testMajorVersionWhichIsMissingOrNotSupportedIsInvalidCard() throws Exception {
 		// the major version (v) is next to the Issuer Signed Ticket Bundle (p) in the MTB Container, so the issuer signature does not protect it
 		for (String majorVersion : new String[] { "2", null }) {
-			Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer)
-					.withMajorVersion(majorVersion)
-					.build()
-					.read();
+			Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer).withMajorVersion(majorVersion).build().read();
 
 			InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(exchanges),
 					String.valueOf(majorVersion));
@@ -152,10 +142,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	public void testElementEncodingWhichCannotBeReproducedIsInvalidCard() throws Exception {
 		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
 
-		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer)
-				.withLongerElementLengthEncoding()
-				.build()
-				.read();
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer).withLongerElementLengthEncoding().build().read();
 
 		UnsupportedElementEncodingMts7Exception e = assertThrows(UnsupportedElementEncodingMts7Exception.class, () -> factory.create(exchanges));
 		assertInstanceOf(UnsupportedElementEncodingException.class, e.getCause());
@@ -247,9 +234,7 @@ public class VerifyKeyPairMts7CardFactoryTest {
 	public void testCardWithoutPrivateKeyIsToBlameAlsoIfTheSelectApplicationResponseIsMissing() throws Exception {
 		// the card is checked as far as it can be before a problem with the reader is reported
 		for (Factory factory : factories()) {
-			EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer)
-					.withInternalAuthenticate(authenticate -> authenticate.cloned())
-					.build();
+			EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer).withInternalAuthenticate(authenticate -> authenticate.cloned()).build();
 			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(otherCard.read());
 			payloads.setSelectApplicationOutput(null);
 

@@ -157,8 +157,8 @@ public class IccPublicKeyBuilder {
 	}
 
 	/**
-	 * Check the signature constraint of the issuer key (<code>bob_sc</code>, MTS4 section 2.1): the certificate of a card is an ID MTB, which a key for
-	 * tickets only is not to sign, whether the signature is valid or not.
+	 * Check the signature constraint of the issuer key (<code>bob_sc</code>, MTS4 section 2.1): the certificate of a card is an ID MTB, which a key for tickets
+	 * only is not to sign, whether the signature is valid or not.
 	 *
 	 * @throws TrustChainInvalidCardMts7Exception if the issuer key is for tickets only (a problem on the card side)
 	 */

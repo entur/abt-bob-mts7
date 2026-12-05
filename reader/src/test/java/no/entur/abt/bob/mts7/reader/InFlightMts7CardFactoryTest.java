@@ -1,7 +1,7 @@
 package no.entur.abt.bob.mts7.reader;
 
-import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertions.assertThat;
+import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -40,26 +40,14 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 	private static final byte[] SELECTED_APPLICATION_IDENTIFIER = ByteArrayHexStringConverter.hexStringToByteArray("A00000078101");
 
 	// select application with Le, as the reader sends it, so that the card can return its File Management Data
-	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER)
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] SELECT_BOB_COMMAND = Mts7Commands.newSelectBuilder(SELECTED_APPLICATION_IDENTIFIER).withNe(256).build().getBytes();
 
-	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21)
-			.withNe(65536)
-			.build()
-			.getBytes();
+	private static final byte[] GET_NEXT_DATA_COMMAND = Mts7Commands.newGetNextDataBuilder(0x7F21).withNe(65536).build().getBytes();
 
-	private static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder()
-			.withNe(65536)
-			.build()
-			.getBytes();
+	private static final byte[] GET_RESPONSE_COMMAND = Mts7Commands.newGetResponseBuilder().withNe(65536).build().getBytes();
 
 	// the challenge is all zeroes, see setup()
-	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(new byte[32])
-			.withNe(256)
-			.build()
-			.getBytes();
+	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND = Mts7Commands.newInternalAuthenticateBuilder(new byte[32]).withNe(256).build().getBytes();
 
 	@BeforeAll
 	public static void createIssuer() {
@@ -77,9 +65,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 
 	@Test
 	public void testMultithreadedEC() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withSerial(0x175F96B61DL)
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSerial(0x175F96B61DL).build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 
@@ -180,9 +166,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 		EmulatedMts7Card forLength = EmulatedMts7Card.newBuilder(issuer).build();
 		int partLength = (forLength.getResources().getMobileTicketBundle().length + 1) / 2;
 
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
-				.build();
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.inParts(partLength)).build();
 
 		InFlightMts7Card inflightCard = factory.create(card, null);
 		try {

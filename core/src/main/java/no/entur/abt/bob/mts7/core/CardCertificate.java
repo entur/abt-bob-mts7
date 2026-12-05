@@ -5,8 +5,8 @@ import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
 
 /**
- * The certificate of a card (its Mobile Ticket Bundle) as it was read, by {@linkplain Mts7CardVerifier#parse(byte[])}: it is well-formed, and nothing in it
- * is verified.
+ * The certificate of a card (its Mobile Ticket Bundle) as it was read, by {@linkplain Mts7CardVerifier#parse(byte[])}: it is well-formed, and nothing in it is
+ * verified.
  */
 
 public class CardCertificate {

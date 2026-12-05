@@ -75,9 +75,7 @@ public class Mts7WarmupTest {
 
 	@Test
 	public void testWarmUpDoesNotAffectTheResult() throws Exception {
-		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
-				.withParticipants(readParticipantMetadata())
-				.build();
+		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata()).build();
 
 		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys);
 
@@ -106,9 +104,7 @@ public class Mts7WarmupTest {
 	}
 
 	private ParticipantPublicKeys readKeys(ParticipantMetadata... additional) throws Exception {
-		return ParticipantPublicKeys.newBuilder()
-				.withParticipants(readParticipantMetadata(additional))
-				.build();
+		return ParticipantPublicKeys.newBuilder().withParticipants(readParticipantMetadata(additional)).build();
 	}
 
 	private Mts7Warmup.Builder allFactories() throws Exception {

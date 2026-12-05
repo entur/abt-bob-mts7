@@ -29,8 +29,8 @@ import no.entur.abt.bob.mts7.core.exception.UnableToVerifyParticipantMetadataExc
  * (<code>notvalidbefore</code> and <code>notvalidafter</code>) of the signature has not passed. Signatures by other keys are ignored, so a primary and a
  * fallback signature can be combined.
  * <p>
- * A signature counts only if its algorithm is ES256 or RS256, the two which MTS4 (section 2) has for the metadata. One with another algorithm is ignored,
- * also if the trusted key could be used with it (as an RSA key with PS256 or RS384).
+ * A signature counts only if its algorithm is ES256 or RS256, the two which MTS4 (section 2) has for the metadata. One with another algorithm is ignored, also
+ * if the trusted key could be used with it (as an RSA key with PS256 or RS384).
  * <p>
  * The validity period is optional: a signature without <code>notvalidbefore</code> is valid from the beginning of time, and one without
  * <code>notvalidafter</code> does not expire. This is intended, and not the same as turning the checks off in the constructor, which ignores the values of

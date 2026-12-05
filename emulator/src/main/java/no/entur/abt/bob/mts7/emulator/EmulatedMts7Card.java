@@ -22,12 +22,12 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.nfc.Card;
 
 /**
- * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain EmulatedMts7CardIssuer}, and it signs the challenge which it gets with its private
- * key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@code SimulatedCard} of the test module replays the
- * responses of a recording, and so only works for the challenge of that recording.
+ * An MTS7 card with keys of its own: its certificate (MTB) is issued by a {@linkplain EmulatedMts7CardIssuer}, and it signs the challenge which it gets with
+ * its private key, so that it is verified with any challenge, and by the trust chain when the verifier has the key of the issuer. A {@code SimulatedCard} of
+ * the test module replays the responses of a recording, and so only works for the challenge of that recording.
  * <p>
- * A card is built in one chain: first what it has (its key pair, its certificate, and so on, which are its {@linkplain EmulatedMts7CardResources resources}), then
- * what it does for each of the commands which a reader sends. Each command has a {@linkplain CardCommandHandler handler}, with a builder of the known
+ * A card is built in one chain: first what it has (its key pair, its certificate, and so on, which are its {@linkplain EmulatedMts7CardResources resources}),
+ * then what it does for each of the commands which a reader sends. Each command has a {@linkplain CardCommandHandler handler}, with a builder of the known
  * implementations, which is given to a consumer:
  *
  * <pre>
@@ -38,27 +38,26 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * 		.build();
  * </pre>
  *
- * What is not chosen is what a valid card has and does. A card which sabotages the reading has another implementation of a handler, and so has a card which
- * is cloned, as that shows in how it signs. What is wrong with the certificate is among the resources.
+ * What is not chosen is what a valid card has and does. A card which sabotages the reading has another implementation of a handler, and so has a card which is
+ * cloned, as that shows in how it signs. What is wrong with the certificate is among the resources.
  * <p>
- * A handler is created when it is chosen, from the resources of the card, so the resources come first, and whatever goes wrong in creating a handler is
- * thrown there. A handler may keep track of what it has been asked, so it is for one card: build one card with a builder.
+ * A handler is created when it is chosen, from the resources of the card, so the resources come first, and whatever goes wrong in creating a handler is thrown
+ * there. A handler may keep track of what it has been asked, so it is for one card: build one card with a builder.
  * <p>
- * The handlers are asked when a reader does as MTS7 says. For what a reader is not to do, the card answers as a card on a reader did (one card, of one
- * maker, in December 2026), whatever handlers it has:
+ * The handlers are asked when a reader does as MTS7 says. For what a reader is not to do, the card answers as a card on a reader did (one card, of one maker,
+ * in December 2026), whatever handlers it has:
  * <ul>
- * <li>SELECT by another name than the provider (A0 00 00 07 81), its application (.. 01) or that with its version (.. 01 01) is answered with 6A82. What
- * was selected still is. The whole application identifier is another name, too.</li>
+ * <li>SELECT by another name than the provider (A0 00 00 07 81), its application (.. 01) or that with its version (.. 01 01) is answered with 6A82. What was
+ * selected still is. The whole application identifier is another name, too.</li>
  * <li>Without the application selected, GET DATA is answered with 6A88, and GET NEXT DATA, INTERNAL AUTHENTICATE and GET RESPONSE with 6E00.</li>
- * <li>The card has one MTB, so GET NEXT DATA after it is answered with 6A88, from when the card has started to return the MTB. SELECT, of anything, and
- * GET DATA of the MTB start over.</li>
+ * <li>The card has one MTB, so GET NEXT DATA after it is answered with 6A88, from when the card has started to return the MTB. SELECT, of anything, and GET
+ * DATA of the MTB start over.</li>
  * <li>INTERNAL AUTHENTICATE with a challenge which is not 32 bytes is answered with 6700, and nothing is signed.</li>
  * <li>GET RESPONSE after a command which nothing is left of (SELECT of another name, GET NEXT DATA with no next) is answered with 6F00.</li>
  * </ul>
- * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: no more of the MTB is returned than the Le bytes
- * which the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with
- * {@linkplain Builder#withLeIgnored(boolean)}. The other responses are returned whole, whatever Le is.
- * {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too.
+ * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: no more of the MTB is returned than the Le bytes which
+ * the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with {@linkplain Builder#withLeIgnored(boolean)}. The
+ * other responses are returned whole, whatever Le is. {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -101,8 +100,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 	/**
 	 * The first part of building a card: its resources (its key pair, its certificate, and so on), which is what the options here are for; see
-	 * {@linkplain EmulatedMts7CardResources.Builder} for what each of them does. Choosing what the card does for a command ends this part, as a handler is created
-	 * from the resources where it is chosen: the resources come first.
+	 * {@linkplain EmulatedMts7CardResources.Builder} for what each of them does. Choosing what the card does for a command ends this part, as a handler is
+	 * created from the resources where it is chosen: the resources come first.
 	 */
 
 	public static class Builder {
@@ -124,8 +123,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)} for a card
-		 *               which is the same every time
+		 * @param random where the key pair of the card, if none is given, and its signatures come from; see {@linkplain EmulatedMts7CardIssuer#random(long)}
+		 *               for a card which is the same every time
 		 * @return this builder
 		 */
 
@@ -147,8 +146,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need
-		 *                 not be a number, as MTS1 specifies. The issuer signature is valid.
+		 * @param issuerId the issuer id (iid) which the certificate names, by default that of the issuer, or null for a certificate without one. It need not be
+		 *                 a number, as MTS1 specifies. The issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -158,8 +157,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer
-		 *              signature is valid
+		 * @param keyId the key id (kid) which the certificate names, by default that of the issuer, or null for a certificate without one; the issuer signature
+		 *              is valid
 		 * @return this builder
 		 */
 
@@ -169,8 +168,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate does not say. It need
-		 *                  not be a timestamp.
+		 * @param notBefore from when the certificate is valid (nbf), for example <code>20230616T110236Z</code> (MTS8 section 2.2); by default the certificate
+		 *                  does not say. It need not be a timestamp.
 		 * @return this builder
 		 */
 
@@ -180,8 +179,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not say. It need not
-		 *                be a timestamp.
+		 * @param expires when the certificate expires (exp), for example <code>20301231T235959Z</code> (MTS8 section 2.2); by default the certificate does not
+		 *                say. It need not be a timestamp.
 		 * @return this builder
 		 */
 
@@ -191,8 +190,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not
-		 *                  be one which MTS1 has. The issuer signature is valid.
+		 * @param algorithm the algorithm of the issuer signature (alg) which the certificate names, by default the one which it is signed with. It need not be
+		 *                  one which MTS1 has. The issuer signature is valid.
 		 * @return this builder
 		 */
 
@@ -224,8 +223,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it,
-		 * and stays valid.
+		 * The major version (v) of the MTB. It is next to the Issuer Signed Ticket Bundle in the MTB Container, so the issuer signature does not cover it, and
+		 * stays valid.
 		 *
 		 * @param majorVersion the major version, by default 1, or null for an MTB without one
 		 * @return this builder
@@ -237,8 +236,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements
-		 * as they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
+		 * An MTB where an element is encoded with a longer length than it needs, which is valid CBOR for the same content. The issuer signs the elements as
+		 * they are encoded, so a verifier cannot tell what was signed. Anyone can encode an MTB like this, without the key of the issuer.
 		 *
 		 * @return this builder
 		 */
@@ -308,8 +307,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it:
-		 *                              by default the AID, the version, the participant identifier and the serial (16 bytes)
+		 * @param applicationIdentifier the application identifier (4F) in the application-related data, as it is, for one which is not as MTS7 specifies it: by
+		 *                              default the AID, the version, the participant identifier and the serial (16 bytes)
 		 * @return this builder
 		 */
 
@@ -329,8 +328,9 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see {@linkplain EmulatedMts7CardResources#toTokenPublicKey(KeyPair)}). It need
-		 * not be as MTS1 and MTS7 specify it: any key type, curve and parameters. The issuer signature is valid.
+		 * The token public key (tpk) of the certificate, by default that of the key pair of the card (see
+		 * {@linkplain EmulatedMts7CardResources#toTokenPublicKey(KeyPair)}). It need not be as MTS1 and MTS7 specify it: any key type, curve and parameters.
+		 * The issuer signature is valid.
 		 *
 		 * @param tokenPublicKey the token public key
 		 * @return this builder
@@ -413,8 +413,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		/**
 		 * Le is the maximum number of bytes which a command expects in the response, and a response has at most that (ISO/IEC 7816-4, which MTS7 section 2.1
-		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader
-		 * did not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
+		 * requires the commands of). That is the default here for the MTB, the one response which is longer than a reader may ask for. A card on a reader did
+		 * not look at Le: it returned 256 bytes of its MTB, and said that there is more (61xx), to GET NEXT DATA with an Le of 16, and without Le.
 		 * <p>
 		 * The other responses (select application, the application-related data and the signature) are returned whole whatever Le is, also without this, as
 		 * that card did.
@@ -754,13 +754,13 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	}
 
 	/**
-	 * A new card which is as this card was when it was built: the same resources (keys, certificate, application-related data), and handlers of its own
-	 * which have not been asked anything. A handler keeps track of what it has been asked, also from one read to the next, so a card which is to be
-	 * read again as it was the first time is copied.
+	 * A new card which is as this card was when it was built: the same resources (keys, certificate, application-related data), and handlers of its own which
+	 * have not been asked anything. A handler keeps track of what it has been asked, also from one read to the next, so a card which is to be read again as it
+	 * was the first time is copied.
 	 * <p>
-	 * The copy shares the resources of this card, so it carries on where this card is, as a real card which is read again does: its signature counter goes
-	 * on from the signatures of this card, and the challenges of {@linkplain #read()} go on from the random source of this card. It also shares an object
-	 * which the test gave to an option, such as a handler given to {@code handler(..)}.
+	 * The copy shares the resources of this card, so it carries on where this card is, as a real card which is read again does: its signature counter goes on
+	 * from the signatures of this card, and the challenges of {@linkplain #read()} go on from the random source of this card. It also shares an object which
+	 * the test gave to an option, such as a handler given to {@code handler(..)}.
 	 *
 	 * @return the copy
 	 */
@@ -786,8 +786,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 	}
 
 	/**
-	 * Read the card as a reader does, with a challenge which is random: select application, the application-related data if the select application
-	 * response does not have it, the MTB, and internal authenticate. The exchanges are what a device sends to a backend.
+	 * Read the card as a reader does, with a challenge which is random: select application, the application-related data if the select application response
+	 * does not have it, the MTB, and internal authenticate. The exchanges are what a device sends to a backend.
 	 *
 	 * @return the commands which were sent, and the responses of the card
 	 * @throws IOException   if the card does not respond

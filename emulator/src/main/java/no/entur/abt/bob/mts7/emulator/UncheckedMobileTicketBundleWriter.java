@@ -60,14 +60,13 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 	}
 
 	/**
-	 * Encode a CBOR array of byte strings, by hand: the Issuer Signed Ticket Bundle (p), or what the issuer signs, which is the same array without the
-	 * issuer signature. It is not written with the library, so that what the emulated card has is not what the library would have written, but what MTS1
-	 * says.
+	 * Encode a CBOR array of byte strings, by hand: the Issuer Signed Ticket Bundle (p), or what the issuer signs, which is the same array without the issuer
+	 * signature. It is not written with the library, so that what the emulated card has is not what the library would have written, but what MTS1 says.
 	 *
 	 * @param elements            the content of the byte strings
 	 * @param arrayLengthEncoding how the length of the array is encoded (MTS1 section 2.3)
-	 * @param longerLengthElement the index of an element which gets a longer length encoding than it needs (a length in a byte of its own, although it
-	 *                            fits in the first byte), which is valid CBOR for the same content, or -1 for none
+	 * @param longerLengthElement the index of an element which gets a longer length encoding than it needs (a length in a byte of its own, although it fits in
+	 *                            the first byte), which is valid CBOR for the same content, or -1 for none
 	 * @return the encoded array
 	 */
 
