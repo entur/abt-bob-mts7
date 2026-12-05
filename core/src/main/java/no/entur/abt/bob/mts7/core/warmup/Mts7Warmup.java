@@ -192,6 +192,7 @@ public class Mts7Warmup implements Runnable {
 			if (duration <= 0) {
 				throw new IllegalArgumentException("Expected a duration, got " + duration);
 			}
+			Objects.requireNonNull(unit, "unit");
 			this.durationNanos = unit.toNanos(duration);
 			return this;
 		}
@@ -257,7 +258,7 @@ public class Mts7Warmup implements Runnable {
 		this.verifyFactory = builder.verifyFactory;
 		this.helpers = builder.helpers;
 		this.participantPublicKeys = builder.participantPublicKeys;
-		this.participantIds = builder.participantIds;
+		this.participantIds = builder.participantIds != null ? new ArrayList<>(builder.participantIds) : null;
 
 		this.durationNanos = builder.durationNanos != null ? builder.durationNanos : 0;
 		if (builder.iterations != null) {

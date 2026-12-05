@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.core.pki.jws;
 import java.util.Arrays;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JWSObjectJSON;
 
@@ -17,7 +18,8 @@ import no.entur.abt.bob.mts7.core.exception.UnableToVerifyParticipantMetadataExc
 
 public class ParticipantMetadataJwsParser {
 
-	private final ObjectMapper mapper = new ObjectMapper();
+	private final ObjectMapper mapper = new ObjectMapper()
+			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
 	/**
 	 * @param jws JWS in general JSON serialization

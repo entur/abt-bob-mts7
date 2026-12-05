@@ -14,13 +14,11 @@ import org.slf4j.LoggerFactory;
 
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
-import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.CardCertificate;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
 import no.entur.abt.bob.mts7.core.VerifiedCardCertificate;
-import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 
 /**
@@ -181,11 +179,12 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 		try {
 			executor.execute(this);
 		} catch (RuntimeException e) {
-			// not running, and never will: a problem with the verifier
-			taken.set(true);
-			failure = e;
-			close();
-			finish();
+			// not running, and never will: a problem with the verifier (unless another thread already took it after close())
+			if (taken.compareAndSet(false, true)) {
+				failure = e;
+				close();
+				finish();
+			}
 
 			throw e;
 		}
@@ -313,6 +312,9 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 */
 
 	protected Mts7Card awaitResult(long timeout) throws InterruptedException {
+		if (timeout < 0) {
+			throw new IllegalArgumentException("timeout must not be negative");
+		}
 		if (timeout > 0) {
 			boolean started;
 			synchronized (inputMonitor) {
@@ -528,20 +530,6 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 		boolean getDataMayFollow = getDataResponsePayload == null;
 
 		enricher.checkIncomplete(selectApplicationResponsePayload, applicationRelatedDataPayload, getDataMayFollow);
-	}
-
-	/**
-	 * Check the challenge of internal authenticate, before the response of the card to it, as a card may well reject another challenge.
-	 *
-	 * @param challenge the challenge
-	 * @throws MalformedCardCommandException if it is not a SHA-256 hash (MTS7 section 4.1.4) (a problem with the reader)
-	 */
-
-	protected static void checkChallenge(byte[] challenge) throws MalformedCardCommandException {
-		if (challenge == null || challenge.length != Mts7ApduPayloadsFactory.CHALLENGE_LENGTH) {
-			throw new MalformedCardCommandException("Challenge for internal authenticate of " + (challenge == null ? 0 : challenge.length) + " bytes, not "
-					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
-		}
 	}
 
 	/**

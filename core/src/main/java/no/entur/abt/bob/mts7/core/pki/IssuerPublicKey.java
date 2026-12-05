@@ -23,6 +23,9 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 
 public class IssuerPublicKey {
 
+	// P-256 raw ECDSA signature (ES256, RFC 7518 section 3.4): two 32-byte big-endian unsigned integers r and s concatenated
+	private static final int ES256_SIGNATURE_LENGTH = 64;
+
 	private final long pid;
 	private final String kid;
 
@@ -147,6 +150,9 @@ public class IssuerPublicKey {
 
 	private byte[] encode(byte[] sign) throws JOSEException {
 		if (ec) {
+			if (Mts1Algorithms.ES256.equals(jwsAlgorithm) && sign.length != ES256_SIGNATURE_LENGTH) {
+				throw new JOSEException("Expected " + ES256_SIGNATURE_LENGTH + "-byte ES256 signature, got " + sign.length);
+			}
 			return ECDSA.transcodeSignatureToDER(sign);
 		}
 		return sign;

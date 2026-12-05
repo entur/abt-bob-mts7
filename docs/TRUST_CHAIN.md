@@ -74,7 +74,7 @@ The factories which verify the key pair only (`VerifyKeyPairMts7CardFactory`, `V
 
 The specifications describe one more check, which is not done in `core`:
 
- * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`
+ * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`.
 
 ## Sources
 

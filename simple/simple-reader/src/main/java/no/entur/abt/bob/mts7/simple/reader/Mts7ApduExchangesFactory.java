@@ -106,7 +106,7 @@ public class Mts7ApduExchangesFactory {
 
 		handleInternalAuthenticate(card, createInternalAuthenticateCommand());
 
-		return card;
+		return card.toExchanges();
 	}
 
 	/**

@@ -125,11 +125,6 @@ public class CommandCopyTest {
 		Mts7Exchange changing = new Mts7Exchange() {
 
 			@Override
-			public byte[] getTagId() {
-				return first.getTagId();
-			}
-
-			@Override
 			public byte[] transceive(byte[] command) throws IOException {
 				byte[] response = first.transceive(command.clone());
 				Arrays.fill(command, (byte) 0xFF);
@@ -159,11 +154,6 @@ public class CommandCopyTest {
 	public void testChangedCommandOfExceptionIsNotSentInTheNextRead() throws Exception {
 		// a card without the application
 		Mts7Exchange other = new Mts7Exchange() {
-
-			@Override
-			public byte[] getTagId() {
-				return new byte[] { 0x01, 0x02, 0x03, 0x04 };
-			}
 
 			@Override
 			public byte[] transceive(byte[] command) throws IOException {

@@ -102,6 +102,10 @@ public class Mts7Card {
 		return maximumResponseApduLength;
 	}
 
+	public boolean hasMaximumResponseApduLength() {
+		return maximumResponseApduLength != -1;
+	}
+
 	public void setMaximumResponseApduLength(int maximumResponseApduLength) {
 		this.maximumResponseApduLength = maximumResponseApduLength;
 	}
@@ -249,6 +253,7 @@ public class Mts7Card {
 	 */
 
 	public boolean isCertificateValidAt(Instant time) {
+		Objects.requireNonNull(time, "time");
 		if (notBefore != null && time.isBefore(notBefore)) {
 			return false;
 		}

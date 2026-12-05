@@ -7,7 +7,8 @@ import java.io.IOException;
  * with a longer length than needed, or of indefinite length. The issuer signs the bundle as it is encoded, so the data which the issuer signed is not known,
  * and the issuer signature cannot be verified.
  * <p>
- * This is not a problem with the card: CBOR allows these encodings.
+ * Although CBOR allows these encodings (so the bundle itself is well-formed CBOR), card verification still treats this as a problem on the card side (via
+ * {@code UnsupportedElementEncodingMts7Exception}), because anyone can encode a bundle this way without the issuer's key.
  */
 
 public class UnsupportedElementEncodingException extends IOException {

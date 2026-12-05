@@ -615,11 +615,6 @@ public class CardReadingFullSuiteIntegrationTest {
 		}
 
 		@Override
-		public byte[] getTagId() {
-			return null;
-		}
-
-		@Override
 		public byte[] transceive(byte[] command) throws IOException {
 			return card.transceive(command);
 		}

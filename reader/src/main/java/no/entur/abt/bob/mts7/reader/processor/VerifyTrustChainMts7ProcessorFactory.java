@@ -174,20 +174,20 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		}
 
 		/**
-		 * @return the factory
-		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-		 * @throws IllegalStateException    if no issuer keys or no executor were given
-		 */
-
-		/**
 		 * @param revokedCards the cards which are revoked, and so rejected; by default no card is
-		 * @return this
+		 * @return this builder
 		 */
 
 		public Builder withRevokedCards(RevokedCards revokedCards) {
 			this.revokedCards = revokedCards;
 			return this;
 		}
+
+		/**
+		 * @return the factory
+		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
+		 * @throws IllegalStateException    if no issuer keys or no executor were given
+		 */
 
 		public VerifyTrustChainMts7ProcessorFactory build() throws NoSuchAlgorithmException {
 			if (participantPublicKeys == null) {
@@ -281,6 +281,14 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	}
 
 	/**
+	 * @return the checks which this factory takes a card through
+	 */
+
+	public Mts7CardVerifier getVerifier() {
+		return verifier;
+	}
+
+	/**
 	 * @return whether a card whose root key is not among the issuer keys is accepted, if it proves that it has the private key
 	 */
 
@@ -294,6 +302,38 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 
 	public UnknownIssuerKeyPolicy getUnknownIssuerKeyPolicy() {
 		return unknownIssuerKeyPolicy;
+	}
+
+	/**
+	 * @return the factory for the public key of the card, which can be shared with other factories
+	 */
+
+	public IccPublicKeyFactory getIccPublicKeyFactory() {
+		return factory;
+	}
+
+	/**
+	 * @return the card enricher, which can be shared with other factories
+	 */
+
+	public Mts7CardEnricher getEnricher() {
+		return enricher;
+	}
+
+	/**
+	 * @return the CBOR mapper, which can be shared with other factories
+	 */
+
+	public CBORMapper getCborMapper() {
+		return cborMapper;
+	}
+
+	/**
+	 * @return the thumbprint factory, which can be shared with other factories
+	 */
+
+	public ThumbprintFactory getThumbprintFactory() {
+		return thumbprintFactory;
 	}
 
 	public VerifyTrustChainMts7Processor create() {
