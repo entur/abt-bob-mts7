@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -240,6 +241,62 @@ public class MobileTicketBundleParserTest {
 
 		// without it, the bundle is accepted
 		assertArrayEquals(hex("8141A0"), parser.parse(encodeP(hex("8241A04103"))).getSignedData());
+	}
+
+	@Test
+	public void testRejectsOuterFieldsWhichAreNotByteStrings() throws Exception {
+		byte[] validP = hex("8241A04103");
+		String base64P = Base64.getEncoder().encodeToString(validP);
+
+		Map<String, Object> base64OuterP = new LinkedHashMap<>();
+		base64OuterP.put("p", base64P);
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(base64OuterP)));
+
+		Map<String, Object> intArrayOuterP = new LinkedHashMap<>();
+		intArrayOuterP.put("p", new int[] { 0x82, 0x41, 0xA0, 0x41, 0x03 });
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(intArrayOuterP)));
+
+		Map<String, Object> textOuterV = new LinkedHashMap<>();
+		textOuterV.put("v", Base64.getEncoder().encodeToString(CBOR.writeValueAsBytes("1")));
+		textOuterV.put("p", validP);
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(textOuterV)));
+
+		Map<String, Object> intArrayOuterV = new LinkedHashMap<>();
+		intArrayOuterV.put("v", new int[] { 0x61, 0x31 });
+		intArrayOuterV.put("p", validP);
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(intArrayOuterV)));
+	}
+
+	@Test
+	public void testRejectsTrailingBytesInContainerVersionAndHeader() throws Exception {
+		byte[] validContainer = Hex.decode(GET_NEXT_DATA);
+		byte[] withTrailing = new byte[validContainer.length + 1];
+		System.arraycopy(validContainer, 0, withTrailing, 0, validContainer.length);
+		assertThrows(IOException.class, () -> parser.parse(withTrailing));
+
+		Map<String, Object> trailingV = new LinkedHashMap<>();
+		trailingV.put("v", hex("613100"));
+		trailingV.put("p", hex("8241A04103"));
+		assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(trailingV)));
+
+		byte[] headerBytes = CBOR.writeValueAsBytes(header());
+		byte[] headerWithTrailing = new byte[headerBytes.length + 1];
+		System.arraycopy(headerBytes, 0, headerWithTrailing, 0, headerBytes.length);
+		assertThrows(IOException.class, () -> parser.parse(encode(headerWithTrailing, new byte[] { 1 })));
+
+		assertThrows(IOException.class, () -> parser.parse(null));
+		assertThrows(IOException.class, () -> parser.parse(new byte[0]));
+	}
+
+	@Test
+	public void testMobileTicketBundleHandlesNullFieldsSafely() {
+		MobileTicketBundle allNull = new MobileTicketBundle(null, null, null, null);
+		assertNotNull(allNull.toString());
+		assertThrows(IllegalArgumentException.class, allNull::getSignedData);
+
+		MobileTicketBundle nullElement = new MobileTicketBundle(new byte[][] { null }, null, null);
+		assertNotNull(nullElement.toString());
+		assertThrows(IllegalArgumentException.class, nullElement::getSignedData);
 	}
 
 	private void assertSignedData(String p, String signedData, CborArrayLengthEncoding arrayLengthEncoding) throws Exception {

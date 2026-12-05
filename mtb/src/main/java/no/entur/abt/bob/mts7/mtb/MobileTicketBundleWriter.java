@@ -97,6 +97,9 @@ public class MobileTicketBundleWriter {
 	 */
 
 	public byte[] writeSignedData(byte[][] signedElements) {
+		if (signedElements == null || signedElements.length == 0) {
+			throw new IllegalArgumentException("Expected at least one signed element");
+		}
 		return writeSignedData(signedElements, CborArrayLengthEncoding.shortest(signedElements.length));
 	}
 
@@ -109,8 +112,16 @@ public class MobileTicketBundleWriter {
 	 */
 
 	byte[] writeSignedData(byte[][] signedElements, CborArrayLengthEncoding arrayLengthEncoding) {
-		if (signedElements.length == 0) {
+		if (signedElements == null || signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected at least one signed element");
+		}
+		for (byte[] element : signedElements) {
+			if (element == null) {
+				throw new IllegalArgumentException("Signed elements must not contain null");
+			}
+		}
+		if (arrayLengthEncoding == null) {
+			throw new IllegalArgumentException("Expected array length encoding");
 		}
 		return writeArray(signedElements, arrayLengthEncoding);
 	}
@@ -130,6 +141,9 @@ public class MobileTicketBundleWriter {
 	 */
 
 	public byte[] write(MobileTicketBundle bundle) {
+		if (bundle == null) {
+			throw new IllegalArgumentException("Expected bundle");
+		}
 		String majorVersion = bundle.getMajorVersion();
 		if (majorVersion == null) {
 			throw new IllegalArgumentException("Expected major version (v)");
@@ -144,12 +158,20 @@ public class MobileTicketBundleWriter {
 		if (signedElements == null || signedElements.length == 0) {
 			throw new IllegalArgumentException("Expected the Issuer Signature Protected Header");
 		}
+		for (byte[] element : signedElements) {
+			if (element == null) {
+				throw new IllegalArgumentException("Signed elements must not contain null");
+			}
+		}
 
 		byte[][] elements = new byte[signedElements.length + 1][];
 		System.arraycopy(signedElements, 0, elements, 0, signedElements.length);
 		elements[signedElements.length] = signature;
 
 		CborArrayLengthEncoding arrayLengthEncoding = bundle.getArrayLengthEncoding();
+		if (arrayLengthEncoding == null) {
+			throw new IllegalArgumentException("Expected array length encoding");
+		}
 		if (!arrayLengthEncoding.canHold(elements.length)) {
 			// MTS1 section 2.3: the same representation (length encoding) when assembling as when signing
 			throw new IllegalArgumentException("The Issuer Signed Ticket Bundle cannot have " + elements.length + " elements with the " + arrayLengthEncoding

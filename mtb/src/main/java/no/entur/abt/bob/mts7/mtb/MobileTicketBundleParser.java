@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.mtb;
 import java.io.IOException;
 import java.util.Arrays;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
@@ -15,16 +15,6 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
  */
 
 public class MobileTicketBundleParser {
-
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	static class EncodedMobileTicketBundle {
-
-		// CBOR encoded major version (text string)
-		public byte[] v;
-
-		// CBOR encoded Issuer Signed Ticket Bundle (array of byte strings)
-		public byte[] p;
-	}
 
 	protected final CBORMapper cborMapper;
 
@@ -42,11 +32,11 @@ public class MobileTicketBundleParser {
 	public MobileTicketBundleParser(CBORMapper cborMapper) {
 		this.cborMapper = cborMapper;
 
-		this.mobileTicketBundleReader = cborMapper.readerFor(EncodedMobileTicketBundle.class);
-		this.majorVersionReader = cborMapper.readerFor(String.class);
-		// as a tree, as binding to byte[] also accepts arrays of integers and base64 text
+		// as trees, as binding to byte[] also accepts arrays of integers and base64 text
+		this.mobileTicketBundleReader = cborMapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+		this.majorVersionReader = cborMapper.readerFor(String.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 		this.issuerSignedTicketBundleReader = cborMapper.readerFor(JsonNode.class);
-		this.protectedHeaderReader = cborMapper.readerFor(IssuerSignatureProtectedHeader.class);
+		this.protectedHeaderReader = cborMapper.readerFor(IssuerSignatureProtectedHeader.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 	}
 
 	public CBORMapper getCborMapper() {
@@ -54,29 +44,41 @@ public class MobileTicketBundleParser {
 	}
 
 	public MobileTicketBundle parse(byte[] content) throws IOException {
-		EncodedMobileTicketBundle encoded = mobileTicketBundleReader.readValue(content);
-
-		if (encoded == null) {
-			// CBOR null
+		if (content == null || content.length == 0) {
 			throw new IOException("Expected Mobile Ticket Bundle");
 		}
-		if (encoded.p == null) {
+		JsonNode container = mobileTicketBundleReader.readValue(content);
+
+		if (container == null || !container.isObject()) {
+			// CBOR null or non-map
+			throw new IOException("Expected Mobile Ticket Bundle");
+		}
+		JsonNode pNode = container.get("p");
+		if (pNode == null || pNode.isNull()) {
 			throw new IOException("Expected Issuer Signed Ticket Bundle (p)");
 		}
+		if (!pNode.isBinary()) {
+			throw new IOException("Expected Issuer Signed Ticket Bundle (p) to be a byte string, not " + pNode.getNodeType());
+		}
+		byte[] p = pNode.binaryValue();
 
 		String majorVersion = null;
-		if (encoded.v != null) {
-			majorVersion = majorVersionReader.readValue(encoded.v);
+		JsonNode vNode = container.get("v");
+		if (vNode != null && !vNode.isNull()) {
+			if (!vNode.isBinary()) {
+				throw new IOException("Expected major version (v) to be a byte string, not " + vNode.getNodeType());
+			}
+			majorVersion = majorVersionReader.readValue(vNode.binaryValue());
 		}
 
-		byte[][] elements = readElements(encoded.p);
+		byte[][] elements = readElements(p);
 
 		// MTS1 section 2.3: the issuer signs the array in the same representation (length encoding) as it assembles it, which the first byte tells
-		CborArrayLengthEncoding arrayLengthEncoding = CborArrayLengthEncoding.of(encoded.p[0]);
+		CborArrayLengthEncoding arrayLengthEncoding = CborArrayLengthEncoding.of(p[0]);
 		if (arrayLengthEncoding == null) {
 			throw new IOException("Expected an array as the Issuer Signed Ticket Bundle");
 		}
-		verifyReproducible(encoded.p, elements, arrayLengthEncoding);
+		verifyReproducible(p, elements, arrayLengthEncoding);
 
 		byte[][] signedElements = new byte[elements.length - 1][];
 		System.arraycopy(elements, 0, signedElements, 0, signedElements.length);

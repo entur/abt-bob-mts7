@@ -131,14 +131,22 @@ public class MobileTicketBundle {
 
 	@Override
 	public String toString() {
-		StringBuilder elements = new StringBuilder();
-		for (byte[] signedElement : signedElements) {
-			if (elements.length() > 0) {
-				elements.append(", ");
+		String elementsString;
+		if (signedElements == null) {
+			elementsString = "null";
+		} else {
+			StringBuilder elements = new StringBuilder();
+			elements.append('[');
+			for (int i = 0; i < signedElements.length; i++) {
+				if (i > 0) {
+					elements.append(", ");
+				}
+				elements.append(toHexString(signedElements[i]));
 			}
-			elements.append(toHexString(signedElement));
+			elements.append(']');
+			elementsString = elements.toString();
 		}
-		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature=" + toHexString(signature)
+		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=" + elementsString + ", signature=" + toHexString(signature)
 				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
 	}
 
@@ -158,6 +166,9 @@ public class MobileTicketBundle {
 	}
 
 	private static String toHexString(byte[] data) {
+		if (data == null) {
+			return "null";
+		}
 		StringBuilder sb = new StringBuilder(data.length * 2);
 		for (byte b : data) {
 			sb.append(String.format("%02X", b));
