@@ -10,6 +10,8 @@ import java.util.Arrays;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
+
 
 /**
  * What the card keeps track of from one command to the next: whether its application is selected, and whether its MTB has been returned. The answers are
@@ -238,6 +240,37 @@ public class EmulatedMts7CardStateTest {
 		byte[] response = card.transceive(GET_RESPONSE);
 
 		assertThat(response).isEqualTo(NO_PRECISE_DIAGNOSIS);
+	}
+
+	@Test
+	public void testGetResponseAfterRejectedLengths() throws Exception {
+		byte[] data = { 0x11, 0x22, 0x33, 0x44 };
+		GetMobileTicketBundle handler = new GetMobileTicketBundle() {
+			@Override
+			public byte[] command(byte[] command) {
+				return StatusWords.more(data.length);
+			}
+
+			@Override
+			public byte[] getResponse(byte[] command) {
+				CommandAPDU apdu = new CommandAPDU(command);
+				if (apdu.isExtendedLength()) {
+					return WRONG_LENGTH;
+				}
+				if (apdu.getNe() != data.length) {
+					return StatusWords.wrongLe(data.length);
+				}
+				return StatusWords.success(data);
+			}
+		};
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withGetMobileTicketBundle(mtb -> mtb.handler(handler)).build();
+		card.transceive(SELECT);
+
+		assertThat(card.transceive(GET_NEXT_DATA)).isEqualTo(StatusWords.more(data.length));
+		assertThat(card.transceive(hexStringToByteArray("00C00000000000"))).isEqualTo(WRONG_LENGTH);
+		assertThat(card.transceive(GET_RESPONSE)).isEqualTo(StatusWords.wrongLe(data.length));
+		assertThat(card.transceive(hexStringToByteArray("00C0000004"))).isEqualTo(StatusWords.success(data));
+		assertThat(card.transceive(GET_RESPONSE)).isEqualTo(NO_PRECISE_DIAGNOSIS);
 	}
 
 	@Test
