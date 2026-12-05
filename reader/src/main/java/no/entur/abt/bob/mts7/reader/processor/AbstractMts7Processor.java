@@ -16,7 +16,10 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.CardCertificate;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
+import no.entur.abt.bob.mts7.core.VerifiedCardCertificate;
 import no.entur.abt.bob.mts7.core.exception.MalformedCardCommandException;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 
@@ -432,6 +435,76 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	}
 
 	/**
+	 * Take the card through the checks of a verifier, each when the response for it has arrived from the card: its certificate, from the Mobile Ticket Bundle,
+	 * then its signature of the challenge, then its application-related data. The checks and their order are those of {@linkplain Mts7CardVerifier}, as for a
+	 * card which is verified once it is read; what is here is the waiting.
+	 * <p>
+	 * The card is checked as far as it can be before a problem with the reader is reported, so that a card which is not valid is to blame for that, whatever
+	 * else it did: the application-related data is read last.
+	 *
+	 * @param verifier the verifier
+	 * @throws Exception if the card is not valid, the input is not as a reader following MTS7 provides it, or the card could not be verified
+	 */
+
+	protected void verify(Mts7CardVerifier verifier) throws Exception {
+		if (!awaitInput(() -> getDataResponsePayload != null)) {
+			// the card was not completely read, but what was read of it may already show that it is not valid
+			checkIncomplete(verifier.getEnricher());
+			return;
+		}
+
+		CardCertificate certificate = verifier.parse(getDataResponsePayload);
+
+		// The algorithm of the card is known from here, before its certificate is verified, so that the reader can go on with the challenge meanwhile.
+		setIccKeyAlgorithm(certificate.getTokenAlgorithm());
+
+		VerifiedCardCertificate verified = verifier.verify(certificate);
+		if (verified.isTrustChainVerified()) {
+			logger.info("Verified ICC trust chain");
+		}
+		updateResult(verified::apply);
+
+		logger.info("Processed 'get (next) data' response");
+
+		// most of the waiting is here
+		if (!awaitInput(this::isInternalAuthenticateAvailable)) {
+			checkIncomplete(verifier.getEnricher());
+			return;
+		}
+
+		// the command and the response of the same call
+		InternalAuthenticate input = internalAuthenticate;
+
+		// the only time-critical part of the logic here, and not while the result is locked
+		verifier.verifyPrivateKey(verified, input.command, input.response);
+		logger.info("Verified ICC private key");
+
+		if (!awaitApplicationRelatedData()) {
+			checkIncomplete(verifier.getEnricher());
+			return;
+		}
+		byte[] selectApplicationResponse = selectApplicationResponsePayload;
+		byte[] applicationRelatedData = applicationRelatedDataPayload;
+		updateResult(card -> verifier.complete(card, verified, selectApplicationResponse, applicationRelatedData));
+
+		logger.info("Processed 'select application' response");
+		logger.info("Processed 'internal authenticate' response");
+	}
+
+	/**
+	 * Wait for the application-related data (6E): the select application response, and, as a card need not return it there (MTS7 section 4.1.1), GET DATA of
+	 * it, which the reader then sends before GET (NEXT) DATA of the MTB. So this waits for that, or for GET (NEXT) DATA of the MTB, after which nothing more
+	 * of it will come.
+	 *
+	 * @return true if it is there, false if the input stopped (the processor was closed, or the card was not read in time)
+	 * @throws InterruptedException if interrupted while waiting
+	 */
+
+	private boolean awaitApplicationRelatedData() throws InterruptedException {
+		return awaitInput(() -> selectApplicationResponsePayload != null && (applicationRelatedDataPayload != null || getDataResponsePayload != null));
+	}
+
+	/**
 	 * Enrich the card with its application-related data (6E): from the select application response, or, as a card need not return it there (MTS7 section
 	 * 4.1.1), from GET DATA of it, which the reader then sends before GET (NEXT) DATA of the MTB. So this waits for that, or for GET (NEXT) DATA of the MTB,
 	 * after which nothing more of it will come.
@@ -445,7 +518,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 */
 
 	protected boolean enrich(Mts7CardEnricher enricher) throws InterruptedException, InvalidCardMts7Exception, ReaderMts7Exception {
-		if (!awaitInput(() -> selectApplicationResponsePayload != null && (applicationRelatedDataPayload != null || getDataResponsePayload != null))) {
+		if (!awaitApplicationRelatedData()) {
 			checkIncomplete(enricher);
 			return false;
 		}

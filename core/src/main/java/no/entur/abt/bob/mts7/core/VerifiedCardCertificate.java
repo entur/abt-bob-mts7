@@ -1,0 +1,65 @@
+package no.entur.abt.bob.mts7.core;
+
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
+import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
+
+/**
+ * The certificate of a card which has passed {@linkplain Mts7CardVerifier#verify(CardCertificate)}: the public key of the card, and its thumbprint, which
+ * is not that of a revoked card. Whether the certificate is from its issuer is only known if the {@linkplain #isTrustChainVerified() trust chain is
+ * verified}.
+ */
+
+public class VerifiedCardCertificate {
+
+	private final IssuerSignatureProtectedHeader header;
+	private final IccPublicKey iccPublicKey;
+	private final byte[] thumbprint;
+	private final boolean trustChainVerified;
+
+	VerifiedCardCertificate(IssuerSignatureProtectedHeader header, IccPublicKey iccPublicKey, byte[] thumbprint, boolean trustChainVerified) {
+		this.header = header;
+		this.iccPublicKey = iccPublicKey;
+		this.thumbprint = thumbprint;
+		this.trustChainVerified = trustChainVerified;
+	}
+
+	public IssuerSignatureProtectedHeader getHeader() {
+		return header;
+	}
+
+	public IccPublicKey getIccPublicKey() {
+		return iccPublicKey;
+	}
+
+	public byte[] getThumbprint() {
+		return thumbprint.clone();
+	}
+
+	/**
+	 * @return whether the issuer signature of the certificate was verified with a key of the issuer (door 2)
+	 */
+
+	public boolean isTrustChainVerified() {
+		return trustChainVerified;
+	}
+
+	/**
+	 * Note on the card what is known of it from its certificate: whether its trust chain is verified, its thumbprint, and what the certificate says about
+	 * itself (see {@linkplain VerifyMts7CardFactory#setCertificate(Mts7Card, IssuerSignatureProtectedHeader)}). Before the signature of the card is
+	 * verified, so that a certificate which is not as specified is what the card is to blame for.
+	 *
+	 * @param card the card
+	 * @throws InvalidCardMts7Exception if the validity period of the certificate is not written as timestamps (a problem on the card side)
+	 */
+
+	public void apply(Mts7Card card) throws InvalidCardMts7Exception {
+		if (trustChainVerified) {
+			card.setVerifiedTrustChain(true);
+		}
+		card.setThumbprint(thumbprint);
+		VerifyMts7CardFactory.setCertificate(card, header);
+	}
+
+}

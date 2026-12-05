@@ -8,6 +8,7 @@ import java.util.concurrent.Executor;
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
 import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -35,6 +36,9 @@ public class VerifyKeyPairMts7ProcessorFactory implements Mts7ProcessorFactory {
 	protected final ThumbprintFactory thumbprintFactory;
 	protected final Executor executor;
 	protected final RevokedCards revokedCards;
+
+	// the checks, shared by the processors
+	private final Mts7CardVerifier verifier;
 
 	/**
 	 * Constructor.
@@ -109,10 +113,11 @@ public class VerifyKeyPairMts7ProcessorFactory implements Mts7ProcessorFactory {
 		// fail now rather than for the first card
 		this.executor = Objects.requireNonNull(executor, "executor");
 		this.revokedCards = revokedCards;
+		this.verifier = Mts7CardVerifier.keyPairOnly(factory, enricher, cborMapper, thumbprintFactory, revokedCards);
 	}
 
 	public VerifyKeyPairMts7Processor create() {
-		return new VerifyKeyPairMts7Processor(factory, enricher, cborMapper, thumbprintFactory, executor, revokedCards);
+		return new VerifyKeyPairMts7Processor(verifier, executor);
 	}
 
 }
