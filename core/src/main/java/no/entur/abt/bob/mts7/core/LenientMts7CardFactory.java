@@ -79,6 +79,18 @@ public class LenientMts7CardFactory {
 		this.thumbprintFactory = thumbprintFactory;
 	}
 
+	/**
+	 * Extract the details of a card.
+	 * <p>
+	 * On the card which is returned, {@linkplain Mts7Card#isVerifiedPrivateKeyPresent()} says only that the card signed the challenge with the private
+	 * key for the public key which its certificate states. It can be true for a card which {@linkplain VerifyKeyPairMts7CardFactory} rejects, as none
+	 * of the other checks are done here: not of the major version, of the algorithm of the issuer signature, of the validity period, of whether the
+	 * card is revoked, or of the application-related data against the certificate.
+	 *
+	 * @param card the payloads of the card, of which any may be missing
+	 * @return the card with the details which could be read, never null
+	 */
+
 	public Mts7Card create(Mts7ApduPayloads card) throws KeyPairInvalidCardMts7Exception {
 		Mts7Card result = new Mts7Card();
 		try {
