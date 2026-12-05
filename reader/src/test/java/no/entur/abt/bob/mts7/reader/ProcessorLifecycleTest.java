@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -433,6 +434,32 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			queued.get(0).run();
 			assertThat(processor.waitForVerify(0)).as(name).hasVerifiedKeyPair();
 		}
+	}
+
+	@Test
+	public void testWaitForVerifyRejectsNegativeTimeout() throws Exception {
+		for (Mts7ProcessorFactory processorFactory : processorFactories()) {
+			Mts7Processor processor = processorFactory.create();
+			assertThrows(IllegalArgumentException.class, () -> processor.waitForVerify(-1));
+		}
+	}
+
+	@Test
+	public void testStartCatchDoesNotOverwriteResultWhenAlreadyTaken() throws Exception {
+		// simulate a concurrent close() + waitForVerify(0) claiming processing before executor.execute throws
+		AtomicReference<Mts7Processor> ref = new AtomicReference<>();
+		Mts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory(command -> {
+			Mts7Processor processor = ref.get();
+			processor.close();
+			assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
+			throw new RejectedExecutionException("late rejection");
+		});
+
+		Mts7Processor processor = processorFactory.create();
+		ref.set(processor);
+
+		assertThrows(RejectedExecutionException.class, processor::start);
+		assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
 	}
 
 	@Test
