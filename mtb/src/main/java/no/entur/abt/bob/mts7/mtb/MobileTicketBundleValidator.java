@@ -52,8 +52,10 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * <li>Whether <code>exp</code> and <code>nbf</code> have passed: only their format is checked.</li>
  * <li>The tickets, beyond being JSON.</li>
  * </ul>
- * The input is not trusted: lengths which are longer than the data are rejected, and the nesting of arrays and maps is limited. Instances are thread safe, so a
- * single instance can be shared by all threads.
+ * The input is not trusted: lengths which are longer than the data are rejected, and each encoded data item (the container, the major version, the Issuer
+ * Signed Ticket Bundle, the header and the Ticket Bundle) is limited to a nesting of 64 arrays and maps, and to 65,536 data items, so that the memory which the
+ * validation takes is bounded. These limits are not in MTS1, but no bundle of up to 64 KiB is affected by the second. Instances are thread safe, so a single
+ * instance can be shared by all threads.
  */
 
 public class MobileTicketBundleValidator {

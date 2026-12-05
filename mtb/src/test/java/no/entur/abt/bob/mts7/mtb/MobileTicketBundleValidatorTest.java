@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -234,6 +235,21 @@ public class MobileTicketBundleValidatorTest {
 		}
 		nested.append("A0");
 		assertInvalid(bundle(header(), map("71", raw(nested.toString())), signature(64)), "nested deeper than");
+	}
+
+	@Test
+	public void testRejectsTooManyDataItems() throws Exception {
+		// a flat array of empty maps, one byte each, in place of the byte string p
+		int count = StrictCborReader.MAX_ITEMS;
+		byte[] emptyMaps = new byte[count];
+		Arrays.fill(emptyMaps, (byte) 0xA0);
+		assertInvalid(container(cbor("1"), new Raw(concat(Hex.decode("9A00010000"), emptyMaps))), "More than 65536 data items in the MTB Container");
+
+		// up to the limit in the Ticket Bundle: the map, the participant identifier, the array and the tickets
+		List<Object> tickets = new ArrayList<>(Collections.nCopies(count - 3, ""));
+		assertValid(bundle(header(), map("71", tickets), signature(64)));
+		tickets.add("");
+		assertInvalid(bundle(header(), map("71", tickets), signature(64)), "More than 65536 data items in the Ticket Bundle");
 	}
 
 	@Test

@@ -27,7 +27,8 @@ import com.fasterxml.jackson.dataformat.cbor.CBORParser;
  * <p>
  * Not checked: whether lengths are definite and encoded in the shortest form, as MTS1 does not require it, and Jackson does not tell.
  * <p>
- * The input is not trusted: Jackson rejects lengths which are longer than the data, and the nesting of arrays and maps is limited.
+ * The input is not trusted: Jackson rejects lengths which are longer than the data, and both the nesting of arrays and maps and the number of data items are
+ * limited, so that the memory for the decoded data item is bounded.
  */
 
 final class StrictCborReader {
@@ -38,6 +39,13 @@ final class StrictCborReader {
 
 	static final int MAX_DEPTH = 64;
 
+	/**
+	 * The most data items (strings, arrays and maps, keys included) which the data item may consist of, beyond which it is rejected, so that the memory for the
+	 * decoded items is bounded, whatever the size of the input. As each data item takes at least one byte, 64 KiB of data can not have more.
+	 */
+
+	static final int MAX_ITEMS = 65_536;
+
 	private static final String JSON_AS_TEXT = ", as all JSON data types are encoded as text strings (MTS1 section 2.3)";
 
 	// thread safe, and only used for parsers
@@ -46,6 +54,7 @@ final class StrictCborReader {
 	private final CBORParser parser;
 	private final byte[] data;
 	private final String description;
+	private int items;
 
 	private StrictCborReader(CBORParser parser, byte[] data, String description) {
 		this.parser = parser;
@@ -85,6 +94,7 @@ final class StrictCborReader {
 		if (token == null) {
 			throw fail("Unexpected end of the data");
 		}
+		count();
 		int initial = initialByte();
 		if (parser.getCurrentTag() != -1 || initial >>> 5 == 6) {
 			throw fail("Unexpected tag, as MTS1 (section 2.3) has none");
@@ -137,6 +147,7 @@ final class StrictCborReader {
 		Map<String, Object> entries = new LinkedHashMap<>();
 		JsonToken token;
 		while ((token = parser.nextToken()) == JsonToken.FIELD_NAME) {
+			count();
 			// Jackson converts integer and byte string keys to text
 			if (parser.getCurrentTag() != -1 || initialByte() >>> 5 != 3) {
 				throw fail("Expected a text string as key, as all object keys are encoded as text strings (MTS1 section 2.3)");
@@ -151,6 +162,12 @@ final class StrictCborReader {
 			throw fail(token == null ? "Unexpected end of the data" : "Unexpected " + token + " in a map");
 		}
 		return entries;
+	}
+
+	private void count() throws MobileTicketBundleValidationException {
+		if (++items > MAX_ITEMS) {
+			throw fail("More than " + MAX_ITEMS + " data items");
+		}
 	}
 
 	private void checkDepth(int depth) throws MobileTicketBundleValidationException {
