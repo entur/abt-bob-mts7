@@ -17,6 +17,10 @@ updates:
         update-types:
           - "patch"
           - "minor"
+    ignore:
+      # version 3 is compiled for Java 11, and the library is for Java 8
+      - dependency-name: "jakarta.annotation:jakarta.annotation-api"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: "daily"
 

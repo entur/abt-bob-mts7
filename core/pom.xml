@@ -29,6 +29,14 @@
             <groupId>no.entur.abt.bob.api</groupId>
             <artifactId>participant-metadata-model</artifactId>
         </dependency>
+        <!--
+            The annotations of the participant metadata model. The model comes with version 3 of them, which is compiled for Java 11 and does not
+            load on Java 8, so the version is set here, where it is also the version for those who use this library with Maven.
+        -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+        </dependency>
 		<dependency>
 	        <groupId>no.entur.abt.bob.mts7</groupId>
 	        <artifactId>simple-api</artifactId>

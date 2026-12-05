@@ -56,6 +56,8 @@
         <animal-sniffer-maven-plugin.version>1.29.2</animal-sniffer-maven-plugin.version>
         <gummy-bears.version>0.16.0</gummy-bears.version>
         <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
+        <!-- 2: the last which is compiled for Java 8 -->
+        <jakarta.annotation-api.version>2.1.1</jakarta.annotation-api.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <slf4j.version>2.0.20</slf4j.version>
@@ -186,6 +188,11 @@
                 <groupId>no.entur.abt.bob.api</groupId>
                 <artifactId>participant-metadata-server</artifactId>
                 <version>${bob.openapi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>jakarta.annotation</groupId>
+                <artifactId>jakarta.annotation-api</artifactId>
+                <version>${jakarta.annotation-api.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.nimbusds</groupId>
