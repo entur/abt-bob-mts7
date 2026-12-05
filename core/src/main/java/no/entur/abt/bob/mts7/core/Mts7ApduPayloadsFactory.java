@@ -432,10 +432,10 @@ public class Mts7ApduPayloadsFactory {
 	 * @return the problem with the reader if it did not retrieve all of the response: no GET RESPONSE after 61xx, or the command not sent again with other
 	 *         lengths when the card asked for it; null if it did
 	 * @throws MalformedCardCommandException   if a GET RESPONSE command is not as MTS7 specifies it (a problem with the reader)
-	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands,
-	 *                                         asks for other lengths although it was sent the Le which it asked for, or rejects the last command with wrong
-	 *                                         length (6700) although there are no other lengths to send it with (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])})
-	 *                                         (a problem on the card side)
+	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands
+	 *                                         (where one sent again after 6700 or 6Cxx counts once), asks for other lengths although it was sent the Le which it
+	 *                                         asked for, or rejects the last command with wrong length (6700) although there are no other lengths to send it with
+	 *                                         (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}) (a problem on the card side)
 	 */
 
 	protected static InsufficientCardCommandsException checkChain(Chain chain) throws MalformedCardCommandException, UnexpectedCardResponseException {
