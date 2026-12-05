@@ -15,6 +15,7 @@ import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.core.exception.UnexpectedCardCommandException;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 
 /**
  * Every response may come in parts (MTS7 section 2.1): the card says that there is more (61xx), and the reader retrieves it with GET RESPONSE. Whoever
@@ -340,13 +341,19 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 				.withStatusWord(0x6C, 0x10)
 				.build()
 				.getBytes();
+		byte[] getResponseLe16 = Mts7Commands.newGetResponseBuilder()
+				.withNe(16)
+				.build()
+				.getBytes();
 
+		// the first GET RESPONSE: extended, short, and then the Le which the card asked for
 		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
 				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
 				.withExchange(GET_NEXT_DATA_COMMAND, MORE)
 				.withExchange(GET_RESPONSE_COMMAND, WRONG_LENGTH)
-				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLe);
-		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLe)
+				.withExchange(getResponseLe16, MORE);
+		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 2; i++) {
 			builder.withExchange(GET_RESPONSE_SHORT_COMMAND, MORE);
 		}
 		Mts7ApduExchanges exchanges = builder

@@ -624,11 +624,6 @@ public class ApduLengthTest extends AbstractExecutorTest {
 			Mts7Exchange card = new Mts7Exchange() {
 
 				@Override
-				public byte[] getTagId() {
-					return delegate.getTagId();
-				}
-
-				@Override
 				public byte[] transceive(byte[] command) throws IOException {
 					received.add(command.clone());
 					if (Arrays.equals(command, GET_NEXT_DATA_EXTENDED_LENGTH)) {
@@ -676,11 +671,6 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		List<byte[]> received = new ArrayList<>();
 		int[] shortCalls = { 0 };
 		Mts7Exchange card = new Mts7Exchange() {
-
-			@Override
-			public byte[] getTagId() {
-				return delegate.getTagId();
-			}
 
 			@Override
 			public byte[] transceive(byte[] command) throws IOException {

@@ -50,7 +50,7 @@ public class Mts7ApduPayloadsFactory {
 
 	/**
 	 * The maximum number of GET RESPONSE commands for a single command, as in the readers in this library. A card which still says that there is more is to
-	 * blame.
+	 * blame. A GET RESPONSE which the card did not execute because of its lengths (6700 or 6Cxx), and which the reader sent again, counts once.
 	 */
 
 	public static final int MAXIMUM_GET_RESPONSE_COMMANDS = 256;
@@ -417,7 +417,8 @@ public class Mts7ApduPayloadsFactory {
 	 * therefore the fault of the card:
 	 * <ul>
 	 * <li>The card keeps saying 61xx. Each GET RESPONSE gets another 61xx, so the response never ends, and a reader has to give up at some point. After
-	 * {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands the card is to blame.</li>
+	 * {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands the card is to blame, where one which the card did not execute because of its lengths
+	 * (6700 or 6Cxx), and which the reader sent again, counts once.</li>
 	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the reader
 	 * could have sent.</li>
 	 * <li>The card rejects a short Le of 00 with 6700. That is the last length a reader can send the command with (see

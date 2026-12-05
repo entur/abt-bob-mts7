@@ -48,8 +48,9 @@ public class Mts7ApduExchangesFactory {
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
 
 	/**
-	 * The maximum number of GET RESPONSE commands for a single command. A card which keeps saying that there is more data must not keep the reader busy
-	 * forever. A real response is a few parts; with a typical maximum response length of a few hundred bytes this allows tens of kilobytes.
+	 * The maximum number of GET RESPONSE commands for a single command; one which is sent again with other lengths counts once. A card which keeps saying that
+	 * there is more data must not keep the reader busy forever. A real response is a few parts; with a typical maximum response length of a few hundred bytes
+	 * this allows tens of kilobytes.
 	 */
 
 	protected static final int MAX_GET_RESPONSE_COMMANDS = 256;
@@ -265,7 +266,6 @@ public class Mts7ApduExchangesFactory {
 
 		ByteArrayOutputStream bout = new ByteArrayOutputStream();
 		int count = 0;
-		boolean[] wrongExtendedLength = isExtendedLength(getResponseCommand) ? new boolean[1] : null;
 		do {
 			// save payload only
 			bout.write(response, 0, response.length - 2);
@@ -276,14 +276,16 @@ public class Mts7ApduExchangesFactory {
 			}
 
 			// a copy for each GET RESPONSE, as each is recorded
-			exchange = transceiveWithLengths(card, getResponseCommand.clone(), null, wrongExtendedLength);
+			byte[] getResponse = getResponseCommand.clone();
+			byte[] getResponseResponse = transceive(card, getResponse);
+			if (isWrongLength(getResponseResponse) && isExtendedLength(getResponse)) {
+				// the card does not support an extended Le for GET RESPONSE (MTS7 section 3.1.4): short length for this part and the rest, rather than an
+				// extended Le which the card rejects for each part. Not the Le which the card asks for (6Cxx), which is for one part only.
+				getResponseCommand = withNe(getResponseCommand, 256);
+			}
+			exchange = transceiveWithLengths(card, getResponse, getResponseResponse);
 			command = exchange[0];
 			response = exchange[1];
-			if (wrongExtendedLength != null && wrongExtendedLength[0]) {
-				// the card rejected an extended Le on GET RESPONSE with 6700; use short length for the remaining parts
-				getResponseCommand = withNe(getResponseCommand, 256);
-				wrongExtendedLength = null;
-			}
 		} while (isContinue(response));
 
 		checkSuccess(command, response);
@@ -308,11 +310,6 @@ public class Mts7ApduExchangesFactory {
 
 	protected static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
 			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
-		return transceiveWithLengths(card, command, response, null);
-	}
-
-	private static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response, boolean[] wrongExtendedLength)
-			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
 		if (response == null) {
 			response = transceive(card, command);
 		}
@@ -323,9 +320,6 @@ public class Mts7ApduExchangesFactory {
 				break;
 			}
 			boolean asked = (response[0] & 0xFF) == 0x6C;
-			if (wrongExtendedLength != null && isWrongLength(response) && isExtendedLength(command)) {
-				wrongExtendedLength[0] = true;
-			}
 			command = again;
 			response = transceive(card, command);
 			if (asked && response.length == 2 && ((response[0] & 0xFF) == 0x6C || isWrongLength(response))) {
