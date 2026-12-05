@@ -25,7 +25,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * </pre>
  * <p>
  * All parameter values except tpk, including the minor version number (miv), are encoded as CBOR text strings, as required by section 2.3 and the schema in
- * section 5 of MTS1. When parsing, other scalar types are converted to text, so that a miv encoded as a CBOR integer is also accepted.
+ * section 5 of MTS1. When parsing, a miv encoded as a CBOR integer is also accepted and converted to text.
  * <p>
  * Use {@linkplain MobileTicketBundleWriter} to encode the header, so that the encoding is stable byte for byte.
  */
