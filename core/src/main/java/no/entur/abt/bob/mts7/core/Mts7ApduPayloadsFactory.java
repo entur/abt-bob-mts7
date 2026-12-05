@@ -471,12 +471,14 @@ public class Mts7ApduPayloadsFactory {
 		// Only the last exchange decides, as the reader followed up on those before it. A chain whose last response is neither 61xx nor asks for the
 		// command again is complete, whatever the response is, which the caller checks.
 
-		// the GET RESPONSE commands are as MTS7 specifies them, and counted for (1)
+		// the GET RESPONSE commands are as MTS7 specifies them, and counted for (1); checking-error retries (6700/6Cxx) were not executed by the card
 		int getResponseCommands = 0;
 		for (Mts7ApduExchange exchange : chain.getExchanges()) {
 			if (isResponseCommand(exchange.getCommand())) {
 				checkGetCommand(exchange.getCommand(), exchange.getResponse());
-				getResponseCommands++;
+				if (!isAgain(exchange.getCommand(), exchange.getResponse())) {
+					getResponseCommands++;
+				}
 			}
 		}
 		Mts7ApduExchange last = chain.getLast();

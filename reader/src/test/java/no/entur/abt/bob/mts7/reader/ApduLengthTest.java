@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -72,6 +73,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	private static final byte[] GET_NEXT_DATA_SHORT_LENGTH = Mts7Commands.newGetNextDataBuilder(0x7F21)
 			.withNe(256)
+			.build()
+			.getBytes();
+
+	private static final byte[] GET_RESPONSE_EXTENDED_LENGTH = Mts7Commands.newGetResponseBuilder()
+			.withNe(65536)
 			.build()
 			.getBytes();
 
@@ -595,5 +601,121 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// the processing was run by the thread which waited for it, so the executor does not run it again
 		assertEquals(1, queued.size());
 		queued.get(0).run();
+	}
+
+	@Test
+	public void testCardWhichRejectsExtendedLengthGetResponseDowngradesSubsequentParts() throws Exception {
+		// card accepts extended GET NEXT DATA in 3 parts, rejects extended GET RESPONSE with 6700, and answers short GET RESPONSE for parts 2 and 3
+		EmulatedMts7Card delegate = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.build();
+		byte[] mtb = delegate.getResources().getMobileTicketBundle();
+		int split1 = mtb.length / 3;
+		int split2 = (mtb.length * 2) / 3;
+
+		byte[] part1 = withStatusWord(Arrays.copyOfRange(mtb, 0, split1), 0x61, 0x00);
+		byte[] part2 = withStatusWord(Arrays.copyOfRange(mtb, split1, split2), 0x61, 0x00);
+		byte[] part3 = withStatusWord(Arrays.copyOfRange(mtb, split2, mtb.length), 0x90, 0x00);
+		byte[] wrongLength = new byte[] { 0x67, 0x00 };
+
+		for (boolean withProcessor : new boolean[] { false, true }) {
+			List<byte[]> received = new ArrayList<>();
+			int[] getResponseShortCalls = { 0 };
+			Mts7Exchange card = new Mts7Exchange() {
+
+				@Override
+				public byte[] getTagId() {
+					return delegate.getTagId();
+				}
+
+				@Override
+				public byte[] transceive(byte[] command) throws IOException {
+					received.add(command.clone());
+					if (Arrays.equals(command, GET_NEXT_DATA_EXTENDED_LENGTH)) {
+						return part1;
+					}
+					if (Arrays.equals(command, GET_RESPONSE_EXTENDED_LENGTH)) {
+						return wrongLength;
+					}
+					if (Arrays.equals(command, GET_RESPONSE_SHORT_LENGTH)) {
+						return getResponseShortCalls[0]++ == 0 ? part2 : part3;
+					}
+					return delegate.transceive(command);
+				}
+			};
+
+			Mts7ApduExchanges exchanges = withProcessor ? readWithProcessor(card, random()) : read(card, random());
+
+			// extended GET RESPONSE is sent only once; the third part uses short GET RESPONSE directly
+			assertRead(received, exchanges, mtb,
+					GET_NEXT_DATA_EXTENDED_LENGTH,
+					GET_RESPONSE_EXTENDED_LENGTH,
+					GET_RESPONSE_SHORT_LENGTH,
+					GET_RESPONSE_SHORT_LENGTH);
+			assertVerifiedPrivateKey(exchanges);
+		}
+	}
+
+	@Test
+	public void testCardWhichRejectsExtendedGetResponseThenAsksExactLeDowngradesToShortLength() throws Exception {
+		// card rejects extended GET RESPONSE with 6700, asks for exact Le on part 2 with 6Cxx, and then returns part 3 to standard short GET RESPONSE (Le=00)
+		EmulatedMts7Card delegate = EmulatedMts7Card.newBuilder(issuer)
+				.withParticipantId(10)
+				.build();
+		byte[] mtb = delegate.getResources().getMobileTicketBundle();
+		int split1 = mtb.length / 3;
+		int split2 = split1 + 16;
+
+		byte[] part1 = withStatusWord(Arrays.copyOfRange(mtb, 0, split1), 0x61, 0x00);
+		byte[] part2 = withStatusWord(Arrays.copyOfRange(mtb, split1, split2), 0x61, 0x00);
+		byte[] part3 = withStatusWord(Arrays.copyOfRange(mtb, split2, mtb.length), 0x90, 0x00);
+		byte[] wrongLength = new byte[] { 0x67, 0x00 };
+		byte[] wrongLe16 = new byte[] { 0x6C, 0x10 };
+		byte[] getResponseLe16 = Mts7Commands.newGetResponseBuilder().withNe(16).build().getBytes();
+
+		List<byte[]> received = new ArrayList<>();
+		int[] shortCalls = { 0 };
+		Mts7Exchange card = new Mts7Exchange() {
+
+			@Override
+			public byte[] getTagId() {
+				return delegate.getTagId();
+			}
+
+			@Override
+			public byte[] transceive(byte[] command) throws IOException {
+				received.add(command.clone());
+				if (Arrays.equals(command, GET_NEXT_DATA_EXTENDED_LENGTH)) {
+					return part1;
+				}
+				if (Arrays.equals(command, GET_RESPONSE_EXTENDED_LENGTH)) {
+					return wrongLength;
+				}
+				if (Arrays.equals(command, GET_RESPONSE_SHORT_LENGTH)) {
+					return shortCalls[0]++ == 0 ? wrongLe16 : part3;
+				}
+				if (Arrays.equals(command, getResponseLe16)) {
+					return part2;
+				}
+				return delegate.transceive(command);
+			}
+		};
+
+		Mts7ApduExchanges exchanges = read(card, random());
+
+		assertRead(received, exchanges, mtb,
+				GET_NEXT_DATA_EXTENDED_LENGTH,
+				GET_RESPONSE_EXTENDED_LENGTH,
+				GET_RESPONSE_SHORT_LENGTH,
+				getResponseLe16,
+				GET_RESPONSE_SHORT_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	private static byte[] withStatusWord(byte[] data, int sw1, int sw2) {
+		byte[] response = Arrays.copyOf(data, data.length + 2);
+		response[data.length] = (byte) sw1;
+		response[data.length + 1] = (byte) sw2;
+		return response;
 	}
 }

@@ -265,6 +265,7 @@ public class Mts7ApduExchangesFactory {
 
 		ByteArrayOutputStream bout = new ByteArrayOutputStream();
 		int count = 0;
+		boolean[] wrongExtendedLength = isExtendedLength(getResponseCommand) ? new boolean[1] : null;
 		do {
 			// save payload only
 			bout.write(response, 0, response.length - 2);
@@ -275,9 +276,14 @@ public class Mts7ApduExchangesFactory {
 			}
 
 			// a copy for each GET RESPONSE, as each is recorded
-			exchange = transceiveWithLengths(card, getResponseCommand.clone(), null);
+			exchange = transceiveWithLengths(card, getResponseCommand.clone(), null, wrongExtendedLength);
 			command = exchange[0];
 			response = exchange[1];
+			if (wrongExtendedLength != null && wrongExtendedLength[0]) {
+				// the card rejected an extended Le on GET RESPONSE with 6700; use short length for the remaining parts
+				getResponseCommand = withNe(getResponseCommand, 256);
+				wrongExtendedLength = null;
+			}
 		} while (isContinue(response));
 
 		checkSuccess(command, response);
@@ -302,6 +308,11 @@ public class Mts7ApduExchangesFactory {
 
 	protected static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
 			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
+		return transceiveWithLengths(card, command, response, null);
+	}
+
+	private static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response, boolean[] wrongExtendedLength)
+			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
 		if (response == null) {
 			response = transceive(card, command);
 		}
@@ -312,6 +323,9 @@ public class Mts7ApduExchangesFactory {
 				break;
 			}
 			boolean asked = (response[0] & 0xFF) == 0x6C;
+			if (wrongExtendedLength != null && isWrongLength(response) && isExtendedLength(command)) {
+				wrongExtendedLength[0] = true;
+			}
 			command = again;
 			response = transceive(card, command);
 			if (asked && response.length == 2 && ((response[0] & 0xFF) == 0x6C || isWrongLength(response))) {

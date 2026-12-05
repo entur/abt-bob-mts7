@@ -331,4 +331,44 @@ public class Mts7ApduPayloadsFactoryResponsesInPartsTest extends AbstractMts7Apd
 
 		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
 	}
+
+	@Test
+	public void testLengthRetriesOfGetResponseDoNotCountTowardsLimit() throws Exception {
+		// checking-error retries (6700 / 6Cxx) were not executed by the card, so MAXIMUM_GET_RESPONSE_COMMANDS - 1 executed GET RESPONSE commands is still a
+		// reader problem even when preceded by retries
+		byte[] wrongLe = ResponseAPDU.newBuilder()
+				.withStatusWord(0x6C, 0x10)
+				.build()
+				.getBytes();
+
+		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, MORE)
+				.withExchange(GET_RESPONSE_COMMAND, WRONG_LENGTH)
+				.withExchange(GET_RESPONSE_SHORT_COMMAND, wrongLe);
+		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS - 1; i++) {
+			builder.withExchange(GET_RESPONSE_SHORT_COMMAND, MORE);
+		}
+		Mts7ApduExchanges exchanges = builder
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(InsufficientCardCommandsException.class, () -> factory.createCard(exchanges));
+	}
+
+	@Test
+	public void testCardWhichKeepsSayingThereIsMoreAfterLengthRetryIsCardProblem() throws Exception {
+		Mts7ApduExchanges.Builder builder = Mts7ApduExchanges.newBuilder()
+				.withExchange(SELECT_BOB_COMMAND, SELECT_APPLICATION_RESPONSE)
+				.withExchange(GET_NEXT_DATA_COMMAND, MORE)
+				.withExchange(GET_RESPONSE_COMMAND, WRONG_LENGTH);
+		for (int i = 0; i < Mts7ApduPayloadsFactory.MAXIMUM_GET_RESPONSE_COMMANDS; i++) {
+			builder.withExchange(GET_RESPONSE_SHORT_COMMAND, MORE);
+		}
+		Mts7ApduExchanges exchanges = builder
+				.withExchange(INTERNAL_AUTHENTICATE_COMMAND, SIGNATURE_RESPONSE)
+				.build();
+
+		assertThrows(UnexpectedCardResponseException.class, () -> factory.createCard(exchanges));
+	}
 }
