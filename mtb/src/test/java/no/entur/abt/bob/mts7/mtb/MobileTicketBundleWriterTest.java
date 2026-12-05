@@ -31,7 +31,8 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 public class MobileTicketBundleWriterTest {
 
 	// ECDSA with the r||s signature encoding used by JWS and BoB
-	private static final String ES256 = "SHA256withECDSAinP1363Format";
+	// ES256 with the signature as in ASN.1 (DER); "SHA256withECDSAinP1363Format", which has it as in the MTB, is not in Java 8
+	private static final String ES256_DER = "SHA256withECDSA";
 
 	// genuine card, issuer 10 (without the status words)
 	private static final String CARD = "A26176426131617058F88358B1A663616C6765455332353663696964623130636B69646B31303A3230323330323133636D69766136636E6266703230323330363136543131303233365A6374706BA4636B74796245436363727665502D3235366178782B67524531454B772D63475F37415543306835372D54355759416E51634457597275374A776D4C476756666F6179782B706B516B6A56636832543264615F582D4B5368735141515A306A47485A483179775A47546456646236645141A05840A5D45B265A806B649F19432F05F91FAB5854AEAFCFC1B75A63072B88F2EB35BA5A7A3B53B5FC71A3C3DCC7727E9C8C9845F7DEF2756179D54D111E46E58C4603";
@@ -88,11 +89,11 @@ public class MobileTicketBundleWriterTest {
 		IssuerSignatureProtectedHeader header = header();
 		byte[][] signedElements = new byte[][] { writer.writeIssuerSignatureProtectedHeader(header), MobileTicketBundleWriter.emptyTicketBundle() };
 
-		Signature signer = Signature.getInstance(ES256);
+		Signature signer = Signature.getInstance(ES256_DER);
 		signer.initSign(issuerKey.getPrivate());
 		signer.update(writer.writeSignedData(signedElements));
 
-		byte[] encoded = writer.write(new MobileTicketBundle(signedElements, signer.sign(), header));
+		byte[] encoded = writer.write(new MobileTicketBundle(signedElements, toConcatenated(signer.sign()), header));
 
 		MobileTicketBundle parsed = parser.parse(encoded);
 		assertEquals(MobileTicketBundle.MAJOR_VERSION, parsed.getMajorVersion());
@@ -259,10 +260,10 @@ public class MobileTicketBundleWriterTest {
 		byte[] elements = Arrays.copyOfRange(recommended, 1, recommended.length);
 		byte[] signedData = concat(new byte[] { (byte) 0x98, 0x02 }, elements);
 
-		Signature signer = Signature.getInstance(ES256);
+		Signature signer = Signature.getInstance(ES256_DER);
 		signer.initSign(issuerKey.getPrivate());
 		signer.update(signedData);
-		byte[] signature = signer.sign();
+		byte[] signature = toConcatenated(signer.sign());
 
 		byte[] p = concat(new byte[] { (byte) 0x98, 0x03 }, elements, new byte[] { 0x58, (byte) signature.length }, signature);
 
@@ -298,10 +299,10 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	private boolean verifySignedData(MobileTicketBundle bundle, PublicKey publicKey) throws Exception {
-		Signature verifier = Signature.getInstance(ES256);
+		Signature verifier = Signature.getInstance(ES256_DER);
 		verifier.initVerify(publicKey);
 		verifier.update(bundle.getSignedData());
-		return verifier.verify(bundle.getSignature());
+		return verifier.verify(toDer(bundle.getSignature()));
 	}
 
 	@Test
@@ -396,10 +397,38 @@ public class MobileTicketBundleWriterTest {
 	}
 
 	private boolean verify(MobileTicketBundle bundle, PublicKey publicKey) throws Exception {
-		Signature verifier = Signature.getInstance(ES256);
+		Signature verifier = Signature.getInstance(ES256_DER);
 		verifier.initVerify(publicKey);
 		verifier.update(writer.writeSignedData(bundle.getSignedElements()));
-		return verifier.verify(bundle.getSignature());
+		return verifier.verify(toDer(bundle.getSignature()));
+	}
+
+	// The signature of an MTB is R and S of 32 bytes each, one after the other. Java 8 signs and verifies with them as two ASN.1 integers in a
+	// sequence, which is short enough here for its lengths to be of one byte.
+
+	private static byte[] toConcatenated(byte[] der) {
+		int lengthOfR = der[3];
+		byte[] r = Arrays.copyOfRange(der, 4, 4 + lengthOfR);
+		int lengthOfS = der[4 + lengthOfR + 1];
+		byte[] s = Arrays.copyOfRange(der, 4 + lengthOfR + 2, 4 + lengthOfR + 2 + lengthOfS);
+
+		byte[] signature = new byte[64];
+		copyRightAligned(new BigInteger(1, r).toByteArray(), signature, 0);
+		copyRightAligned(new BigInteger(1, s).toByteArray(), signature, 32);
+		return signature;
+	}
+
+	// an integer of at most 32 bytes, apart from a leading zero for its sign, to 32 bytes
+	private static void copyRightAligned(byte[] integer, byte[] signature, int offset) {
+		int count = Math.min(integer.length, 32);
+		System.arraycopy(integer, integer.length - count, signature, offset + 32 - count, count);
+	}
+
+	private static byte[] toDer(byte[] signature) {
+		byte[] r = new BigInteger(1, Arrays.copyOfRange(signature, 0, 32)).toByteArray();
+		byte[] s = new BigInteger(1, Arrays.copyOfRange(signature, 32, 64)).toByteArray();
+
+		return concat(new byte[] { 0x30, (byte) (2 + r.length + 2 + s.length), 0x02, (byte) r.length }, r, new byte[] { 0x02, (byte) s.length }, s);
 	}
 
 	private static PublicKey p256PublicKey(String x, String y) throws Exception {
