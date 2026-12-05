@@ -330,8 +330,121 @@ public class MobileTicketBundleParserTest {
 		System.arraycopy(headerBytes, 0, headerWithTrailing, 0, headerBytes.length);
 		assertThrows(IOException.class, () -> parser.parse(encode(headerWithTrailing, new byte[] { 1 })));
 
+		// CBOR null signed element with trailing byte, CBOR undefined (F7), and empty signed element
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("F600"), new byte[] { 1 })));
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("F7"), new byte[] { 1 })));
+		assertThrows(IOException.class, () -> parser.parse(encode(new byte[0], new byte[] { 1 })));
+
 		assertThrows(IOException.class, () -> parser.parse(null));
 		assertThrows(IOException.class, () -> parser.parse(new byte[0]));
+	}
+
+	@Test
+	public void testRejectsInvalidMajorVersionValues() throws Exception {
+		byte[] validP = hex("8241A04103");
+		// empty, CBOR null, integer 1, boolean true, nested byte string h'31', tagged text string tag(24) "1"
+		for (String vHex : new String[] { "", "F6", "01", "F5", "4131", "D8186131" }) {
+			Map<String, Object> outer = new LinkedHashMap<>();
+			outer.put("v", hex(vHex));
+			outer.put("p", validP);
+			assertThrows(IOException.class, () -> parser.parse(CBOR.writeValueAsBytes(outer)), vHex);
+		}
+	}
+
+	@Test
+	public void testRejectsNonTextMapKeys() throws Exception {
+		// outer container: { h'70': h'8241A04103' } (byte-string key "p")
+		assertThrows(IOException.class, () -> parser.parse(hex("A14170458241A04103")));
+		// outer container: { 1: 2, "p": h'8241A04103' } (integer key)
+		assertThrows(IOException.class, () -> parser.parse(hex("A201026170458241A04103")));
+		// header: { h'696964': "10", "kid": "k1" } (byte-string key "iid")
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A243696964623130636B6964626B31"), new byte[] { 1 })));
+		// tpk: { "iid": "10", "kid": "k1", "tpk": { 1: "EC" } }
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A363696964623130636B6964626B316374706BA101624543"), new byte[] { 1 })));
+
+		// unknown text-keyed scalar and compound fields before "p" are still skipped cleanly
+		// { "a": "hello", "b": h'0102', "c": { "k": [1, 2] }, "p": h'8241A04103' }
+		byte[] validWithUnknowns = hex("BF61616568656C6C6F61624201026163BF616B9F0102FFFF6170458241A04103FF");
+		assertArrayEquals(hex("8141A0"), parser.parse(validWithUnknowns).getSignedData());
+	}
+
+	@Test
+	public void testRejectsCborTags() throws Exception {
+		// tag(24) and self-describe tag(55799) on outer container
+		assertThrows(IOException.class, () -> parser.parse(hex("D818A16170458241A04103")));
+		assertThrows(IOException.class, () -> parser.parse(hex("D9D9F7A16170458241A04103")));
+		// tag(24) on "p" value
+		assertThrows(IOException.class, () -> parser.parse(hex("A16170D818458241A04103")));
+		// tag(24) on "v" value
+		assertThrows(IOException.class, () -> parser.parse(hex("A26176D8184261316170458241A04103")));
+		// tag(24) on p array
+		assertThrows(IOException.class, () -> parser.parse(encodeP(hex("D8188241A04103"))));
+		// tag(24) on p element (must be malformed IOException, not UnsupportedElementEncodingException)
+		IOException taggedElement = assertThrows(IOException.class, () -> parser.parse(encodeP(hex("82D81841A04103"))));
+		assertFalse(taggedElement instanceof UnsupportedElementEncodingException);
+		// tag(24) on header map
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("D818A0"), new byte[] { 1 })));
+		// tag(24) on miv integer and tag(2) positive bignum on miv
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A363696964623130636B6964626B31636D6976D81806"), new byte[] { 1 })));
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A363696964623130636B6964626B31636D6976C24106"), new byte[] { 1 })));
+		// tag(24) on tpk map
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A363696964623130636B6964626B316374706BD818A0"), new byte[] { 1 })));
+	}
+
+	@Test
+	public void testRejectsDuplicateKeysAndInvalidTypesInHeaderAndTpk() throws Exception {
+		// duplicate "did" in header: { "did": "d", "did": "x", "iid": "10", "kid": "k1" }
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A463646964616463646964617863696964623130636B6964626B31"), new byte[] { 1 })));
+		// duplicate "iid" in header: { "iid": "10", "iid": "99", "kid": "k1" }
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A36369696462313063696964623939636B6964626B31"), new byte[] { 1 })));
+		// duplicate "kty" in tpk: { "iid": "10", "kid": "k1", "tpk": { "kty": "EC", "kty": "RSA" } }
+		assertThrows(IOException.class,
+				() -> parser.parse(encode(hex("A363696964623130636B6964626B316374706BA2636B7479624543636B747963525341"), new byte[] { 1 })));
+
+		// invalid scalar/null types in header
+		Map<String, Object> intIid = header();
+		intIid.put("iid", 10);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(intIid), new byte[] { 1 })));
+
+		Map<String, Object> boolKid = header();
+		boolKid.put("kid", true);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(boolKid), new byte[] { 1 })));
+
+		Map<String, Object> nullDid = header();
+		nullDid.put("did", null);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(nullDid), new byte[] { 1 })));
+
+		Map<String, Object> boolMiv = header();
+		boolMiv.put("miv", true);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(boolMiv), new byte[] { 1 })));
+
+		Map<String, Object> floatMiv = header();
+		floatMiv.put("miv", 1.5);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(floatMiv), new byte[] { 1 })));
+
+		Map<String, Object> nullMiv = header();
+		nullMiv.put("miv", null);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(nullMiv), new byte[] { 1 })));
+
+		// CBOR simple(6) (0xE6) on miv must not be accepted as integer 6
+		assertThrows(IOException.class, () -> parser.parse(encode(hex("A363696964623130636B6964626B31636D6976E6"), new byte[] { 1 })));
+
+		Map<String, Object> nullTpk = header();
+		nullTpk.put("tpk", null);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(nullTpk), new byte[] { 1 })));
+
+		// invalid scalar/null types in tpk
+		Map<String, Object> intKty = header();
+		@SuppressWarnings("unchecked")
+		Map<String, Object> intKtyTpk = (Map<String, Object>) intKty.get("tpk");
+		intKtyTpk.put("kty", 1);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(intKty), new byte[] { 1 })));
+
+		Map<String, Object> nullX = header();
+		@SuppressWarnings("unchecked")
+		Map<String, Object> nullXTpk = (Map<String, Object>) nullX.get("tpk");
+		nullXTpk.put("x", null);
+		assertThrows(IOException.class, () -> parser.parse(encode(CBOR.writeValueAsBytes(nullX), new byte[] { 1 })));
 	}
 
 	@Test
