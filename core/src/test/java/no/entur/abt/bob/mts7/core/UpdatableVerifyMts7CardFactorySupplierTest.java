@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -31,8 +32,10 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.IssuerPublicKey;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 
 public class UpdatableVerifyMts7CardFactorySupplierTest {
 
@@ -317,6 +320,37 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		// the source says that the set is still up to date
 		supplier.confirmUpToDate(now);
 		assertTrue(isCardToBlame(supplier, now));
+	}
+
+	@Test
+	public void testHelpersAreReusedAcrossUpdates() throws Exception {
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		VerifyMts7CardFactory initial = supplier.getVerifyMts7CardFactory();
+
+		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"))));
+		VerifyMts7CardFactory updated = supplier.getVerifyMts7CardFactory();
+		assertNotSame(initial, updated);
+		assertSame(initial.getCborMapper(), updated.getCborMapper());
+		assertSame(initial.getIccPublicKeyFactory(), updated.getIccPublicKeyFactory());
+		assertSame(initial.getEnricher(), updated.getEnricher());
+		assertSame(initial.getThumbprintFactory(), updated.getThumbprintFactory());
+
+		IccPublicKeyFactory iccPublicKeyFactory = new IccPublicKeyFactory(null);
+		Mts7CardEnricher enricher = new Mts7CardEnricher();
+		CBORMapper cborMapper = new CBORMapper();
+		ThumbprintFactory thumbprintFactory = new ThumbprintFactory(null);
+		UpdatableVerifyMts7CardFactorySupplier shared = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withIccPublicKeyFactory(iccPublicKeyFactory)
+				.withEnricher(enricher)
+				.withCborMapper(cborMapper)
+				.withThumbprintFactory(thumbprintFactory)
+				.build();
+		shared.update(Arrays.asList(participant(11, "Eleven", key("eleven:1"))));
+		VerifyMts7CardFactory sharedFactory = shared.getVerifyMts7CardFactory();
+		assertSame(iccPublicKeyFactory, sharedFactory.getIccPublicKeyFactory());
+		assertSame(enricher, sharedFactory.getEnricher());
+		assertSame(cborMapper, sharedFactory.getCborMapper());
+		assertSame(thumbprintFactory, sharedFactory.getThumbprintFactory());
 	}
 
 	private static boolean isCardToBlame(UpdatableVerifyMts7CardFactorySupplier supplier, Instant now) {
