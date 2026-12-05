@@ -55,8 +55,8 @@ public class ThumbprintFactory {
 	 *
 	 * @param header the Issuer Signature Protected Header of the card
 	 * @return the thumbprint
-	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the token public key of the card is missing or of a type which is not in MTS1 (a problem on the
-	 *                                                    card side)
+	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the token public key of the card is missing, incomplete, or of a type which is not in MTS1 (a
+	 *                                                    problem on the card side)
 	 * @throws UnableToConstructThumbprintKeyException    if the thumbprint could not be created for a valid key (a problem with the verifier)
 	 */
 
@@ -90,7 +90,17 @@ public class ThumbprintFactory {
 		return firstHalfOfDigest;
 	}
 
-	private byte[] createECMessage(TokenPublicKey tpk) throws UnableToConstructThumbprintKeyException {
+	private static void requireMember(String name, String value) throws NonCompliantIccKeyInvalidCardMts7Exception {
+		if (value == null || value.isEmpty()) {
+			throw new NonCompliantIccKeyInvalidCardMts7Exception("Missing token public key member " + name);
+		}
+	}
+
+	private byte[] createECMessage(TokenPublicKey tpk) throws NonCompliantIccKeyInvalidCardMts7Exception, UnableToConstructThumbprintKeyException {
+		requireMember("crv", tpk.getCrv());
+		requireMember("x", tpk.getX());
+		requireMember("y", tpk.getY());
+
 		ByteArrayOutputStream bout = new ByteArrayOutputStream();
 
 		// RFC-7638:
@@ -121,7 +131,10 @@ public class ThumbprintFactory {
 		return bout.toByteArray();
 	}
 
-	private byte[] createRSAMessage(TokenPublicKey tpk) throws UnableToConstructThumbprintKeyException {
+	private byte[] createRSAMessage(TokenPublicKey tpk) throws NonCompliantIccKeyInvalidCardMts7Exception, UnableToConstructThumbprintKeyException {
+		requireMember("e", tpk.getE());
+		requireMember("n", tpk.getN());
+
 		ByteArrayOutputStream bout = new ByteArrayOutputStream();
 
 		// RFC-7638:
