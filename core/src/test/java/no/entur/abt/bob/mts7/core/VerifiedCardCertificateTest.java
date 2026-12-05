@@ -2,12 +2,14 @@ package no.entur.abt.bob.mts7.core;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -74,6 +76,57 @@ public class VerifiedCardCertificateTest {
 		card.getThumbprint()[0] ^= 1;
 
 		assertArrayEquals(emulated.getResources().getThumbprint(), certificate.getThumbprint());
+	}
+
+	// the steps in order: a card is not verified without its signature
+
+	@Test
+	public void testLastStepWithoutTheSignature() throws Exception {
+		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
+		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory().getVerifier();
+		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
+		Mts7Card card = new Mts7Card();
+		certificate.apply(card);
+
+		assertThrows(IllegalStateException.class, () -> verifier.complete(card, certificate, payloads.getSelectApplicationOutput(), null));
+
+		assertFalse(certificate.isPrivateKeyVerified());
+		assertFalse(card.isVerifiedPrivateKeyPresent());
+	}
+
+	@Test
+	public void testLastStepAfterASignatureWhichIsNotValid() throws Exception {
+		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer)
+				.withInternalAuthenticate(authenticate -> authenticate.cloned())
+				.build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
+		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory().getVerifier();
+		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
+		Mts7Card card = new Mts7Card();
+		certificate.apply(card);
+		assertThrows(KeyPairInvalidCardMts7Exception.class,
+				() -> verifier.verifyPrivateKey(certificate, payloads.getInternalAuthenticateInput(), payloads.getInternalAuthenticateOutput()));
+
+		assertThrows(IllegalStateException.class, () -> verifier.complete(card, certificate, payloads.getSelectApplicationOutput(), null));
+
+		assertFalse(card.isVerifiedPrivateKeyPresent());
+	}
+
+	@Test
+	public void testStepsInOrder() throws Exception {
+		EmulatedMts7Card emulated = EmulatedMts7Card.newBuilder(issuer).build();
+		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(emulated.read());
+		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory().getVerifier();
+		VerifiedCardCertificate certificate = verifier.verify(verifier.parse(payloads.getGetDataOutput()));
+		Mts7Card card = new Mts7Card();
+		certificate.apply(card);
+		verifier.verifyPrivateKey(certificate, payloads.getInternalAuthenticateInput(), payloads.getInternalAuthenticateOutput());
+
+		verifier.complete(card, certificate, payloads.getSelectApplicationOutput(), null);
+
+		assertTrue(certificate.isPrivateKeyVerified());
+		assertTrue(card.isVerifiedPrivateKeyPresent());
 	}
 
 }

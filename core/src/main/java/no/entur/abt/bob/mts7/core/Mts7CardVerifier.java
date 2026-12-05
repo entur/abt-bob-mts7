@@ -39,7 +39,8 @@ import no.entur.abt.bob.mts7.mtb.UnsupportedElementEncodingException;
  * <li>its signature of the challenge: {@linkplain #verifyPrivateKey(VerifiedCardCertificate, byte[], byte[])},</li>
  * <li>its application-related data: {@linkplain #complete(Mts7Card, VerifiedCardCertificate, byte[], byte[])}, after which the card is verified.</li>
  * </ol>
- * The order decides who is to blame for a card with more than one thing wrong with it, so whoever takes a card through the steps keeps it. The steps do not
+ * The order decides who is to blame for a card with more than one thing wrong with it, so whoever takes a card through the steps keeps it. The last step
+ * refuses a card whose signature is not verified, so that leaving the second step out does not verify a card. The steps do not
  * wait for anything and have no threads: a card factory takes a card which is read through them at once ({@linkplain #verify(Mts7ApduPayloads)}), and a
  * processor takes each step when the response for it arrives from the card, while the card is on the reader.
  * <p>
@@ -248,6 +249,7 @@ public class Mts7CardVerifier {
 					+ Mts7ApduPayloadsFactory.CHALLENGE_LENGTH);
 		}
 		certificate.getIccPublicKey().verify(challenge, signature);
+		certificate.setPrivateKeyVerified();
 	}
 
 	// step 3: the application-related data
@@ -264,6 +266,7 @@ public class Mts7CardVerifier {
 	 * @throws InvalidCardMts7Exception          if the application-related data is malformed, or not of the issuer of the certificate (a problem on the
 	 *                                           card side)
 	 * @throws InsufficientCardCommandsException if the reader did not retrieve the application-related data (a problem with the reader)
+	 * @throws IllegalStateException             if the signature of the card is not verified with this certificate: the second step was left out
 	 */
 
 	public void complete(Mts7Card card, VerifiedCardCertificate certificate, byte[] selectApplicationResponse, byte[] applicationRelatedData)
@@ -280,9 +283,14 @@ public class Mts7CardVerifier {
 	 * @param card        the card, which has been enriched with its application-related data
 	 * @param certificate the verified certificate of the card
 	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate (a problem on the card side)
+	 * @throws IllegalStateException    if the signature of the card is not verified with this certificate: the second step was left out
 	 */
 
 	public void complete(Mts7Card card, VerifiedCardCertificate certificate) throws InvalidCardMts7Exception {
+		if (!certificate.isPrivateKeyVerified()) {
+			// the steps were not taken in order, which would have a card verified which has not proved that it has the private key
+			throw new IllegalStateException("The signature of the card is not verified");
+		}
 		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
 		VerifyMts7CardFactory.checkParticipantIdentifier(card, certificate.getHeader());
 

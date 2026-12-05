@@ -18,6 +18,9 @@ public class VerifiedCardCertificate {
 	private final byte[] thumbprint;
 	private final boolean trustChainVerified;
 
+	// whether the card has proved that it has the private key for the public key of this certificate, in the read which this certificate is of
+	private volatile boolean privateKeyVerified;
+
 	VerifiedCardCertificate(IssuerSignatureProtectedHeader header, IccPublicKey iccPublicKey, byte[] thumbprint, boolean trustChainVerified) {
 		this.header = header;
 		this.iccPublicKey = iccPublicKey;
@@ -44,6 +47,20 @@ public class VerifiedCardCertificate {
 
 	public boolean isTrustChainVerified() {
 		return trustChainVerified;
+	}
+
+	/**
+	 * @return whether the card has proved that it has the private key (door 3), with
+	 *         {@linkplain Mts7CardVerifier#verifyPrivateKey(VerifiedCardCertificate, byte[], byte[])}. A certificate is of one read of a card: the card
+	 *         proves it again the next time it is read.
+	 */
+
+	public boolean isPrivateKeyVerified() {
+		return privateKeyVerified;
+	}
+
+	void setPrivateKeyVerified() {
+		this.privateKeyVerified = true;
 	}
 
 	/**

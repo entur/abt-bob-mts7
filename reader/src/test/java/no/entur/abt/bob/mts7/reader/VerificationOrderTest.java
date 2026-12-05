@@ -2,9 +2,12 @@ package no.entur.abt.bob.mts7.reader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -360,6 +363,44 @@ public class VerificationOrderTest {
 
 		assertEquals(null, processor.waitForAlgorithm(1));
 		assertThrows(InvalidCardMts7Exception.class, () -> processor.waitForVerify(0));
+	}
+
+	@Test
+	public void testAlgorithmWhileTheCertificateIsBeingVerified() throws Exception {
+		// The reader gets the algorithm of the card while the certificate is still being verified, so that it can go on with the challenge. Here the
+		// verification is held up where it asks whether the card is revoked.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		Mts7ApduPayloads read = new Mts7ApduPayloadsFactory().createCard(card.read());
+		CountDownLatch asked = new CountDownLatch(1);
+		CountDownLatch answer = new CountDownLatch(1);
+		Mts7Processor processor = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(executor)
+				.withRevokedCards(thumbprint -> {
+					asked.countDown();
+					try {
+						answer.await();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+					return false;
+				})
+				.build()
+				.create();
+		processor.start();
+		processor.onSelectApplication(read.getSelectApplicationOutput());
+		processor.onGetData(read.getGetDataOutput());
+		assertTrue(asked.await(10, TimeUnit.SECONDS));
+
+		String algorithm = processor.waitForAlgorithm(10000);
+
+		assertEquals(1, answer.getCount());
+		assertEquals(Mts1Algorithms.ES256, algorithm);
+
+		// and the card is verified when the rest arrives
+		answer.countDown();
+		processor.onInternalAuthenticate(read.getInternalAuthenticateInput(), read.getInternalAuthenticateOutput());
+		assertTrue(processor.waitForVerify(10000).isVerifiedTrustChain());
 	}
 
 }
