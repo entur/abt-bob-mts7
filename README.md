@@ -35,7 +35,7 @@ Select between three approaches: the first is the thin client, and the other two
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
    * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways.
  * On Android, the artifacts need Android 8 (API level 26) or later, and no core library desugaring. The build checks this with Animal Sniffer for `api`, `mtb`, `simple-api`, `simple-reader`, `core` and `reader`.
- * Implement your own class of type `Mts7Exchange` for talking to the card (`getTagId()` and `transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
+ * Implement your own class of type `Mts7Exchange` for talking to the card (`transceive(byte[])`). The library sends the commands and checks the status codes of the responses.
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
 
 <details>
@@ -57,40 +57,13 @@ implementation "no.entur.abt.bob.mts7:reader:VERSION"
 <details>
   <summary>Mts7Exchange for Android (IsoDep)</summary>
 
-```java
-import java.io.IOException;
-
-import android.nfc.tech.IsoDep;
-
-import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
-
-public class IsoDepMts7Exchange implements Mts7Exchange {
-
-    private final IsoDep isoDep;
-
-    public IsoDepMts7Exchange(IsoDep isoDep) {
-        this.isoDep = isoDep;
-    }
-
-    @Override
-    public byte[] getTagId() {
-        return isoDep.getTag().getId();
-    }
-
-    @Override
-    public byte[] transceive(byte[] command) throws IOException {
-        return isoDep.transceive(command);
-    }
-}
-```
-
-Use it while the card is connected:
+`Mts7Exchange` has a single method, so `IsoDep.transceive` will do. Use it while the card is connected:
 
 ```java
 IsoDep isoDep = IsoDep.get(tag);
 isoDep.connect();
 try {
-    Mts7Exchange exchange = new IsoDepMts7Exchange(isoDep);
+    Mts7Exchange exchange = isoDep::transceive;
 
     // ... read the card using the exchange, see below
 } finally {
@@ -117,7 +90,7 @@ Implementation using 'thin' client:
  * Implement your own class of type `Mts7Exchange` for talking to the card
  * Create an instance of `Mts7ApduExchangesFactory`
  * Create `Mts7ApduExchanges` from `Mts7ApduExchangesFactory.createCard(..)`. Pass the response to *select application* if your platform has already selected the application, or null to have the library do it.
- * Post the exchanges (`getTagId()` and `getExchanges()`) to the backend.
+ * Post the exchanges (`getExchanges()`) to the backend.
 
 `createCard(..)` throws `IOException` if the card cannot be reached (for example if it is moved away from the reader) and an `InvalidCardMts7Exception` if the card answers something unexpected (`UnableToSelectApplicationException` if the application cannot be selected, `UnexpectedCardResponseException` for other status words). A card which rejects every length which a command can be sent with (`6700`) is to blame too. It throws a `ReaderMts7Exception` if the card could not be read through no fault of its own: `MalformedCardResponseException` if your `Mts7Exchange` returns no response.
 
@@ -134,7 +107,7 @@ Mts7ApduExchanges exchanges = factory.createCard(exchange, null);
 
 // the command and response of each exchange, in order: select application, get next data
 // (followed by get response for as long as the card has more data), internal authenticate
-backend.post(exchanges.getTagId(), exchanges.getExchanges());
+backend.post(exchanges.getExchanges());
 ```
 </details>
 
@@ -200,7 +173,7 @@ InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory);
 try (InFlightMts7Card inFlight = factory.create(exchange, null)) {
     Mts7ApduExchanges exchanges = inFlight.getMts7ApduExchanges();
     try {
-        backend.post(exchanges.getTagId(), exchanges.getExchanges());
+        backend.post(exchanges.getExchanges());
     } catch (IOException e) {
         // the server could not be reached: use what was worked out while the card was read
         try {

@@ -133,11 +133,6 @@ public class Mts7ProcessorTest {
 			private int count = 0;
 
 			@Override
-			public byte[] getTagId() {
-				return null;
-			}
-
-			@Override
 			public byte[] transceive(byte[] command) {
 				byte[][] responses = { SELECT_APPLICATION_RESPONSE, GET_NEXT_DATA_RESPONSE, SIGNATURE_RESPONSE };
 				return responses[count++];

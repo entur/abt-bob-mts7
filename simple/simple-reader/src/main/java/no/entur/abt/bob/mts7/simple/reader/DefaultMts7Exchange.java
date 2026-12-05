@@ -11,7 +11,6 @@ public class DefaultMts7Exchange extends Mts7ApduExchanges implements Mts7Exchan
 
 	public DefaultMts7Exchange(Mts7Exchange delegate) {
 		this.delegate = delegate;
-		setTagId(delegate.getTagId());
 	}
 
 	@Override
@@ -25,14 +24,13 @@ public class DefaultMts7Exchange extends Mts7ApduExchanges implements Mts7Exchan
 	}
 
 	/**
-	 * Copy the recorded exchanges and tag id into a plain {@linkplain Mts7ApduExchanges} without keeping a reference to the delegate.
+	 * Copy the recorded exchanges into a plain {@linkplain Mts7ApduExchanges} without keeping a reference to the delegate.
 	 *
 	 * @return the recorded exchanges
 	 */
 
 	public Mts7ApduExchanges toExchanges() {
 		Mts7ApduExchanges result = new Mts7ApduExchanges();
-		result.setTagId(getTagId());
 		result.setExchanges(new ArrayList<>(getExchanges()));
 		return result;
 	}

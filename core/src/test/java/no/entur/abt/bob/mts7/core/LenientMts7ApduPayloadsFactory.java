@@ -40,7 +40,6 @@ public class LenientMts7ApduPayloadsFactory {
 		if (mts7ApduExchanges == null) {
 			return payloads;
 		}
-		payloads.setTagId(mts7ApduExchanges.getTagId());
 
 		List<Mts7ApduExchange> exchanges = mts7ApduExchanges.getExchanges();
 		if (exchanges == null) {
