@@ -23,6 +23,9 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 
 public class IccPublicKey {
 
+	// P-256 raw ECDSA signature: two 32-byte big-endian unsigned integers r and s concatenated (MTS7 section 4.1.4)
+	private static final int P_256_SIGNATURE_LENGTH = 64;
+
 	private final PublicKey publicKey;
 	private final String algorithm;
 	private final Provider provider;
@@ -103,6 +106,10 @@ public class IccPublicKey {
 
 			byte[] encoded;
 			if (ec) {
+				if (expected.length != P_256_SIGNATURE_LENGTH) {
+					throw new KeyPairInvalidCardMts7Exception(
+							"Malformed signature from the card: expected " + P_256_SIGNATURE_LENGTH + " bytes, got " + expected.length);
+				}
 				encoded = ECDSA.transcodeSignatureToDER(expected);
 			} else {
 				encoded = expected;

@@ -100,6 +100,17 @@ public class IccPublicKeyTest extends AbstractKeyPairTest {
 	}
 
 	@Test
+	public void testPaddedEcSignatureIsNotValid() throws Exception {
+		// a 66-byte signature with a leading zero before r and s would otherwise transcode to the same DER as the 64-byte signature
+		byte[] valid = signAsCard(EC_KEY_PAIR.getPrivate(), CHALLENGE);
+		byte[] padded = new byte[66];
+		System.arraycopy(valid, 0, padded, 1, 32);
+		System.arraycopy(valid, 32, padded, 34, 32);
+
+		assertThrows(KeyPairInvalidCardMts7Exception.class, () -> ecKey().verify(CHALLENGE, padded));
+	}
+
+	@Test
 	public void testMisuseIsNotInvalidCard() throws Exception {
 		// a bug of the caller, which must not be reported as a problem on the card side
 		assertThrows(NullPointerException.class, () -> ecKey().verify(CHALLENGE, null));
