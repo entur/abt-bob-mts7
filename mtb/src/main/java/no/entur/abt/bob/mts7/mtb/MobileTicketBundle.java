@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.mtb;
 
+import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+
 /**
  * Mobile Ticket Bundle (MTB), as read from the card using the 'get (next) data' command, or as created by an issuer.
  * <p>
@@ -136,10 +138,10 @@ public class MobileTicketBundle {
 			if (elements.length() > 0) {
 				elements.append(", ");
 			}
-			elements.append(toHexString(signedElement));
+			elements.append(ByteArrayHexStringConverter.toHexString(signedElement));
 		}
-		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature=" + toHexString(signature)
-				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature="
+				+ ByteArrayHexStringConverter.toHexString(signature) + ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
 	}
 
 	private static byte[] copy(byte[] data) {
@@ -155,14 +157,6 @@ public class MobileTicketBundle {
 			copy[i] = copy(data[i]);
 		}
 		return copy;
-	}
-
-	private static String toHexString(byte[] data) {
-		StringBuilder sb = new StringBuilder(data.length * 2);
-		for (byte b : data) {
-			sb.append(String.format("%02X", b));
-		}
-		return sb.toString();
 	}
 
 }
