@@ -13,7 +13,7 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
 
 /**
  * Check that an encoded Mobile Ticket Bundle (in the Raw transport encoding, as the 'get (next) data' command returns it) conforms to MTS1 (version 1.7)
- * strictly: every requirement, also those which MTS1 only recommends (SHOULD), nothing which MTS1 does not define, and in a single encoding.
+ * strictly: every requirement, also those which MTS1 only recommends (SHOULD), and nothing which MTS1 does not define.
  * <p>
  * {@linkplain MobileTicketBundleParser} is permissive, as MTS1 (section 2.3) asks of decoding applications: it accepts other CBOR types where it can convert
  * them, and only insists on what keeps the signature meaningful, which is that the signed data is exactly what the issuer signed. This validator is the
@@ -24,13 +24,12 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * <ul>
  * <li><b>CBOR:</b> one data item, and nothing after it, in the subset which MTS1 allows (section 2.3): byte strings for nested CBOR and the signature, and for
  * the rest maps with text string keys, arrays and text strings only. So no integers, floats, false, true, null, undefined or other simple values, and no tags.
- * Text strings are valid UTF-8 and NFC normalised (SHOULD), and no map has a key twice. The lengths are definite, and encoded in the shortest form, as in the
- * deterministic encoding of RFC 8949 (section 4.2.1): MTS1 does not require this, but it leaves one encoding for each bundle. The cards of participant 36 use
- * indefinite lengths.</li>
+ * Text strings are valid UTF-8 and NFC normalised (SHOULD), and no map has a key twice.</li>
  * <li><b>MTB Container</b> (section 2.6): a map of exactly <code>v</code> and <code>p</code>, which are byte strings. <code>v</code> is the text string
  * <code>1</code>.</li>
  * <li><b>Issuer Signed Ticket Bundle</b> (sections 2.3 and 2.4), in <code>p</code>: an array in the one-byte representation (SHOULD) of exactly three byte
- * strings: the Issuer Signature Protected Header, the Ticket Bundle and the signature. A Device Signed Ticket Bundle (section 2.5) is not supported.</li>
+ * strings: the Issuer Signature Protected Header, the Ticket Bundle and the signature. The byte strings have definite lengths in the shortest form, as the
+ * parser reproduces the signed data from their content. A Device Signed Ticket Bundle (section 2.5) is not supported.</li>
  * <li><b>Issuer Signature Protected Header</b> (sections 2.4 and 5): a map with <code>alg</code> (ES256 or RS256), <code>iid</code> (a participant identifier,
  * possibly after <code>@</code>), <code>kid</code> (not empty) and <code>miv</code> (a positive integer, as a text string), and without <code>did</code>. If
  * present, <code>exp</code> and <code>nbf</code> are timestamps in the basic format of MTS8, <code>dsp</code> is a participant identifier, <code>dsi</code> is
@@ -41,11 +40,19 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * empty map.</li>
  * <li><b>Signature:</b> 64 bytes for ES256 (r and s, RFC 7518 section 3.4), 512 bytes for RS256 (a modulus of 4096 bits, MTS1 section 2.4).</li>
  * </ul>
- * The signature is not verified, and keys are not checked further (such as whether the point of an EC key is on the curve): that is for the verifier, which has
- * the keys. The <code>kid</code> is not checked against the thumbprint of the <code>tpk</code>, which MTS1 section 2.4 describes, as cards use the
- * <code>kid</code> for the key of the issuer.
- * <p>
- * The input is not trusted: lengths are checked before anything is allocated, and the nesting of arrays and maps is limited. Instances are thread safe, so a
+ * Not checked:
+ * <ul>
+ * <li>How the other lengths are encoded: indefinite lengths, and lengths which are not in the shortest form, are accepted in the container, the header, the
+ * Ticket Bundle and the major version, as MTS1 allows them, and Jackson does not tell them apart. The cards of participant 36 use indefinite length maps.</li>
+ * <li>The order of the keys in maps, which MTS1 does not define.</li>
+ * <li>The signature, which is not verified, and the keys beyond their encoding (such as whether the point of an EC key is on the curve): that is for the
+ * verifier, which has the keys.</li>
+ * <li>The <code>kid</code> against the thumbprint of the <code>tpk</code>, which MTS1 section 2.4 describes, as cards use the <code>kid</code> for the key of
+ * the issuer.</li>
+ * <li>Whether <code>exp</code> and <code>nbf</code> have passed: only their format is checked.</li>
+ * <li>The tickets, beyond being JSON.</li>
+ * </ul>
+ * The input is not trusted: lengths which are longer than the data are rejected, and the nesting of arrays and maps is limited. Instances are thread safe, so a
  * single instance can be shared by all threads.
  */
 
@@ -73,6 +80,8 @@ public class MobileTicketBundleValidator {
 	private static final Set<String> CONTAINER_PARAMETERS = set("v", "p");
 	private static final Set<String> EC_PARAMETERS = set("kty", "crv", "x", "y");
 	private static final Set<String> RSA_PARAMETERS = set("kty", "n", "e");
+
+	private final MobileTicketBundleWriter writer = new MobileTicketBundleWriter();
 
 	/**
 	 * Check that the bundle conforms to MTS1 strictly.
@@ -115,18 +124,26 @@ public class MobileTicketBundleValidator {
 					"Expected the one-byte representation of the array of the Issuer Signed Ticket Bundle, 83 (MTS1 section 2.3)");
 		}
 		List<Object> elements = list(StrictCborReader.read(p, "Issuer Signed Ticket Bundle"), "Issuer Signed Ticket Bundle");
+		byte[] encodedHeader = byteString(elements.get(0), "first element of the Issuer Signed Ticket Bundle");
+		byte[] encodedTicketBundle = byteString(elements.get(1), "second element of the Issuer Signed Ticket Bundle");
+		byte[] signature = byteString(elements.get(2), "signature");
 
-		Map<String, Object> header = map(
-				StrictCborReader.read(byteString(elements.get(0), "first element of the Issuer Signed Ticket Bundle"), "Issuer Signature Protected Header"),
-				"Issuer Signature Protected Header");
+		// the parser reproduces the signed data from the content of the byte strings
+		byte[] reproduced = writer.writeArray(new byte[][] { encodedHeader, encodedTicketBundle, signature }, CborArrayLengthEncoding.ONE_BYTE);
+		if (!Arrays.equals(reproduced, p)) {
+			throw new MobileTicketBundleValidationException("Expected the elements of the Issuer Signed Ticket Bundle to be byte strings of definite length "
+					+ "in the shortest form, as the data which the issuer signed is reproduced from their content");
+		}
+
+		Map<String, Object> header = map(StrictCborReader.read(encodedHeader, "Issuer Signature Protected Header"), "Issuer Signature Protected Header");
 		if (header.containsKey("did") && !header.containsKey("iid")) {
 			throw new MobileTicketBundleValidationException("Device Signed Ticket Bundles (MTS1 section 2.5) are not supported");
 		}
 		String alg = validateIssuerSignatureProtectedHeader(header);
 
-		validateTicketBundle(StrictCborReader.read(byteString(elements.get(1), "second element of the Issuer Signed Ticket Bundle"), "Ticket Bundle"));
+		validateTicketBundle(StrictCborReader.read(encodedTicketBundle, "Ticket Bundle"));
 
-		validateSignature(byteString(elements.get(2), "signature"), alg);
+		validateSignature(signature, alg);
 	}
 
 	/**

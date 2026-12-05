@@ -107,17 +107,16 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testRejectsCardWithIndefiniteLengths() throws Exception {
+	public void testRejectsCardWithIndefiniteLengthArray() throws Exception {
 		byte[] card = Hex.decode(CARD_36);
 		// which the parser accepts
 		// MTS1 section 2.3 recommends the one-byte representation of the array
 		assertInvalid(card, "Expected the one-byte representation of the array of the Issuer Signed Ticket Bundle");
 
-		// and the maps have indefinite lengths too, which MTS1 allows, but the validator does not
+		// the maps have indefinite lengths too, which MTS1 allows
 		MobileTicketBundle bundle = parser.parse(card);
 		byte[][] elements = bundle.getSignedElements();
-		byte[] p = cbor(list(elements[0], elements[1], bundle.getSignature()));
-		assertInvalid(container(cbor("1"), p), "Unexpected indefinite length map in the Issuer Signature Protected Header");
+		assertValid(container(cbor("1"), cbor(list(elements[0], elements[1], bundle.getSignature()))));
 	}
 
 	// CBOR
@@ -180,29 +179,42 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testRejectsIndefiniteLengths() throws Exception {
+	public void testAcceptsIndefiniteLengths() throws Exception {
+		// MTS1 allows them, and the validator does not check the encoding of lengths
 		// as Jackson writes a map
 		Map<String, Object> container = new LinkedHashMap<>();
 		container.put("v", cbor("1"));
 		container.put("p", validP());
-		assertInvalid(new CBORMapper().writeValueAsBytes(container), "Unexpected indefinite length map");
+		assertValid(new CBORMapper().writeValueAsBytes(container));
 
 		Map<Object, Object> header = header();
 		header.put("xyz", raw("7F6161FF"));
-		assertInvalid(bundle(header, map(), signature(64)), "Unexpected indefinite length text string");
-		assertInvalid(bundle(header(), raw("BFFF"), signature(64)), "Unexpected indefinite length map");
+		assertValid(bundle(header, map(), signature(64)));
+		assertValid(bundle(header(), raw("BFFF"), signature(64)));
+		assertValid(container(Hex.decode("7F6131FF"), validP()));
 	}
 
 	@Test
-	public void testRejectsLengthsWhichAreNotInTheShortestForm() throws Exception {
+	public void testAcceptsLengthsWhichAreNotInTheShortestForm() throws Exception {
+		// MTS1 allows them, and the validator does not check the encoding of lengths
 		Map<Object, Object> header = header();
 		header.put("xyz", raw("780161"));
-		assertInvalid(bundle(header, map(), signature(64)), "is not encoded in the shortest form");
+		assertValid(bundle(header, map(), signature(64)));
 		header.put("xyz", raw("79000161"));
-		assertInvalid(bundle(header, map(), signature(64)), "is not encoded in the shortest form");
-		// an element of the Issuer Signed Ticket Bundle
-		assertInvalid(container(cbor("1"), concat(Hex.decode("83"), cbor(cbor(header())), Hex.decode("5801A0"), cbor(signature(64)))),
-				"is not encoded in the shortest form");
+		assertValid(bundle(header, map(), signature(64)));
+		assertValid(bundle(header(), raw("B800"), signature(64)));
+	}
+
+	@Test
+	public void testRejectsElementsWhichAreNotInTheShortestForm() throws Exception {
+		// as the parser could not reproduce the data which the issuer signed
+		String message = "Expected the elements of the Issuer Signed Ticket Bundle to be byte strings of definite length in the shortest form";
+		assertInvalid(container(cbor("1"), concat(Hex.decode("83"), cbor(cbor(header())), Hex.decode("5801A0"), cbor(signature(64)))), message);
+		assertInvalid(container(cbor("1"), concat(Hex.decode("83"), cbor(cbor(header())), Hex.decode("5F41A0FF"), cbor(signature(64)))), message);
+		byte[] encodedHeader = cbor(header());
+		assertInvalid(container(cbor("1"),
+				concat(Hex.decode("83"), Hex.decode(String.format("5900%02X", encodedHeader.length)), encodedHeader, cbor(cbor(map())), cbor(signature(64)))),
+				message);
 	}
 
 	@Test
@@ -238,10 +250,15 @@ public class MobileTicketBundleValidatorTest {
 	public void testRejectsTextWhichIsNotUtf8OrNotNfcNormalised() throws Exception {
 		Map<Object, Object> header = header();
 		header.put("xyz", raw("62C328"));
-		assertInvalid(bundle(header, map(), signature(64)), "not valid UTF-8");
-		// an encoded surrogate
+		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
+		// an overlong encoding, and an encoded surrogate
+		header.put("xyz", raw("62C080"));
+		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
 		header.put("xyz", raw("63EDA080"));
-		assertInvalid(bundle(header, map(), signature(64)), "not valid UTF-8");
+		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
+		// in a key, and a key which is not NFC normalised
+		assertInvalid(bundle(header(), map(raw("62C328"), list("1")), signature(64)), "Invalid UTF-8");
+		assertInvalid(bundle(header(), map("71", list(map("e\u0301", "1"))), signature(64)), "not NFC normalised");
 		// e with a combining acute accent, which is é in NFC
 		header.put("xyz", "é");
 		assertInvalid(bundle(header, map(), signature(64)), "not NFC normalised");
@@ -609,7 +626,7 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	/**
-	 * Encode with definite lengths in the shortest form, as the validator wants it, unless {@linkplain Raw}.
+	 * Encode with definite lengths in the shortest form, as the writer does, unless {@linkplain Raw}.
 	 */
 
 	private static byte[] cbor(Object value) {

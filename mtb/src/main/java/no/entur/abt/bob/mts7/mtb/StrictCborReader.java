@@ -1,27 +1,33 @@
 package no.entur.abt.bob.mts7.mtb;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.core.JsonLocation;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
+import com.fasterxml.jackson.dataformat.cbor.CBORParser;
+
 /**
- * Decode a single CBOR data item, accepting only the subset of CBOR which MTS1 (section 2.3) allows, and only in one encoding:
+ * Decode a single CBOR data item with Jackson, accepting only the subset of CBOR which MTS1 (section 2.3) allows:
  * <ul>
  * <li>byte strings (major type 2), for nested CBOR and signatures, decoded as <code>byte[]</code>,</li>
  * <li>text strings (major type 3), which are valid UTF-8 and NFC normalised, decoded as {@linkplain String},</li>
  * <li>arrays (major type 4), decoded as {@linkplain List},</li>
  * <li>maps (major type 5) whose keys are text strings, without duplicates, decoded as {@linkplain LinkedHashMap} in the order of the encoding.</li>
  * </ul>
- * Every length is definite, and encoded in the shortest form. Everything else is rejected: integers, floats, simple values (including false, true, null and
- * undefined), tags, indefinite lengths, and data after the item.
+ * Everything else is rejected: integers, floats, simple values (including false, true, null and undefined), tags, and data after the item. Jackson converts
+ * some of these to what MTS1 allows (integer and byte string keys to text), or hides them (a bignum is an integer without its tag), so the major type of each
+ * data item is taken from its initial byte, not from the token of Jackson.
  * <p>
- * The input is not trusted: the lengths are checked against the data before anything is allocated, and the nesting is limited.
+ * Not checked: whether lengths are definite and encoded in the shortest form, as MTS1 does not require it, and Jackson does not tell.
+ * <p>
+ * The input is not trusted: Jackson rejects lengths which are longer than the data, and the nesting of arrays and maps is limited.
  */
 
 final class StrictCborReader {
@@ -32,11 +38,17 @@ final class StrictCborReader {
 
 	static final int MAX_DEPTH = 64;
 
+	private static final String JSON_AS_TEXT = ", as all JSON data types are encoded as text strings (MTS1 section 2.3)";
+
+	// thread safe, and only used for parsers
+	private static final CBORFactory CBOR_FACTORY = new CBORFactory();
+
+	private final CBORParser parser;
 	private final byte[] data;
 	private final String description;
-	private int offset;
 
-	private StrictCborReader(byte[] data, String description) {
+	private StrictCborReader(CBORParser parser, byte[] data, String description) {
+		this.parser = parser;
 		this.data = data;
 		this.description = description;
 	}
@@ -47,168 +59,123 @@ final class StrictCborReader {
 	 * @param data        the CBOR encoded data item
 	 * @param description what the data item is, for the messages
 	 * @return the decoded data item: byte[], {@linkplain String}, {@linkplain List} or {@linkplain Map} (with {@linkplain String} keys)
-	 * @throws MobileTicketBundleValidationException if the data is not a single data item of the subset, in its only encoding
+	 * @throws MobileTicketBundleValidationException if the data is not a single data item of the subset
 	 */
 
 	static Object read(byte[] data, String description) throws MobileTicketBundleValidationException {
 		if (data == null || data.length == 0) {
 			throw new MobileTicketBundleValidationException("Expected " + description + ", not nothing");
 		}
-		StrictCborReader reader = new StrictCborReader(data, description);
-		Object item = reader.readItem(0);
-		if (reader.offset != data.length) {
-			throw reader.fail(reader.offset, "Unexpected data after the " + description);
+		try (CBORParser parser = CBOR_FACTORY.createParser(data)) {
+			StrictCborReader reader = new StrictCborReader(parser, data, description);
+			Object item = reader.readItem(parser.nextToken(), 0);
+			if (parser.nextToken() != null) {
+				throw reader.fail("Unexpected data after the " + description);
+			}
+			return item;
+		} catch (JsonProcessingException e) {
+			// such as truncated data or invalid UTF-8
+			throw new MobileTicketBundleValidationException(e.getOriginalMessage() + " in the " + description + at(e.getLocation()), e);
+		} catch (IOException e) {
+			throw new MobileTicketBundleValidationException(e.getMessage() + " in the " + description, e);
 		}
-		return item;
 	}
 
-	private Object readItem(int depth) throws MobileTicketBundleValidationException {
-		int start = offset;
-		int initial = readByte();
-		int majorType = initial >>> 5;
-		int additional = initial & 0x1F;
-		switch (majorType) {
+	private Object readItem(JsonToken token, int depth) throws IOException, MobileTicketBundleValidationException {
+		if (token == null) {
+			throw fail("Unexpected end of the data");
+		}
+		int initial = initialByte();
+		if (parser.getCurrentTag() != -1 || initial >>> 5 == 6) {
+			throw fail("Unexpected tag, as MTS1 (section 2.3) has none");
+		}
+		switch (initial >>> 5) {
 		case 0:
 		case 1:
-			throw fail(start, "Unexpected integer, as all JSON data types are encoded as text strings (MTS1 section 2.3)");
+			throw fail("Unexpected integer" + JSON_AS_TEXT);
 		case 2:
-			return readBytes(readLength(start, additional, "byte string"));
+			if (token == JsonToken.VALUE_EMBEDDED_OBJECT) {
+				Object value = parser.getEmbeddedObject();
+				if (value instanceof byte[]) {
+					return value;
+				}
+			}
+			break;
 		case 3:
-			return readText(start, readLength(start, additional, "text string"));
+			if (token == JsonToken.VALUE_STRING) {
+				return normalised(parser.getText());
+			}
+			break;
 		case 4:
-			return readArray(start, readLength(start, additional, "array"), depth);
+			if (token == JsonToken.START_ARRAY) {
+				return readArray(depth);
+			}
+			break;
 		case 5:
-			return readMap(start, readLength(start, additional, "map"), depth);
-		case 6:
-			throw fail(start, "Unexpected tag, as MTS1 (section 2.3) has none");
+			if (token == JsonToken.START_OBJECT) {
+				return readMap(depth);
+			}
+			break;
 		default:
-			throw fail(start, "Unexpected " + describeSimpleOrFloat(additional) + ", as all JSON data types are encoded as text strings (MTS1 section 2.3)");
+			throw fail("Unexpected " + describeSimpleOrFloat(initial & 0x1F) + JSON_AS_TEXT);
 		}
+		throw fail("Unexpected " + token + " for major type " + (initial >>> 5));
 	}
 
-	private List<Object> readArray(int start, int count, int depth) throws MobileTicketBundleValidationException {
-		checkDepth(start, depth);
-		// every element takes at least one byte
-		if (count > remaining()) {
-			throw fail(start, "Array of " + count + " elements is longer than the data");
-		}
-		List<Object> elements = new ArrayList<>(count);
-		for (int i = 0; i < count; i++) {
-			elements.add(readItem(depth + 1));
+	private List<Object> readArray(int depth) throws IOException, MobileTicketBundleValidationException {
+		checkDepth(depth);
+		List<Object> elements = new ArrayList<>();
+		JsonToken token;
+		while ((token = parser.nextToken()) != JsonToken.END_ARRAY) {
+			elements.add(readItem(token, depth + 1));
 		}
 		return elements;
 	}
 
-	private Map<String, Object> readMap(int start, int count, int depth) throws MobileTicketBundleValidationException {
-		checkDepth(start, depth);
-		// every key and every value takes at least one byte
-		if (count > remaining() / 2) {
-			throw fail(start, "Map of " + count + " entries is longer than the data");
-		}
+	private Map<String, Object> readMap(int depth) throws IOException, MobileTicketBundleValidationException {
+		checkDepth(depth);
 		Map<String, Object> entries = new LinkedHashMap<>();
-		for (int i = 0; i < count; i++) {
-			int keyStart = offset;
-			if (keyStart < data.length && (data[keyStart] & 0xE0) != 0x60) {
-				throw fail(keyStart, "Expected a text string as key, as all object keys are encoded as text strings (MTS1 section 2.3)");
+		JsonToken token;
+		while ((token = parser.nextToken()) == JsonToken.FIELD_NAME) {
+			// Jackson converts integer and byte string keys to text
+			if (parser.getCurrentTag() != -1 || initialByte() >>> 5 != 3) {
+				throw fail("Expected a text string as key, as all object keys are encoded as text strings (MTS1 section 2.3)");
 			}
-			String key = (String) readItem(depth + 1);
+			String key = normalised(parser.currentName());
 			if (entries.containsKey(key)) {
-				throw fail(keyStart, "Duplicate key '" + key + "'");
+				throw fail("Duplicate key '" + key + "'");
 			}
-			entries.put(key, readItem(depth + 1));
+			entries.put(key, readItem(parser.nextToken(), depth + 1));
+		}
+		if (token != JsonToken.END_OBJECT) {
+			throw fail(token == null ? "Unexpected end of the data" : "Unexpected " + token + " in a map");
 		}
 		return entries;
 	}
 
-	private void checkDepth(int start, int depth) throws MobileTicketBundleValidationException {
+	private void checkDepth(int depth) throws MobileTicketBundleValidationException {
 		if (depth >= MAX_DEPTH) {
-			throw fail(start, "Arrays and maps nested deeper than " + MAX_DEPTH);
+			throw fail("Arrays and maps nested deeper than " + MAX_DEPTH);
 		}
 	}
 
-	private byte[] readBytes(int length) throws MobileTicketBundleValidationException {
-		byte[] bytes = new byte[length];
-		System.arraycopy(data, offset, bytes, 0, length);
-		offset += length;
-		return bytes;
-	}
-
-	private String readText(int start, int length) throws MobileTicketBundleValidationException {
-		String text;
-		try {
-			text = StandardCharsets.UTF_8.newDecoder()
-					.onMalformedInput(CodingErrorAction.REPORT)
-					.onUnmappableCharacter(CodingErrorAction.REPORT)
-					.decode(ByteBuffer.wrap(data, offset, length))
-					.toString();
-		} catch (CharacterCodingException e) {
-			throw fail(start, "Text string which is not valid UTF-8 (MTS1 section 2.3)");
-		}
-		offset += length;
+	private String normalised(String text) throws MobileTicketBundleValidationException {
 		if (!Normalizer.isNormalized(text, Normalizer.Form.NFC)) {
-			throw fail(start, "Text string '" + text + "' which is not NFC normalised (MTS1 section 2.3)");
+			throw fail("Text string '" + text + "' which is not NFC normalised (MTS1 section 2.3)");
 		}
 		return text;
 	}
 
 	/**
-	 * Read the length of a string, array or map, which must be definite, in the shortest form, and not longer than the data (for a string), so that it fits an
-	 * int.
+	 * @return the initial byte of the current data item (of its first tag, if it has tags)
 	 */
 
-	private int readLength(int start, int additional, String type) throws MobileTicketBundleValidationException {
-		long length;
-		long minimum;
-		if (additional < 24) {
-			length = additional;
-			minimum = 0;
-		} else if (additional == 24) {
-			length = readUnsigned(1);
-			minimum = 24;
-		} else if (additional == 25) {
-			length = readUnsigned(2);
-			minimum = 0x100;
-		} else if (additional == 26) {
-			length = readUnsigned(4);
-			minimum = 0x10000;
-		} else if (additional == 27) {
-			length = readUnsigned(8);
-			minimum = 0x100000000L;
-		} else if (additional == 31) {
-			throw fail(start, "Unexpected indefinite length " + type);
-		} else {
-			throw fail(start, "Malformed " + type + " length (additional information " + additional + ")");
+	private int initialByte() throws MobileTicketBundleValidationException {
+		long offset = parser.currentTokenLocation().getByteOffset();
+		if (offset < 0 || offset >= data.length) {
+			throw fail("Unknown offset");
 		}
-		if (length >= 0 && length < minimum) {
-			throw fail(start, "Length " + length + " of " + type + " is not encoded in the shortest form");
-		}
-		if (length < 0 || length > remaining()) {
-			// an array or map needs at least as many bytes as it has elements, a string as many as its length
-			throw fail(start, "Length of " + type + " is longer than the data");
-		}
-		return (int) length;
-	}
-
-	private long readUnsigned(int bytes) throws MobileTicketBundleValidationException {
-		if (bytes > remaining()) {
-			throw fail(offset, "Unexpected end of the data");
-		}
-		long value = 0;
-		for (int i = 0; i < bytes; i++) {
-			value = (value << 8) | (data[offset++] & 0xFF);
-		}
-		return value;
-	}
-
-	private int readByte() throws MobileTicketBundleValidationException {
-		if (offset >= data.length) {
-			throw fail(offset, "Unexpected end of the data");
-		}
-		return data[offset++] & 0xFF;
-	}
-
-	private int remaining() {
-		return data.length - offset;
+		return data[(int) offset] & 0xFF;
 	}
 
 	private static String describeSimpleOrFloat(int additional) {
@@ -232,8 +199,15 @@ final class StrictCborReader {
 		}
 	}
 
-	private MobileTicketBundleValidationException fail(int at, String message) {
-		return new MobileTicketBundleValidationException(message + " in the " + description + " at offset " + at);
+	private MobileTicketBundleValidationException fail(String message) {
+		return new MobileTicketBundleValidationException(message + " in the " + description + at(parser.currentTokenLocation()));
+	}
+
+	private static String at(JsonLocation location) {
+		if (location == null || location.getByteOffset() < 0) {
+			return "";
+		}
+		return " at offset " + location.getByteOffset();
 	}
 
 }
