@@ -588,10 +588,20 @@ public class Mts7ApduPayloadsFactory {
 		return String.format("%02X%02X", response[response.length - 2] & 0xFF, response[response.length - 1] & 0xFF);
 	}
 
-	protected static byte[] getResposePayload(byte[] apdu) {
+	protected static byte[] getResponsePayload(byte[] apdu) {
 		byte[] payload = new byte[apdu.length - 2];
 		System.arraycopy(apdu, 0, payload, 0, payload.length);
 		return payload;
+	}
+
+	/**
+	 * @param apdu response APDU including the 2-byte status word
+	 * @return the response payload without the trailing status word
+	 * @deprecated use {@linkplain #getResponsePayload(byte[])}
+	 */
+	@Deprecated
+	protected static byte[] getResposePayload(byte[] apdu) {
+		return getResponsePayload(apdu);
 	}
 
 	protected static byte[] getCommandPayload(byte[] apdu) throws MalformedCardCommandException {

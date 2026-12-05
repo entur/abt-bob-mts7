@@ -116,6 +116,46 @@ public class VerifyKeyPairMts7ProcessorFactory implements Mts7ProcessorFactory {
 		this.verifier = Mts7CardVerifier.keyPairOnly(factory, enricher, cborMapper, thumbprintFactory, revokedCards);
 	}
 
+	/**
+	 * @return the checks which this factory takes a card through
+	 */
+
+	public Mts7CardVerifier getVerifier() {
+		return verifier;
+	}
+
+	/**
+	 * @return the factory for the public key of the card, which can be shared with other factories
+	 */
+
+	public IccPublicKeyFactory getIccPublicKeyFactory() {
+		return factory;
+	}
+
+	/**
+	 * @return the card enricher, which can be shared with other factories
+	 */
+
+	public Mts7CardEnricher getEnricher() {
+		return enricher;
+	}
+
+	/**
+	 * @return the CBOR mapper, which can be shared with other factories
+	 */
+
+	public CBORMapper getCborMapper() {
+		return cborMapper;
+	}
+
+	/**
+	 * @return the thumbprint factory, which can be shared with other factories
+	 */
+
+	public ThumbprintFactory getThumbprintFactory() {
+		return thumbprintFactory;
+	}
+
 	public VerifyKeyPairMts7Processor create() {
 		return new VerifyKeyPairMts7Processor(verifier, executor);
 	}
