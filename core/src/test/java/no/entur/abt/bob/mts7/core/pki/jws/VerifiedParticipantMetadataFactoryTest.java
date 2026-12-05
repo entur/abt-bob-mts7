@@ -48,6 +48,14 @@ public class VerifiedParticipantMetadataFactoryTest {
 	}
 
 	@Test
+	public void parsePayloadWithUnknownProperties() throws Exception {
+		String payload = "[{\"pid\":10,\"organisationName\":\"Test\",\"futureField\":\"value\","
+				+ "\"mtbPublicKeys\":[{\"kty\":\"EC\",\"kid\":\"10:1\",\"crv\":\"P-256\",\"x\":\"AAAA\",\"y\":\"AAAA\",\"futureKeyField\":true}]}]";
+
+		assertEquals(1, new ParticipantMetadataJwsParser().parseParticipantMetadata(payload.getBytes(StandardCharsets.UTF_8)).size());
+	}
+
+	@Test
 	public void rejectGarbage() {
 		assertThrows(UnableToVerifyParticipantMetadataException.class, () -> factory.create("not json", VALID));
 	}
