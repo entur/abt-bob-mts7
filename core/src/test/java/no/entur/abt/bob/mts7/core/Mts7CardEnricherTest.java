@@ -716,4 +716,37 @@ public class Mts7CardEnricherTest {
 		assertNull(card.getLifecycleStatus());
 	}
 
+	@Test
+	public void testEmptyAndOverflowingNumberPayloadsAreIgnored() throws Exception {
+		String aid = "4F10" + ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER);
+
+		// empty signature counter (93 00) and overflowing extended length command value (02 04 FF FF FF FF) followed by valid response length (02 02 01 02)
+		String ssd = "7A029300";
+		String eli = "7F660A0204FFFFFFFF02020102";
+		String ardContent = aid + ssd + eli;
+		byte[] ard = ByteArrayHexStringConverter.hexStringToByteArray("6E" + String.format("%02X", ardContent.length() / 2) + ardContent);
+
+		Mts7Card card = new Mts7Card();
+		new Mts7CardEnricher().enrich(card, ard, null);
+
+		assertNull(card.getSignatureCounter());
+		assertEquals(-1, card.getMaximumCommandApduLength());
+		assertEquals(0x0102, card.getMaximumResponseApduLength());
+	}
+
+	@Test
+	public void testOverflowingSignatureCounterIsIgnored() throws Exception {
+		String aid = "4F10" + ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER);
+
+		// 5-byte signature counter exceeding Integer.MAX_VALUE
+		String ssd = "7A0793050100000000";
+		String ardContent = aid + ssd;
+		byte[] ard = ByteArrayHexStringConverter.hexStringToByteArray("6E" + String.format("%02X", ardContent.length() / 2) + ardContent);
+
+		Mts7Card card = new Mts7Card();
+		new Mts7CardEnricher().enrich(card, ard, null);
+
+		assertNull(card.getSignatureCounter());
+	}
+
 }
