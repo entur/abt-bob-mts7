@@ -1,0 +1,54 @@
+name: Validate on Java 8
+on:
+  pull_request:
+    types:
+      - synchronize
+      - opened
+  push:
+    branches:
+      - "main"
+
+jobs:
+  # The library is compiled for Java 8. Maven and the compiler run on a later Java, as in the other builds, and the tests in a Java 8 of their own.
+  test-on-java-8:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the last of the versions is the default, which Maven runs on; the first is found in JAVA_HOME_8_X64
+      - name: Set up Java 8 and 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: |
+            8
+            21
+          distribution: liberica
+      - name: Cache Maven repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-java8-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+      # JUnit 6 needs Java 17, so the tests are compiled and run with the last JUnit 5 here. It is not in the pom, where it would be updated to 6.
+      - name: Verify with the tests on Java 8
+        run: |
+          mvn -B clean verify --update-snapshots -Djava8.home="$JAVA_HOME_8_X64" -Djunit-jupiter.version=5.14.5
+      # a build which did not run the tests on Java 8 after all would pass as well
+      - name: Check that the tests ran on Java 8
+        run: |
+          readarray -d '' reports < <(find . -wholename "*/target/surefire-reports/TEST-*.xml" -print0)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "No surefire reports found"
+            exit 1
+          fi
+          for report in "${reports[@]}"; do
+            if ! grep -q 'name="java.version" value="1\.8\.' "$report"; then
+              echo "Not run on Java 8: $report"
+              exit 1
+            fi
+          done
+          echo "${#reports[@]} test classes ran on Java 8"

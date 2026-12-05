@@ -382,6 +382,30 @@
 
     <profiles>
         <profile>
+            <!--
+                Run the tests on Java 8, which is what the library is compiled for: mvn verify -Djava8.home=(a JDK 8) -Djunit-jupiter.version=(a JUnit 5).
+                Maven and the compiler run as usual, and the tests in a Java 8 of their own. JUnit 6 needs Java 17, so the tests are compiled and run
+                with the last JUnit 5 then, which is given on the command line and not here, where it would be updated to a JUnit 6.
+            -->
+            <id>java8</id>
+            <activation>
+                <property>
+                    <name>java8.home</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <jvm>${java8.home}/bin/java</jvm>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
             <id>publication</id>
             <properties>
                 <altDeploymentRepository>local::file:./target/staging-deploy</altDeploymentRepository>
