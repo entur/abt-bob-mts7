@@ -479,29 +479,15 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 		verifier.verifyPrivateKey(verified, input.command, input.response);
 		logger.info("Verified ICC private key");
 
-		if (!awaitApplicationRelatedData()) {
-			checkIncomplete(verifier.getEnricher());
+		// which waits for the application-related data, and which a subclass may have its own of
+		if (!enrich(verifier.getEnricher())) {
 			return;
 		}
-		byte[] selectApplicationResponse = selectApplicationResponsePayload;
-		byte[] applicationRelatedData = applicationRelatedDataPayload;
-		updateResult(card -> verifier.complete(card, verified, selectApplicationResponse, applicationRelatedData));
-
 		logger.info("Processed 'select application' response");
+
+		updateResult(card -> verifier.complete(card, verified));
+
 		logger.info("Processed 'internal authenticate' response");
-	}
-
-	/**
-	 * Wait for the application-related data (6E): the select application response, and, as a card need not return it there (MTS7 section 4.1.1), GET DATA of
-	 * it, which the reader then sends before GET (NEXT) DATA of the MTB. So this waits for that, or for GET (NEXT) DATA of the MTB, after which nothing more
-	 * of it will come.
-	 *
-	 * @return true if it is there, false if the input stopped (the processor was closed, or the card was not read in time)
-	 * @throws InterruptedException if interrupted while waiting
-	 */
-
-	private boolean awaitApplicationRelatedData() throws InterruptedException {
-		return awaitInput(() -> selectApplicationResponsePayload != null && (applicationRelatedDataPayload != null || getDataResponsePayload != null));
 	}
 
 	/**
@@ -518,7 +504,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	 */
 
 	protected boolean enrich(Mts7CardEnricher enricher) throws InterruptedException, InvalidCardMts7Exception, ReaderMts7Exception {
-		if (!awaitApplicationRelatedData()) {
+		if (!awaitInput(() -> selectApplicationResponsePayload != null && (applicationRelatedDataPayload != null || getDataResponsePayload != null))) {
 			checkIncomplete(enricher);
 			return false;
 		}

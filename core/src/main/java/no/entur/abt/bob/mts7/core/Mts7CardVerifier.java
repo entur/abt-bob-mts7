@@ -270,6 +270,19 @@ public class Mts7CardVerifier {
 			throws InvalidCardMts7Exception, InsufficientCardCommandsException {
 		enricher.enrich(card, selectApplicationResponse, applicationRelatedData);
 
+		complete(card, certificate);
+	}
+
+	/**
+	 * The last step, for a card which is already enriched with its application-related data: check it against the certificate (see
+	 * {@linkplain VerifyMts7CardFactory#checkParticipantIdentifier(Mts7Card, IssuerSignatureProtectedHeader)}), after which the card is verified.
+	 *
+	 * @param card        the card, which has been enriched with its application-related data
+	 * @param certificate the verified certificate of the card
+	 * @throws InvalidCardMts7Exception if the application-related data is not of the issuer of the certificate (a problem on the card side)
+	 */
+
+	public void complete(Mts7Card card, VerifiedCardCertificate certificate) throws InvalidCardMts7Exception {
 		// the application identifier is not signed, so its participant identifier must be the issuer of the certificate
 		VerifyMts7CardFactory.checkParticipantIdentifier(card, certificate.getHeader());
 

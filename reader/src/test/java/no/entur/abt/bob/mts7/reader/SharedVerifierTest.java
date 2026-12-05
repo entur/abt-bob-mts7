@@ -1,16 +1,21 @@
 package no.entur.abt.bob.mts7.reader;
 
 import static no.entur.abt.bob.mts7.emulator.assertions.Mts7CardAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
+import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
@@ -87,6 +92,26 @@ public class SharedVerifierTest {
 				.getVerifier();
 
 		assertThrows(IllegalArgumentException.class, () -> new VerifyKeyPairMts7Processor(verifier, executor));
+	}
+
+	@Test
+	public void testProcessorWhichEnrichesTheCardItself() throws Exception {
+		// a subclass which has its own way with the application-related data is still asked
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+		AtomicInteger enriched = new AtomicInteger();
+		Mts7Processor processor = new VerifyKeyPairMts7Processor(new VerifyKeyPairMts7CardFactory().getVerifier(), executor) {
+
+			@Override
+			protected boolean enrich(Mts7CardEnricher enricher) throws InterruptedException, InvalidCardMts7Exception, ReaderMts7Exception {
+				enriched.incrementAndGet();
+				return super.enrich(enricher);
+			}
+		};
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(processor, card).waitForVerify(0);
+
+		assertThat(verified).hasVerifiedKeyPair();
+		assertEquals(1, enriched.get());
 	}
 
 }

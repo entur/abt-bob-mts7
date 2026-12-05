@@ -19,7 +19,10 @@ public class CardCertificate {
 		this.header = header;
 	}
 
-	public MobileTicketBundle getMobileTicketBundle() {
+	// The MTB and its header can be changed, and what is verified is what they are when they are verified. So they are not handed out: a certificate
+	// which has been read is only passed on to the verifier.
+
+	MobileTicketBundle getMobileTicketBundle() {
 		return mobileTicketBundle;
 	}
 
@@ -27,7 +30,7 @@ public class CardCertificate {
 	 * @return the Issuer Signature Protected Header, which is not null
 	 */
 
-	public IssuerSignatureProtectedHeader getHeader() {
+	IssuerSignatureProtectedHeader getHeader() {
 		return header;
 	}
 

@@ -25,7 +25,8 @@ public class VerifiedCardCertificate {
 		this.trustChainVerified = trustChainVerified;
 	}
 
-	public IssuerSignatureProtectedHeader getHeader() {
+	// the header can be changed, so it is not handed out: what it says of the card is noted on the card by apply(..)
+	IssuerSignatureProtectedHeader getHeader() {
 		return header;
 	}
 
@@ -49,16 +50,19 @@ public class VerifiedCardCertificate {
 	 * Note on the card what is known of it from its certificate: whether its trust chain is verified, its thumbprint, and what the certificate says about
 	 * itself (see {@linkplain VerifyMts7CardFactory#setCertificate(Mts7Card, IssuerSignatureProtectedHeader)}). Before the signature of the card is
 	 * verified, so that a certificate which is not as specified is what the card is to blame for.
+	 * <p>
+	 * The card is as this certificate has it afterwards, also if something was noted on it before: its trust chain is verified only if that of this
+	 * certificate is, and its private key is not verified, as that comes after this.
 	 *
 	 * @param card the card
 	 * @throws InvalidCardMts7Exception if the validity period of the certificate is not written as timestamps (a problem on the card side)
 	 */
 
 	public void apply(Mts7Card card) throws InvalidCardMts7Exception {
-		if (trustChainVerified) {
-			card.setVerifiedTrustChain(true);
-		}
-		card.setThumbprint(thumbprint);
+		card.setVerifiedPrivateKeyPresent(false);
+		card.setVerifiedTrustChain(trustChainVerified);
+		// not the array of this certificate, which the card hands out
+		card.setThumbprint(thumbprint.clone());
 		VerifyMts7CardFactory.setCertificate(card, header);
 	}
 
