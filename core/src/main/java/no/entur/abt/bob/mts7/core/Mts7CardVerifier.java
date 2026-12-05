@@ -170,6 +170,9 @@ public class Mts7CardVerifier {
 	/**
 	 * Verify the certificate of a card: get the public key of the card from it, with the issuer signature verified (door 2) if this verifier verifies the
 	 * trust chain, and check that the card is not revoked.
+	 * <p>
+	 * MTS7 card verification requires <code>iid</code> to be a numeric participant identifier (matching the 2-byte participant identifier in the application
+	 * identifier); non-numeric values, including <code>@</code>-prefixed MTS1 issuer identifiers, are rejected with {@linkplain InvalidCardMts7Exception}.
 	 *
 	 * @param certificate the certificate of the card
 	 * @return the verified certificate, with the public key of the card

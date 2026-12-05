@@ -553,6 +553,7 @@ public class Mts7ApduPayloadsFactory {
 	}
 
 	/**
+	 * @param response response APDU of a status word only
 	 * @return whether a response of a status word only is an error: an execution error (SW1 64, 65 or 66) or a checking error (SW1 from 67 to 6F), and not
 	 *         success, more (61xx) or a warning (62xx or 63xx) (ISO/IEC 7816-4 section 5.6)
 	 */
@@ -565,6 +566,10 @@ public class Mts7ApduPayloadsFactory {
 	/**
 	 * Whether a command is the same as another one, apart from its lengths: the same header and the same data, or GET DATA and GET NEXT DATA of an MTB. A
 	 * command with other data is another command, such as select of another application.
+	 *
+	 * @param command first command APDU
+	 * @param other   second command APDU
+	 * @return whether both APDUs represent the same command apart from lengths
 	 */
 
 	protected static boolean isSameCommand(byte[] command, byte[] other) {

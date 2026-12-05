@@ -123,6 +123,8 @@ public class IccPublicKeyBuilder {
 	 *                                                    This is also the superclass of the above.
 	 * @throws NoSuchAlgorithmMts7Exception               if a signature algorithm is not available from the security provider (a problem with the verifier)
 	 * @throws UnableToConstructIssuerKeyException        if the issuer key is not accepted by the security provider (a problem with the verifier)
+	 * @throws UnableToConstructIccKeyException           if the public key of the card is as MTS7 specifies it, but the security provider does not accept it (a
+	 *                                                    problem with the verifier)
 	 */
 
 	public IccPublicKey build()

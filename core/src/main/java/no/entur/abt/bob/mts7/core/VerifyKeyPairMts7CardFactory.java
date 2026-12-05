@@ -13,6 +13,7 @@ import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -142,19 +143,21 @@ public class VerifyKeyPairMts7CardFactory {
 	 * @throws KeyPairInvalidCardMts7Exception            if the card did not prove that it has the private key (a problem on the card side)
 	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the public key of the card in its certificate is missing or not valid (a problem on the card side)
 	 * @throws RevokedCardInvalidCardMts7Exception        if the card is revoked, as this factory was told (a problem on the card side)
+	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem
+	 *                                                    on the card side)
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is
-	 *                                                    missing or not as in MTS1 (a problem on the card side). This is also the superclass of the above, so
-	 *                                                    catch it for any problem on the card side.
+	 *                                                    missing or not as in MTS1 (a problem on the card side). This is also the superclass of the card-side
+	 *                                                    exceptions above, so catch it for any problem on the card side.
+	 * @throws UnableToConstructIccKeyException           if the public key of the card is as MTS7 specifies it, but the security provider does not accept it (a
+	 *                                                    problem with the verifier)
 	 * @throws NoSuchAlgorithmMts7Exception               if the signature algorithm of the card is not available from the security provider (a problem with the
 	 *                                                    verifier)
 	 * @throws UnableToConstructThumbprintKeyException    if the thumbprint of the public key of the card could not be created, although the key could (a
 	 *                                                    problem with the verifier)
-	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem
-	 *                                                    on the card side)
+	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
+	 *                                                    of the verifier exceptions above, so catch it for any problem with the verifier.
 	 * @throws ReaderMts7Exception                        if the input is incomplete or malformed, as it was not read as MTS7 specifies (a problem with the
 	 *                                                    reader)
-	 * @throws VerifierMts7Exception                      if the card could not be verified because of a problem with the verifier. This is also the superclass
-	 *                                                    of the three above, so catch it for any problem with the verifier.
 	 */
 
 	public Mts7Card create(Mts7ApduPayloads card) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {

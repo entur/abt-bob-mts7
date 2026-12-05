@@ -55,6 +55,9 @@ public class MobileTicketBundleWriter {
 	/**
 	 * Encode the Issuer Signature Protected Header, with the parameters in the order alg, iid, kid, miv, exp, nbf, dsp, dsi and tpk. Parameters which are not
 	 * set are left out.
+	 * <p>
+	 * Per MTS1 section 2.4, <code>iid</code> may be prefixed by <code>@</code>; note however that MTS7 card verification only accepts numeric participant
+	 * identifiers (without an <code>@</code> prefix).
 	 *
 	 * @param header the header
 	 * @return the CBOR encoded header
