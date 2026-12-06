@@ -11,6 +11,9 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 /**
  * Parse the CBOR encoded Mobile Ticket Bundle (the output of the 'get (next) data' command) into a {@linkplain MobileTicketBundle}.
  * <p>
+ * The parser is permissive, as MTS1 (section 2.3) asks of decoding applications, except where the signed data would otherwise not be exactly what the issuer
+ * signed.
+ * <p>
  * Instances are thread safe, so a single instance can be shared by all threads. Instances are also cheap to create, as long as the CBOR mapper is shared.
  */
 
