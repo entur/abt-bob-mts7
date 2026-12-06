@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.mtb;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -298,6 +299,21 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
+	public void testQuotesTextFromTheBundleInMessages() throws Exception {
+		// as messages may be logged: a line break and a character which changes the direction of text are escaped, and a long text is shortened
+		String key = "x\ny\u202E" + repeat('a', 96);
+		assertInvalid(container(cbor("1"), validP(), key, "y"),
+				"Unexpected parameter 'x\\u000Ay\\u202E" + repeat('a', 60) + "'... (100 characters) in the MTB Container");
+
+		assertEquals("''", StrictCborReader.quote(""));
+		assertEquals("'" + repeat('a', 64) + "'", StrictCborReader.quote(repeat('a', 64)));
+		assertEquals("'" + repeat('a', 64) + "'... (65 characters)", StrictCborReader.quote(repeat('a', 65)));
+		// not half of a character which takes two
+		assertEquals("'" + repeat('a', 63) + "'... (65 characters)", StrictCborReader.quote(repeat('a', 63) + "\uD83D\uDE00"));
+		assertEquals("'a\\u0000\\u2028\\u200Bb'", StrictCborReader.quote("a\u0000\u2028\u200Bb"));
+	}
+
+	@Test
 	public void testRejectsVAndPWhichAreNotByteStrings() throws Exception {
 		// base64 text, which data binding to byte[] accepts, and arrays of integers
 		assertInvalid(cbor(map("v", cbor("1"), "p", Base64.getEncoder().encodeToString(validP()))), "Expected MTB Container payload (p) to be a byte string");
@@ -407,7 +423,7 @@ public class MobileTicketBundleValidatorTest {
 	public void testRejectsOtherHeaderParametersWhichAreNotJson() throws Exception {
 		Map<Object, Object> header = header();
 		header.put("xyz", list(new byte[] { 1 }));
-		assertInvalid(bundle(header, map(), signature(64)), "Unexpected byte string in the Issuer Signature Protected Header parameter xyz");
+		assertInvalid(bundle(header, map(), signature(64)), "Unexpected byte string in the Issuer Signature Protected Header parameter 'xyz'");
 	}
 
 	// Token Public Key
@@ -598,6 +614,12 @@ public class MobileTicketBundleValidatorTest {
 	private static char nextBase64UrlCharacter(char c) {
 		String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 		return alphabet.charAt((alphabet.indexOf(c) + 1) % alphabet.length());
+	}
+
+	private static String repeat(char c, int count) {
+		char[] chars = new char[count];
+		Arrays.fill(chars, c);
+		return new String(chars);
 	}
 
 	private static byte[] concat(byte[]... parts) {

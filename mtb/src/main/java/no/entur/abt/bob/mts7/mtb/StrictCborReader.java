@@ -28,7 +28,8 @@ import com.fasterxml.jackson.dataformat.cbor.CBORParser;
  * Not checked: whether lengths are definite and encoded in the shortest form, as MTS1 does not require it, and Jackson does not tell.
  * <p>
  * The input is not trusted: Jackson rejects lengths which are longer than the data, and both the nesting of arrays and maps and the number of data items are
- * limited, so that the memory for the decoded data item is bounded.
+ * limited. So the memory for the decoded data item is the content of its strings, which is at most the size of the data, and at most {@value #MAX_ITEMS}
+ * objects. Text strings from the data are quoted in messages with {@linkplain #quote(String)}.
  */
 
 final class StrictCborReader {
@@ -40,11 +41,18 @@ final class StrictCborReader {
 	static final int MAX_DEPTH = 64;
 
 	/**
-	 * The most data items (strings, arrays and maps, keys included) which the data item may consist of, beyond which it is rejected, so that the memory for the
-	 * decoded items is bounded, whatever the size of the input. As each data item takes at least one byte, 64 KiB of data can not have more.
+	 * The most data items (strings, arrays and maps, keys included) which the data item may consist of, beyond which it is rejected, so that the number of
+	 * decoded objects is bounded, whatever the size of the input. The content of the strings still takes memory in proportion to the size of the input. As each
+	 * data item takes at least one byte, 64 KiB of data can not have more.
 	 */
 
 	static final int MAX_ITEMS = 65_536;
+
+	/**
+	 * The most characters of a text string from the data which a message shows.
+	 */
+
+	static final int MAX_QUOTED_LENGTH = 64;
 
 	private static final String JSON_AS_TEXT = ", as all JSON data types are encoded as text strings (MTS1 section 2.3)";
 
@@ -154,7 +162,7 @@ final class StrictCborReader {
 			}
 			String key = normalised(parser.currentName());
 			if (entries.containsKey(key)) {
-				throw fail("Duplicate key '" + key + "'");
+				throw fail("Duplicate key " + quote(key));
 			}
 			entries.put(key, readItem(parser.nextToken(), depth + 1));
 		}
@@ -178,9 +186,40 @@ final class StrictCborReader {
 
 	private String normalised(String text) throws MobileTicketBundleValidationException {
 		if (!Normalizer.isNormalized(text, Normalizer.Form.NFC)) {
-			throw fail("Text string '" + text + "' which is not NFC normalised (MTS1 section 2.3)");
+			throw fail("Text string " + quote(text) + " which is not NFC normalised (MTS1 section 2.3)");
 		}
 		return text;
+	}
+
+	/**
+	 * Quote a text string from the data for a message, which may be logged: control and format characters (such as line breaks and the characters which change
+	 * the direction of text) are escaped, and only the first {@value #MAX_QUOTED_LENGTH} characters are shown, with the length of the text if it is longer.
+	 *
+	 * @param text the text string
+	 * @return the text between single quotes
+	 */
+
+	static String quote(String text) {
+		int length = Math.min(text.length(), MAX_QUOTED_LENGTH);
+		if (length < text.length() && Character.isHighSurrogate(text.charAt(length - 1))) {
+			// not half a character
+			length--;
+		}
+		StringBuilder builder = new StringBuilder(length + 32).append('\'');
+		for (int i = 0; i < length; i++) {
+			char c = text.charAt(i);
+			int type = Character.getType(c);
+			if (Character.isISOControl(c) || type == Character.FORMAT || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR) {
+				builder.append(String.format("\\u%04X", (int) c));
+			} else {
+				builder.append(c);
+			}
+		}
+		builder.append('\'');
+		if (length < text.length()) {
+			builder.append("... (").append(text.length()).append(" characters)");
+		}
+		return builder.toString();
 	}
 
 	/**

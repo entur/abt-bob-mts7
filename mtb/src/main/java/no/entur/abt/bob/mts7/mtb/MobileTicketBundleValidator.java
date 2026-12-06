@@ -53,17 +53,14 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * <li>The tickets, beyond being JSON.</li>
  * </ul>
  * The input is not trusted: lengths which are longer than the data are rejected, and each encoded data item (the container, the major version, the Issuer
- * Signed Ticket Bundle, the header and the Ticket Bundle) is limited to a nesting of 64 arrays and maps, and to 65,536 data items, so that the memory which the
- * validation takes is bounded. These limits are not in MTS1, but no bundle of up to 64 KiB is affected by the second. Instances are thread safe, so a single
- * instance can be shared by all threads.
+ * Signed Ticket Bundle, the header and the Ticket Bundle) is limited to a nesting of 64 arrays and maps, and to 65,536 data items. So the memory which the
+ * validation takes is in proportion to the size of the bundle: the content of the strings, which is copied once for each level of nested CBOR, and at most
+ * 65,536 decoded objects for each data item. These limits are not in MTS1, but no bundle of up to 64 KiB is affected by the second. Text from the bundle is
+ * shortened and escaped in messages, as they may be logged. Instances are thread safe, so a single instance can be shared by all threads.
  */
 
 public class MobileTicketBundleValidator {
 
-	// MTS1 section 5: miv, dsp and participant identifiers are positive integers encoded as text strings
-	private static final Pattern POSITIVE_INTEGER = Pattern.compile("^[1-9][0-9]*$");
-	// MTS1 section 2.4: an issuer identifier may start with '@', for keys in the DNS (the schema of section 5 leaves this out)
-	private static final Pattern ISSUER_IDENTIFIER = Pattern.compile("^@?[1-9][0-9]*$");
 	private static final Pattern BASE64URL = Pattern.compile("^[A-Za-z0-9_-]+$");
 
 	private static final String ES256 = "ES256";
@@ -106,13 +103,13 @@ public class MobileTicketBundleValidator {
 		String majorVersion = text(StrictCborReader.read(v, "major version (v)"), "major version (v)");
 		if (!MobileTicketBundle.MAJOR_VERSION.equals(majorVersion)) {
 			throw new MobileTicketBundleValidationException(
-					"Expected major version (v) " + MobileTicketBundle.MAJOR_VERSION + ", not '" + majorVersion + "' (MTS1 section 2.6)");
+					"Expected major version (v) " + MobileTicketBundle.MAJOR_VERSION + ", not " + StrictCborReader.quote(majorVersion) + " (MTS1 section 2.6)");
 		}
 
 		validateIssuerSignedTicketBundle(byteString(container.get("p"), "MTB Container payload (p)"));
 	}
 
-	protected void validateIssuerSignedTicketBundle(byte[] p) throws MobileTicketBundleValidationException {
+	private void validateIssuerSignedTicketBundle(byte[] p) throws MobileTicketBundleValidationException {
 		if (p.length > 0 && (p[0] & 0xFF) != ARRAY_OF_THREE) {
 			int initial = p[0] & 0xFF;
 			if ((initial & 0xE0) != 0x80) {
@@ -154,7 +151,7 @@ public class MobileTicketBundleValidator {
 	 * @throws MobileTicketBundleValidationException if the header does not conform
 	 */
 
-	protected String validateIssuerSignatureProtectedHeader(Map<String, Object> header) throws MobileTicketBundleValidationException {
+	private String validateIssuerSignatureProtectedHeader(Map<String, Object> header) throws MobileTicketBundleValidationException {
 		// MTS1 section 2.4: to tell it from the Device Signature Protected Header
 		if (header.containsKey("did")) {
 			throw new MobileTicketBundleValidationException("The Issuer Signature Protected Header must not contain did (MTS1 section 2.4)");
@@ -162,13 +159,15 @@ public class MobileTicketBundleValidator {
 
 		String alg = requiredText(header, "alg");
 		if (!ES256.equals(alg) && !RS256.equals(alg)) {
-			throw new MobileTicketBundleValidationException("Expected alg " + ES256 + " or " + RS256 + ", not '" + alg + "' (MTS1 section 2.4)");
+			throw new MobileTicketBundleValidationException(
+					"Expected alg " + ES256 + " or " + RS256 + ", not " + StrictCborReader.quote(alg) + " (MTS1 section 2.4)");
 		}
-		requirePattern(requiredText(header, "iid"), "iid", ISSUER_IDENTIFIER);
+		requirePattern(requiredText(header, "iid"), "iid", MobileTicketBundleWriter.ISSUER_IDENTIFIER);
 		if (requiredText(header, "kid").isEmpty()) {
 			throw new MobileTicketBundleValidationException("Expected kid not to be empty, as it selects the key of the issuer (MTS1 section 2.4)");
 		}
-		requirePattern(requiredText(header, "miv"), "miv", POSITIVE_INTEGER);
+		// MTS1 section 5: miv, dsp and participant identifiers are positive integers encoded as text strings
+		requirePattern(requiredText(header, "miv"), "miv", MobileTicketBundleWriter.POSITIVE_INTEGER);
 
 		for (String timestamp : new String[] { "exp", "nbf" }) {
 			String value = optionalText(header, timestamp);
@@ -176,15 +175,17 @@ public class MobileTicketBundleValidator {
 				try {
 					Mts8Timestamp.parse(value);
 				} catch (IllegalArgumentException e) {
-					throw new MobileTicketBundleValidationException("Expected " + timestamp
-							+ " to be a timestamp in the basic format of MTS8, such as 20301231T235959Z, not '" + value + "' (MTS1 section 2.4)", e);
+					throw new MobileTicketBundleValidationException(
+							"Expected " + timestamp + " to be a timestamp in the basic format of MTS8, such as 20301231T235959Z, not "
+									+ StrictCborReader.quote(value) + " (MTS1 section 2.4)",
+							e);
 				}
 			}
 		}
 
 		String dsp = optionalText(header, "dsp");
 		if (dsp != null) {
-			requirePattern(dsp, "dsp", POSITIVE_INTEGER);
+			requirePattern(dsp, "dsp", MobileTicketBundleWriter.POSITIVE_INTEGER);
 		}
 		if (optionalText(header, "dsi") != null && dsp == null) {
 			throw new MobileTicketBundleValidationException("Expected dsp, as dsi is set (MTS1 section 2.4)");
@@ -197,19 +198,20 @@ public class MobileTicketBundleValidator {
 		// MTS1 section 5: other parameters are allowed, as JSON
 		for (Map.Entry<String, Object> entry : header.entrySet()) {
 			if (!"tpk".equals(entry.getKey())) {
-				requireJson(entry.getValue(), "Issuer Signature Protected Header parameter " + entry.getKey());
+				requireJson(entry.getValue(), "Issuer Signature Protected Header parameter " + StrictCborReader.quote(entry.getKey()));
 			}
 		}
 		return alg;
 	}
 
-	protected void validateTokenPublicKey(Map<String, Object> tpk) throws MobileTicketBundleValidationException {
+	private void validateTokenPublicKey(Map<String, Object> tpk) throws MobileTicketBundleValidationException {
 		String kty = requiredText(tpk, "kty", "Token Public Key (tpk)");
 		if ("EC".equals(kty)) {
 			requireOnly(tpk, EC_PARAMETERS, "Token Public Key (tpk)", "MTS1 section 5 allows no other parameters");
 			String crv = requiredText(tpk, "crv", "Token Public Key (tpk)");
 			if (!"P-256".equals(crv)) {
-				throw new MobileTicketBundleValidationException("Expected crv P-256 in the Token Public Key (tpk), not '" + crv + "' (MTS1 section 5)");
+				throw new MobileTicketBundleValidationException(
+						"Expected crv P-256 in the Token Public Key (tpk), not " + StrictCborReader.quote(crv) + " (MTS1 section 5)");
 			}
 			for (String coordinate : new String[] { "x", "y" }) {
 				byte[] value = base64Url(requiredText(tpk, coordinate, "Token Public Key (tpk)"), coordinate);
@@ -228,17 +230,18 @@ public class MobileTicketBundleValidator {
 				}
 			}
 		} else {
-			throw new MobileTicketBundleValidationException("Expected kty EC or RSA in the Token Public Key (tpk), not '" + kty + "' (MTS1 section 5)");
+			throw new MobileTicketBundleValidationException(
+					"Expected kty EC or RSA in the Token Public Key (tpk), not " + StrictCborReader.quote(kty) + " (MTS1 section 5)");
 		}
 	}
 
-	protected void validateTicketBundle(Object ticketBundle) throws MobileTicketBundleValidationException {
+	private void validateTicketBundle(Object ticketBundle) throws MobileTicketBundleValidationException {
 		Map<String, Object> participants = map(ticketBundle, "Ticket Bundle");
 		for (Map.Entry<String, Object> participant : participants.entrySet()) {
 			String pid = participant.getKey();
-			if (!POSITIVE_INTEGER.matcher(pid).matches()) {
+			if (!MobileTicketBundleWriter.POSITIVE_INTEGER.matcher(pid).matches()) {
 				throw new MobileTicketBundleValidationException(
-						"Expected participant identifiers as the keys of the Ticket Bundle, not '" + pid + "' (MTS1 section 2.3)");
+						"Expected participant identifiers as the keys of the Ticket Bundle, not " + StrictCborReader.quote(pid) + " (MTS1 section 2.3)");
 			}
 			List<Object> tickets = list(participant.getValue(), "tickets of participant " + pid);
 			if (tickets.isEmpty()) {
@@ -249,7 +252,7 @@ public class MobileTicketBundleValidator {
 		}
 	}
 
-	protected void validateSignature(byte[] signature, String alg) throws MobileTicketBundleValidationException {
+	private void validateSignature(byte[] signature, String alg) throws MobileTicketBundleValidationException {
 		int expected = ES256.equals(alg) ? ES256_SIGNATURE_LENGTH : RS256_SIGNATURE_LENGTH;
 		if (signature.length != expected) {
 			throw new MobileTicketBundleValidationException("Expected a signature of " + expected + " bytes for " + alg + ", not " + signature.length);
@@ -303,7 +306,8 @@ public class MobileTicketBundleValidator {
 			throws MobileTicketBundleValidationException {
 		for (String key : map.keySet()) {
 			if (!allowed.contains(key)) {
-				throw new MobileTicketBundleValidationException("Unexpected parameter '" + key + "' in the " + description + ": " + reason);
+				throw new MobileTicketBundleValidationException(
+						"Unexpected parameter " + StrictCborReader.quote(key) + " in the " + description + ": " + reason);
 			}
 		}
 	}
@@ -311,7 +315,7 @@ public class MobileTicketBundleValidator {
 	private static void requirePattern(String value, String name, Pattern pattern) throws MobileTicketBundleValidationException {
 		if (!pattern.matcher(value).matches()) {
 			throw new MobileTicketBundleValidationException(
-					"Unexpected " + name + " '" + value + "' in the Issuer Signature Protected Header (MTS1 section 5)");
+					"Unexpected " + name + " " + StrictCborReader.quote(value) + " in the Issuer Signature Protected Header (MTS1 section 5)");
 		}
 	}
 
