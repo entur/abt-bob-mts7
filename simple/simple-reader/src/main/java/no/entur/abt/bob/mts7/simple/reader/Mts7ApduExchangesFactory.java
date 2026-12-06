@@ -21,7 +21,8 @@ import no.entur.tlv.parser.LenientTlvPullParser;
 
 /**
  * 
- * Factory which issues commands to an MTS7 card and collects the responses without analyzing anything more than the response codes.
+ * Factory which issues commands to an MTS7 card and collects the responses without analyzing anything more than the response codes. Which commands, with which
+ * Le, and what is done with the responses, is drawn in <code>docs/READER_COMMANDS.md</code>.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
  * readers.
@@ -48,8 +49,9 @@ public class Mts7ApduExchangesFactory {
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
 
 	/**
-	 * The maximum number of GET RESPONSE commands for a single command. A card which keeps saying that there is more data must not keep the reader busy
-	 * forever. A real response is a few parts; with a typical maximum response length of a few hundred bytes this allows tens of kilobytes.
+	 * The maximum number of GET RESPONSE commands for a single command; one which is sent again with other lengths counts once. A card which keeps saying that
+	 * there is more data must not keep the reader busy forever. A real response is a few parts; with a typical maximum response length of a few hundred bytes
+	 * this allows tens of kilobytes.
 	 */
 
 	protected static final int MAX_GET_RESPONSE_COMMANDS = 256;
@@ -275,7 +277,14 @@ public class Mts7ApduExchangesFactory {
 			}
 
 			// a copy for each GET RESPONSE, as each is recorded
-			exchange = transceiveWithLengths(card, getResponseCommand.clone(), null);
+			byte[] getResponse = getResponseCommand.clone();
+			byte[] getResponseResponse = transceive(card, getResponse);
+			if (isWrongLength(getResponseResponse) && isExtendedLength(getResponse)) {
+				// the card does not support an extended Le for GET RESPONSE (MTS7 section 3.1.4): short length for this part and the rest, rather than an
+				// extended Le which the card rejects for each part. Not the Le which the card asks for (6Cxx), which is for one part only.
+				getResponseCommand = withNe(getResponseCommand, 256);
+			}
+			exchange = transceiveWithLengths(card, getResponse, getResponseResponse);
 			command = exchange[0];
 			response = exchange[1];
 		} while (isContinue(response));

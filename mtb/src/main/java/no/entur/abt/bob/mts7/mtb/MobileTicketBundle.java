@@ -133,15 +133,26 @@ public class MobileTicketBundle {
 
 	@Override
 	public String toString() {
-		StringBuilder elements = new StringBuilder();
-		for (byte[] signedElement : signedElements) {
-			if (elements.length() > 0) {
-				elements.append(", ");
+		String elements;
+		if (signedElements == null) {
+			elements = "null";
+		} else {
+			StringBuilder builder = new StringBuilder().append('[');
+			for (int i = 0; i < signedElements.length; i++) {
+				if (i > 0) {
+					builder.append(", ");
+				}
+				builder.append(toHexString(signedElements[i]));
 			}
-			elements.append(ByteArrayHexStringConverter.toHexString(signedElement));
+			elements = builder.append(']').toString();
 		}
-		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=[" + elements + "], signature="
-				+ ByteArrayHexStringConverter.toHexString(signature) + ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+		return "MobileTicketBundle [majorVersion=" + majorVersion + ", signedElements=" + elements + ", signature=" + toHexString(signature)
+				+ ", issuerSignatureProtectedHeader=" + issuerSignatureProtectedHeader + "]";
+	}
+
+	private static String toHexString(byte[] data) {
+		// null apart from empty
+		return data == null ? "null" : ByteArrayHexStringConverter.toHexString(data);
 	}
 
 	private static byte[] copy(byte[] data) {
