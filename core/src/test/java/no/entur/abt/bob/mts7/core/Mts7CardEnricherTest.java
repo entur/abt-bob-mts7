@@ -311,6 +311,19 @@ public class Mts7CardEnricherTest {
 	}
 
 	@Test
+	public void testLifecycleStatusOfMoreThanOneByteIsIgnored() throws Exception {
+		// the lifecycle status is one byte: not the first of two (05, operational)
+		String ardContent = "4F10" + ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER) + "8A020500";
+		byte[] ard = ByteArrayHexStringConverter.hexStringToByteArray("6E" + String.format("%02X", ardContent.length() / 2) + ardContent);
+
+		Mts7Card card = new Mts7Card();
+		new Mts7CardEnricher().enrich(card, ard, null);
+
+		assertEquals(0x000A, card.getParticipantIdentifier());
+		assertNull(card.getLifecycleStatus());
+	}
+
+	@Test
 	public void testApplicationRelatedDataWithoutApplicationIdentifierIsInvalidCard() throws Exception {
 		// with the status word, as for enrichSelectApplicationResponseApdu: the lifecycle status, but no application identifier
 		byte[] fileManagementData = new ApplicationRelatedDataBuilder()

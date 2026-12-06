@@ -190,15 +190,8 @@ public class Mts7CardEnricher {
 			if (tag == -1) {
 				break;
 			}
-			if (tag == FILE_MANAGEMENT_TEMPLATE) {
-				LenientTlvPullParser fileManagementData = pullParser.parseTagLengthValuePayload();
-				do {
-					// read them all: to the end, or to the first which is malformed
-				} while (fileManagementData.nextTag() != -1);
-
-				if (fileManagementData.isMalformed()) {
-					return false;
-				}
+			if (tag == FILE_MANAGEMENT_TEMPLATE && !pullParser.parseTagLengthValuePayload().skipToEnd()) {
+				return false;
 			}
 		} while (true);
 		return !pullParser.isMalformed();
@@ -289,14 +282,11 @@ public class Mts7CardEnricher {
 				break;
 			}
 			case LIFECYCLE_STATUS_BYTE: {
-				if (payloadParser.getBufferPayloadLength() < 1) {
-					// there is no status byte; the byte at the offset belongs to something else
-					break;
+				// one byte: -1 if there is none, or more
+				int code = payloadParser.getPayloadAsUnsignedByte();
+				if (code != -1) {
+					card.setLifecycleStatus(LifecycleStatus.parse(code));
 				}
-				int code = payloadParser.getBuffer()[payloadParser.getBufferPayloadOffset()] & 0xFF;
-
-				card.setLifecycleStatus(LifecycleStatus.parse(code));
-
 				break;
 			}
 			case EXTENDED_LENGTH_INFORMATION: {
@@ -335,8 +325,9 @@ public class Mts7CardEnricher {
 				break;
 			}
 			if (tag == DIGITAL_SIGNATURE_COUNTER) {
-				Integer value = readUnsignedIntPayload(payloadParser);
-				if (value != null) {
+				// -1 if empty, or larger than an int
+				int value = payloadParser.getPayloadAsUnsignedInt();
+				if (value != -1) {
 					card.setSignatureCounter(value);
 				}
 			}
@@ -351,8 +342,9 @@ public class Mts7CardEnricher {
 				break;
 			}
 			if (tag == MAXIMUM_APDU_LENGTH) {
-				Integer value = readUnsignedIntPayload(payloadParser);
-				if (value != null) {
+				// -1 if empty, or larger than an int
+				int value = payloadParser.getPayloadAsUnsignedInt();
+				if (value != -1) {
 					if (index == 0) {
 						card.setMaximumCommandApduLength(value);
 					} else if (index == 1) {
@@ -362,24 +354,6 @@ public class Mts7CardEnricher {
 				index++;
 			}
 		} while (true);
-	}
-
-	private static Integer readUnsignedIntPayload(LenientTlvPullParser payloadParser) {
-		int length = payloadParser.getBufferPayloadLength();
-		if (length <= 0) {
-			return null;
-		}
-		byte[] buffer = payloadParser.getBuffer();
-		int offset = payloadParser.getBufferPayloadOffset();
-
-		int value = 0;
-		for (int i = 0; i < length; i++) {
-			if (value > (Integer.MAX_VALUE >>> 8)) {
-				return null;
-			}
-			value = (value << 8) | (buffer[offset + i] & 0xFF);
-		}
-		return value;
 	}
 
 }
