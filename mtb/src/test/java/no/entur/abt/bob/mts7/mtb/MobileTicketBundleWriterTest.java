@@ -48,13 +48,18 @@ public class MobileTicketBundleWriterTest {
 
 	private final MobileTicketBundleParser parser = new MobileTicketBundleParser();
 	private final MobileTicketBundleWriter writer = new MobileTicketBundleWriter();
+	// checks that what the writer writes conforms to MTS1 strictly
+	private final MobileTicketBundleValidator validator = new MobileTicketBundleValidator();
 
 	@Test
 	public void testRoundTripsSamples() throws Exception {
 		for (String sample : new String[] { CARD, HLT }) {
 			byte[] bytes = Hex.decode(sample);
 
-			assertArrayEquals(bytes, writer.write(parser.parse(bytes)));
+			byte[] written = writer.write(parser.parse(bytes));
+
+			assertArrayEquals(bytes, written);
+			validator.validate(written);
 		}
 	}
 
@@ -93,6 +98,7 @@ public class MobileTicketBundleWriterTest {
 		signer.update(writer.writeSignedData(signedElements));
 
 		byte[] encoded = writer.write(new MobileTicketBundle(signedElements, signer.sign(), header));
+		validator.validate(encoded);
 
 		MobileTicketBundle parsed = parser.parse(encoded);
 		assertEquals(MobileTicketBundle.MAJOR_VERSION, parsed.getMajorVersion());
@@ -102,6 +108,39 @@ public class MobileTicketBundleWriterTest {
 		assertEquals("6", parsed.getIssuerSignatureProtectedHeader().getMiv());
 		assertEquals("P-256", parsed.getIssuerSignatureProtectedHeader().getTpk().getCrv());
 		assertTrue(verify(parsed, issuerKey.getPublic()));
+	}
+
+	@Test
+	public void testWritesBundlesWhichConformToMts1Strictly() throws Exception {
+		// all optional parameters
+		IssuerSignatureProtectedHeader header = header();
+		header.setExp("20330616T110236Z");
+		header.setDsp("71");
+		header.setDsi("d");
+		validator.validate(write(header, 64));
+
+		// an issuer identifier for keys in the DNS, without a tpk, and RS256
+		header = header();
+		header.setIid("@4242");
+		header.setTpk(null);
+		header.setAlg("RS256");
+		validator.validate(write(header, 512));
+
+		// an RSA tpk, with a modulus of 4096 bits
+		byte[] n = new byte[512];
+		Arrays.fill(n, (byte) 0xA5);
+		TokenPublicKey tpk = new TokenPublicKey();
+		tpk.setKty("RSA");
+		tpk.setN(Base64.getUrlEncoder().withoutPadding().encodeToString(n));
+		tpk.setE("AQAB");
+		header = header();
+		header.setTpk(tpk);
+		validator.validate(write(header, 64));
+
+		// text which is not NFC normalised is written normalised
+		header = header();
+		header.setKid("a\u030A");
+		validator.validate(write(header, 64));
 	}
 
 	@Test
@@ -366,6 +405,15 @@ public class MobileTicketBundleWriterTest {
 		MobileTicketBundle parsed = parser.parse(bytes);
 
 		assertArrayEquals(bytes, writer.write(parsed));
+	}
+
+	/**
+	 * Write an ID MTB with the header, and a signature of the length.
+	 */
+
+	private byte[] write(IssuerSignatureProtectedHeader header, int signatureLength) {
+		byte[][] signedElements = new byte[][] { writer.writeIssuerSignatureProtectedHeader(header), MobileTicketBundleWriter.emptyTicketBundle() };
+		return writer.write(new MobileTicketBundle(signedElements, new byte[signatureLength], header));
 	}
 
 	private interface Modification {

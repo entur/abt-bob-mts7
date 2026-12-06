@@ -1,31 +1,39 @@
 package no.entur.abt.bob.mts7.mtb;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.upokecenter.cbor.CBOREncodeOptions;
+import com.upokecenter.cbor.CBORException;
+import com.upokecenter.cbor.CBORObject;
+import com.upokecenter.cbor.CBORType;
+
 import no.entur.abt.bob.mts7.api.Mts8Timestamp;
 
 /**
  * Check that an encoded Mobile Ticket Bundle (in the Raw transport encoding, as the 'get (next) data' command returns it) conforms to MTS1 (version 1.7)
- * strictly: every requirement, also those which MTS1 only recommends (SHOULD), and nothing which MTS1 does not define.
+ * strictly: every requirement, also those which MTS1 only recommends (SHOULD), and nothing which MTS1 does not define. For tests, such as of what
+ * {@linkplain MobileTicketBundleWriter} writes.
  * <p>
  * {@linkplain MobileTicketBundleParser} is permissive, as MTS1 (section 2.3) asks of decoding applications: it accepts other CBOR types where it can convert
  * them, and only insists on what keeps the signature meaningful, which is that the signed data is exactly what the issuer signed. This validator is the
- * opposite: use it where a bundle which does not conform should be found, such as for bundles which are issued, in tests, or to report a card whose bundle
- * would not be accepted by a stricter reader. A bundle which passes is parsed by the parser as it is.
+ * opposite. A bundle which passes is parsed by the parser as it is.
  * <p>
  * The bundle must be:
  * <ul>
  * <li><b>CBOR:</b> one data item, and nothing after it, in the subset which MTS1 allows (section 2.3): byte strings for nested CBOR and the signature, and for
  * the rest maps with text string keys, arrays and text strings only. So no integers, floats, false, true, null, undefined or other simple values, and no tags.
- * Text strings are valid UTF-8 and NFC normalised (SHOULD), and no map has a key twice. The CBOR is well-formed (RFC 8949): lengths are not longer than the
- * data, and the chunks of an indefinite length string are definite length strings of the same type, each valid UTF-8 on its own for a text string.</li>
+ * Text strings are NFC normalised (SHOULD). The CBOR is decoded by the CBOR library of Peter O. (<code>com.upokecenter:cbor</code>), which also rejects CBOR
+ * which is not well-formed or not valid (RFC 8949), such as a length which is longer than the data, invalid UTF-8, or a map with a key twice.</li>
  * <li><b>MTB Container</b> (section 2.6): a map of exactly <code>v</code> and <code>p</code>, which are byte strings. <code>v</code> is the text string
  * <code>1</code>.</li>
  * <li><b>Issuer Signed Ticket Bundle</b> (sections 2.3 and 2.4), in <code>p</code>: an array in the one-byte representation (SHOULD) of exactly three byte
@@ -46,21 +54,20 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * <li>How the other lengths are encoded: indefinite lengths, and lengths which are not in the shortest form, are accepted in the container, the header, the
  * Ticket Bundle and the major version, as MTS1 allows them. The cards of participant 36 use indefinite length maps.</li>
  * <li>The order of the keys in maps, which MTS1 does not define.</li>
- * <li>The signature, which is not verified, and the keys beyond their encoding (such as whether the point of an EC key is on the curve): that is for the
- * verifier, which has the keys.</li>
+ * <li>The signature, which is not verified, and the keys beyond their encoding (such as whether the point of an EC key is on the curve).</li>
  * <li>The <code>kid</code> against the thumbprint of the <code>tpk</code>, which MTS1 section 2.4 describes, as cards use the <code>kid</code> for the key of
  * the issuer.</li>
  * <li>Whether <code>exp</code> and <code>nbf</code> have passed: only their format is checked.</li>
  * <li>The tickets, beyond being JSON.</li>
  * </ul>
- * The input is not trusted: lengths which are longer than the data are rejected, and each encoded data item (the container, the major version, the Issuer
- * Signed Ticket Bundle, the header and the Ticket Bundle) is limited to a nesting of 64 arrays and maps, and to 65,536 data items. So the memory which the
- * validation takes is in proportion to the size of the bundle: the content of the strings, which is copied once for each level of nested CBOR, and at most
- * 65,536 decoded objects for each data item. These limits are not in MTS1, but no bundle of up to 64 KiB is affected by the second. Text from the bundle is
- * shortened and escaped in messages, as they may be logged. Instances are thread safe, so a single instance can be shared by all threads.
  */
 
 public class MobileTicketBundleValidator {
+
+	private static final String JSON_AS_TEXT = ", as all JSON data types are encoded as text strings (MTS1 section 2.3)";
+
+	// a key which is in the data twice is rejected, and the order of the keys is kept for the messages
+	private static final CBOREncodeOptions DECODE_OPTIONS = new CBOREncodeOptions("allowduplicatekeys=false;keepkeyorder=true");
 
 	private static final Pattern BASE64URL = Pattern.compile("^[A-Za-z0-9_-]+$");
 
@@ -91,7 +98,7 @@ public class MobileTicketBundleValidator {
 	 */
 
 	public void validate(byte[] content) throws MobileTicketBundleValidationException {
-		Map<String, Object> container = map(StrictCborReader.read(content, "MTB Container"), "MTB Container");
+		Map<String, Object> container = map(decode(content, "MTB Container"), "MTB Container");
 		for (String parameter : CONTAINER_PARAMETERS) {
 			if (!container.containsKey(parameter)) {
 				throw new MobileTicketBundleValidationException("Expected " + parameter + " in the MTB Container (MTS1 section 2.6)");
@@ -101,10 +108,10 @@ public class MobileTicketBundleValidator {
 				"MTS1 section 2.6 has no other parameters in version " + MobileTicketBundle.MAJOR_VERSION);
 
 		byte[] v = byteString(container.get("v"), "major version (v)");
-		String majorVersion = text(StrictCborReader.read(v, "major version (v)"), "major version (v)");
+		String majorVersion = text(decode(v, "major version (v)"), "major version (v)");
 		if (!MobileTicketBundle.MAJOR_VERSION.equals(majorVersion)) {
 			throw new MobileTicketBundleValidationException(
-					"Expected major version (v) " + MobileTicketBundle.MAJOR_VERSION + ", not " + StrictCborReader.quote(majorVersion) + " (MTS1 section 2.6)");
+					"Expected major version (v) " + MobileTicketBundle.MAJOR_VERSION + ", not " + quote(majorVersion) + " (MTS1 section 2.6)");
 		}
 
 		validateIssuerSignedTicketBundle(byteString(container.get("p"), "MTB Container payload (p)"));
@@ -123,7 +130,7 @@ public class MobileTicketBundleValidator {
 			throw new MobileTicketBundleValidationException(
 					"Expected the one-byte representation of the array of the Issuer Signed Ticket Bundle, 83 (MTS1 section 2.3)");
 		}
-		List<Object> elements = list(StrictCborReader.read(p, "Issuer Signed Ticket Bundle"), "Issuer Signed Ticket Bundle");
+		List<Object> elements = list(decode(p, "Issuer Signed Ticket Bundle"), "Issuer Signed Ticket Bundle");
 		byte[] encodedHeader = byteString(elements.get(0), "first element of the Issuer Signed Ticket Bundle");
 		byte[] encodedTicketBundle = byteString(elements.get(1), "second element of the Issuer Signed Ticket Bundle");
 		byte[] signature = byteString(elements.get(2), "signature");
@@ -135,13 +142,13 @@ public class MobileTicketBundleValidator {
 					+ "in the shortest form, as the data which the issuer signed is reproduced from their content");
 		}
 
-		Map<String, Object> header = map(StrictCborReader.read(encodedHeader, "Issuer Signature Protected Header"), "Issuer Signature Protected Header");
+		Map<String, Object> header = map(decode(encodedHeader, "Issuer Signature Protected Header"), "Issuer Signature Protected Header");
 		if (header.containsKey("did") && !header.containsKey("iid")) {
 			throw new MobileTicketBundleValidationException("Device Signed Ticket Bundles (MTS1 section 2.5) are not supported");
 		}
 		String alg = validateIssuerSignatureProtectedHeader(header);
 
-		validateTicketBundle(StrictCborReader.read(encodedTicketBundle, "Ticket Bundle"));
+		validateTicketBundle(decode(encodedTicketBundle, "Ticket Bundle"));
 
 		validateSignature(signature, alg);
 	}
@@ -160,8 +167,7 @@ public class MobileTicketBundleValidator {
 
 		String alg = requiredText(header, "alg");
 		if (!ES256.equals(alg) && !RS256.equals(alg)) {
-			throw new MobileTicketBundleValidationException(
-					"Expected alg " + ES256 + " or " + RS256 + ", not " + StrictCborReader.quote(alg) + " (MTS1 section 2.4)");
+			throw new MobileTicketBundleValidationException("Expected alg " + ES256 + " or " + RS256 + ", not " + quote(alg) + " (MTS1 section 2.4)");
 		}
 		requirePattern(requiredText(header, "iid"), "iid", MobileTicketBundleWriter.ISSUER_IDENTIFIER);
 		if (requiredText(header, "kid").isEmpty()) {
@@ -176,10 +182,8 @@ public class MobileTicketBundleValidator {
 				try {
 					Mts8Timestamp.parse(value);
 				} catch (IllegalArgumentException e) {
-					// without the cause, as its message has the value as it is, and the message of this exception quotes it
-					throw new MobileTicketBundleValidationException(
-							"Expected " + timestamp + " to be a timestamp in the basic format of MTS8, such as 20301231T235959Z, not "
-									+ StrictCborReader.quote(value) + " (MTS1 section 2.4)");
+					throw new MobileTicketBundleValidationException("Expected " + timestamp
+							+ " to be a timestamp in the basic format of MTS8, such as 20301231T235959Z, not " + quote(value) + " (MTS1 section 2.4)", e);
 				}
 			}
 		}
@@ -199,7 +203,7 @@ public class MobileTicketBundleValidator {
 		// MTS1 section 5: other parameters are allowed, as JSON
 		for (Map.Entry<String, Object> entry : header.entrySet()) {
 			if (!"tpk".equals(entry.getKey())) {
-				requireJson(entry.getValue(), "Issuer Signature Protected Header parameter " + StrictCborReader.quote(entry.getKey()));
+				requireJson(entry.getValue(), "Issuer Signature Protected Header parameter " + quote(entry.getKey()));
 			}
 		}
 		return alg;
@@ -211,8 +215,7 @@ public class MobileTicketBundleValidator {
 			requireOnly(tpk, EC_PARAMETERS, "Token Public Key (tpk)", "MTS1 section 5 allows no other parameters");
 			String crv = requiredText(tpk, "crv", "Token Public Key (tpk)");
 			if (!"P-256".equals(crv)) {
-				throw new MobileTicketBundleValidationException(
-						"Expected crv P-256 in the Token Public Key (tpk), not " + StrictCborReader.quote(crv) + " (MTS1 section 5)");
+				throw new MobileTicketBundleValidationException("Expected crv P-256 in the Token Public Key (tpk), not " + quote(crv) + " (MTS1 section 5)");
 			}
 			for (String coordinate : new String[] { "x", "y" }) {
 				byte[] value = base64Url(requiredText(tpk, coordinate, "Token Public Key (tpk)"), coordinate);
@@ -231,8 +234,7 @@ public class MobileTicketBundleValidator {
 				}
 			}
 		} else {
-			throw new MobileTicketBundleValidationException(
-					"Expected kty EC or RSA in the Token Public Key (tpk), not " + StrictCborReader.quote(kty) + " (MTS1 section 5)");
+			throw new MobileTicketBundleValidationException("Expected kty EC or RSA in the Token Public Key (tpk), not " + quote(kty) + " (MTS1 section 5)");
 		}
 	}
 
@@ -242,16 +244,14 @@ public class MobileTicketBundleValidator {
 			String pid = participant.getKey();
 			if (!MobileTicketBundleWriter.POSITIVE_INTEGER.matcher(pid).matches()) {
 				throw new MobileTicketBundleValidationException(
-						"Expected participant identifiers as the keys of the Ticket Bundle, not " + StrictCborReader.quote(pid) + " (MTS1 section 2.3)");
+						"Expected participant identifiers as the keys of the Ticket Bundle, not " + quote(pid) + " (MTS1 section 2.3)");
 			}
-			// only digits, but maybe many of them
-			String shown = pid.length() <= StrictCborReader.MAX_QUOTED_LENGTH ? pid : StrictCborReader.quote(pid);
-			List<Object> tickets = list(participant.getValue(), "tickets of participant " + shown);
+			List<Object> tickets = list(participant.getValue(), "tickets of participant " + pid);
 			if (tickets.isEmpty()) {
 				throw new MobileTicketBundleValidationException(
-						"Expected one or more tickets for participant " + shown + " in the Ticket Bundle (MTS1 section 2.7)");
+						"Expected one or more tickets for participant " + pid + " in the Ticket Bundle (MTS1 section 2.7)");
 			}
-			requireJson(tickets, "tickets of participant " + shown);
+			requireJson(tickets, "tickets of participant " + pid);
 		}
 	}
 
@@ -260,6 +260,92 @@ public class MobileTicketBundleValidator {
 		if (signature.length != expected) {
 			throw new MobileTicketBundleValidationException("Expected a signature of " + expected + " bytes for " + alg + ", not " + signature.length);
 		}
+	}
+
+	/**
+	 * Decode the single CBOR data item which the data consists of, in the subset of CBOR which MTS1 (section 2.3) allows.
+	 *
+	 * @param data        the CBOR encoded data item
+	 * @param description what the data item is, for the messages
+	 * @return the decoded data item: byte[], {@linkplain String}, {@linkplain List} or {@linkplain Map} (with {@linkplain String} keys, in the order of the
+	 *         encoding)
+	 * @throws MobileTicketBundleValidationException if the data is not a single data item of the subset
+	 */
+
+	private static Object decode(byte[] data, String description) throws MobileTicketBundleValidationException {
+		if (data == null || data.length == 0) {
+			throw new MobileTicketBundleValidationException("Expected " + description + ", not nothing");
+		}
+		CBORObject item;
+		try {
+			// also rejects data after the data item
+			item = CBORObject.DecodeFromBytes(data, DECODE_OPTIONS);
+		} catch (CBORException e) {
+			throw new MobileTicketBundleValidationException("Malformed CBOR in the " + description + ": " + e.getMessage(), e);
+		}
+		return convert(item, description);
+	}
+
+	private static Object convert(CBORObject item, String description) throws MobileTicketBundleValidationException {
+		if (item.isTagged()) {
+			throw new MobileTicketBundleValidationException("Unexpected tag in the " + description + ", as MTS1 (section 2.3) has none");
+		}
+		switch (item.getType()) {
+		case ByteString:
+			return item.GetByteString();
+		case TextString:
+			String text = item.AsString();
+			if (!Normalizer.isNormalized(text, Normalizer.Form.NFC)) {
+				throw new MobileTicketBundleValidationException(
+						"Text string " + quote(text) + " which is not NFC normalised in the " + description + " (MTS1 section 2.3)");
+			}
+			return text;
+		case Array:
+			List<Object> elements = new ArrayList<>();
+			for (CBORObject element : item.getValues()) {
+				elements.add(convert(element, description));
+			}
+			return elements;
+		case Map:
+			Map<String, Object> entries = new LinkedHashMap<>();
+			for (Map.Entry<CBORObject, CBORObject> entry : item.getEntries()) {
+				if (entry.getKey().getType() != CBORType.TextString) {
+					throw new MobileTicketBundleValidationException(
+							"Expected a text string as key in the " + description + ", as all object keys are encoded as text strings (MTS1 section 2.3)");
+				}
+				entries.put((String) convert(entry.getKey(), description), convert(entry.getValue(), description));
+			}
+			return entries;
+		default:
+			throw new MobileTicketBundleValidationException("Unexpected " + describe(item) + " in the " + description + JSON_AS_TEXT);
+		}
+	}
+
+	private static String describe(CBORObject item) {
+		if (item.isTrue()) {
+			return "true";
+		}
+		if (item.isFalse()) {
+			return "false";
+		}
+		if (item.isNull()) {
+			return "null";
+		}
+		if (item.isUndefined()) {
+			return "undefined";
+		}
+		switch (item.getType()) {
+		case Integer:
+			return "integer";
+		case FloatingPoint:
+			return "float";
+		default:
+			return "simple value";
+		}
+	}
+
+	private static String quote(String text) {
+		return "'" + text + "'";
 	}
 
 	/**
@@ -309,8 +395,7 @@ public class MobileTicketBundleValidator {
 			throws MobileTicketBundleValidationException {
 		for (String key : map.keySet()) {
 			if (!allowed.contains(key)) {
-				throw new MobileTicketBundleValidationException(
-						"Unexpected parameter " + StrictCborReader.quote(key) + " in the " + description + ": " + reason);
+				throw new MobileTicketBundleValidationException("Unexpected parameter " + quote(key) + " in the " + description + ": " + reason);
 			}
 		}
 	}
@@ -318,7 +403,7 @@ public class MobileTicketBundleValidator {
 	private static void requirePattern(String value, String name, Pattern pattern) throws MobileTicketBundleValidationException {
 		if (!pattern.matcher(value).matches()) {
 			throw new MobileTicketBundleValidationException(
-					"Unexpected " + name + " " + StrictCborReader.quote(value) + " in the Issuer Signature Protected Header (MTS1 section 5)");
+					"Unexpected " + name + " " + quote(value) + " in the Issuer Signature Protected Header (MTS1 section 5)");
 		}
 	}
 

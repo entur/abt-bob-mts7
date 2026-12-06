@@ -61,6 +61,7 @@
         <truth.version>1.4.5</truth.version>
         <tlv-pull-parser.version>2.0.0</tlv-pull-parser.version>
         <commons-csv.version>1.14.1</commons-csv.version>
+        <upokecenter-cbor.version>4.5.6</upokecenter-cbor.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -189,6 +190,11 @@
                 <groupId>com.nimbusds</groupId>
                 <artifactId>nimbus-jose-jwt</artifactId>
                 <version>${nimbus-jose-jwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.upokecenter</groupId>
+                <artifactId>cbor</artifactId>
+                <version>${upokecenter-cbor.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

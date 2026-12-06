@@ -1,8 +1,6 @@
 package no.entur.abt.bob.mts7.mtb;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,28 +85,6 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testAcceptsWhatTheWriterWrites() throws Exception {
-		IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
-		header.setAlg("ES256");
-		header.setIid("71");
-		header.setKid("71:1");
-		header.setMiv("6");
-		header.setNbf("20230616T110236Z");
-		header.setExp("20330616T110236Z");
-		header.setDsp("71");
-		header.setDsi("d");
-		TokenPublicKey tpk = new TokenPublicKey();
-		tpk.setKty("EC");
-		tpk.setCrv("P-256");
-		tpk.setX(base64Url(bytes(32, 1)));
-		tpk.setY(base64Url(bytes(32, 2)));
-		header.setTpk(tpk);
-
-		byte[][] signedElements = { writer.writeIssuerSignatureProtectedHeader(header), MobileTicketBundleWriter.emptyTicketBundle() };
-		assertValid(writer.write(new MobileTicketBundle(signedElements, signature(64), header)));
-	}
-
-	@Test
 	public void testRejectsCardWithIndefiniteLengthArray() throws Exception {
 		byte[] card = Hex.decode(CARD_36);
 		// which the parser accepts
@@ -132,12 +107,12 @@ public class MobileTicketBundleValidatorTest {
 
 	@Test
 	public void testRejectsDataAfterEachPart() throws Exception {
-		assertInvalid(concat(Hex.decode(CARD), new byte[] { 0 }), "Unexpected data after the MTB Container");
-		assertInvalid(container(Hex.decode("613100"), validP()), "Unexpected data after the major version (v)");
-		assertInvalid(container(cbor("1"), concat(validP(), new byte[] { 0 })), "Unexpected data after the Issuer Signed Ticket Bundle");
+		assertInvalid(concat(Hex.decode(CARD), new byte[] { 0 }), "Malformed CBOR in the MTB Container");
+		assertInvalid(container(Hex.decode("613100"), validP()), "Malformed CBOR in the major version (v)");
+		assertInvalid(container(cbor("1"), concat(validP(), new byte[] { 0 })), "Malformed CBOR in the Issuer Signed Ticket Bundle");
 		assertInvalid(bundle(raw(Hex.toString(concat(cbor(header()), new byte[] { 0 }))), map(), signature(64)),
-				"Unexpected data after the Issuer Signature Protected Header");
-		assertInvalid(bundle(header(), raw("A000"), signature(64)), "Unexpected data after the Ticket Bundle");
+				"Malformed CBOR in the Issuer Signature Protected Header");
+		assertInvalid(bundle(header(), raw("A000"), signature(64)), "Malformed CBOR in the Ticket Bundle");
 	}
 
 	@Test
@@ -161,7 +136,7 @@ public class MobileTicketBundleValidatorTest {
 			assertInvalid(bundle(header, map(), signature(64)), "Unexpected ");
 		}
 		// integer keys and byte string keys
-		assertInvalid(raw("A201026170").bytes, "Expected a text string as key");
+		assertInvalid(raw("A2010261706131").bytes, "Expected a text string as key");
 		assertInvalid(container(cbor("1"), validP(), raw("4178"), "x"), "Expected a text string as key");
 	}
 
@@ -221,17 +196,24 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testRejectsLengthsLongerThanTheData() throws Exception {
+	public void testRejectsCborWhichIsNotWellFormedOrValid() throws Exception {
+		// RFC 8949: lengths which are longer than the data, invalid UTF-8 (an overlong encoding, an encoded surrogate, and é split between the chunks of a text
+		// string, which must each be valid on their own), chunks which are not definite length strings of the same type, a break outside of an indefinite
+		// length item, reserved additional information, and nesting deeper than the decoder allows
 		Map<Object, Object> header = header();
-		for (String value : new String[] { "45", "5B7FFFFFFFFFFFFFFF", "5BFFFFFFFFFFFFFFFF", "9AFFFFFFFF", "BAFFFFFFFF", "7A00010000" }) {
+		for (String value : new String[] { "45", "5B7FFFFFFFFFFFFFFF", "5BFFFFFFFFFFFFFFFF", "9AFFFFFFFF", "BAFFFFFFFF", "7A00010000", "5AFFFFFFFF4131FF",
+				"62C328", "62C080", "63EDA080", "7F61C361A9FF", "7F4161FF", "7F7F6161FFFF", "7FC06161FF", "7F01FF", "7F6161", "FF", "5C", "7D", "9E", "BC",
+				nested(10_000) }) {
 			header.put("xyz", raw(value));
-			assertInvalid(bundle(header, map(), signature(64)), "", value);
+			assertInvalid(bundle(header, map(), signature(64)), "Malformed CBOR in the Issuer Signature Protected Header", value);
 		}
 		// lengths of 2^32 - 1 and 2^64 - 1 followed by what would be the chunks of an indefinite length string
-		assertInvalid(container(Hex.decode("7AFFFFFFFF6131FF"), validP()), "Length of text string is longer than the data in the major version (v)");
-		assertInvalid(container(Hex.decode("7BFFFFFFFFFFFFFFFF6131FF"), validP()), "Length of text string is longer than the data in the major version (v)");
-		header.put("xyz", raw("5AFFFFFFFF4131FF"));
-		assertInvalid(bundle(header, map(), signature(64)), "Length of byte string is longer than the data");
+		assertInvalid(container(Hex.decode("7AFFFFFFFF6131FF"), validP()), "Malformed CBOR in the major version (v)");
+		assertInvalid(container(Hex.decode("7BFFFFFFFFFFFFFFFF6131FF"), validP()), "Malformed CBOR in the major version (v)");
+		assertInvalid(container(raw("5F6131FF"), validP()), "Malformed CBOR in the MTB Container");
+		// in a key, and a break in place of the value of an entry of an indefinite length map
+		assertInvalid(bundle(header(), map(raw("7F61C361A9FF"), list("1")), signature(64)), "Malformed CBOR in the Ticket Bundle");
+		assertInvalid(bundle(header(), raw("BF6131FF"), signature(64)), "Malformed CBOR in the Ticket Bundle");
 	}
 
 	@Test
@@ -246,87 +228,24 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testRejectsMalformedIndefiniteLengthStrings() throws Exception {
-		Map<Object, Object> header = header();
-		// RFC 8949 section 3.2.3: each chunk of a text string is valid UTF-8, so é (C3 A9) can not be split, in a value or in a key
-		header.put("xyz", raw("7F61C361A9FF"));
-		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8 in a chunk of a text string");
-		assertInvalid(bundle(header(), map(raw("7F61C361A9FF"), list("1")), signature(64)), "Invalid UTF-8 in a chunk of a text string");
-		// chunks which are not definite length strings of the same type
-		for (String value : new String[] { "7F4161FF", "7F7F6161FFFF", "7FC06161FF", "7F01FF" }) {
-			header.put("xyz", raw(value));
-			assertInvalid(bundle(header, map(), signature(64)), "Expected a definite length text string as chunk", value);
-		}
-		assertInvalid(container(raw("5F6131FF"), validP()), "Expected a definite length byte string as chunk");
-		// without the break
-		assertInvalid(container(Hex.decode("7F6131"), validP()), "Unexpected end of the data in the major version (v)");
-	}
-
-	@Test
-	public void testRejectsBreaksAndReservedAdditionalInformation() throws Exception {
-		Map<Object, Object> header = header();
-		header.put("xyz", raw("FF"));
-		assertInvalid(bundle(header, map(), signature(64)), "Unexpected break");
-		// a break in place of the value of an entry of an indefinite length map
-		assertInvalid(bundle(header(), raw("BF6131FF"), signature(64)), "Unexpected break");
-		for (String value : new String[] { "5C", "7D", "9E", "BC" }) {
-			header.put("xyz", raw(value));
-			assertInvalid(bundle(header, map(), signature(64)), "with additional information", value);
-		}
-	}
-
-	@Test
-	public void testRejectsDeepNesting() throws Exception {
-		StringBuilder nested = new StringBuilder();
-		for (int i = 0; i < 10_000; i++) {
-			nested.append("81");
-		}
-		nested.append("A0");
-		assertInvalid(bundle(header(), map("71", raw(nested.toString())), signature(64)), "nested deeper than");
-	}
-
-	@Test
-	public void testRejectsTooManyDataItems() throws Exception {
-		// a flat array of empty maps, one byte each, in place of the byte string p
-		int count = StrictCborReader.MAX_ITEMS;
-		byte[] emptyMaps = new byte[count];
-		Arrays.fill(emptyMaps, (byte) 0xA0);
-		assertInvalid(container(cbor("1"), new Raw(concat(Hex.decode("9A00010000"), emptyMaps))), "More than 65536 data items in the MTB Container");
-
-		// up to the limit in the Ticket Bundle: the map, the participant identifier, the array and the tickets
-		List<Object> tickets = new ArrayList<>(Collections.nCopies(count - 3, ""));
-		assertValid(bundle(header(), map("71", tickets), signature(64)));
-		tickets.add("");
-		assertInvalid(bundle(header(), map("71", tickets), signature(64)), "More than 65536 data items in the Ticket Bundle");
-	}
-
-	@Test
 	public void testRejectsDuplicateKeys() throws Exception {
-		assertInvalid(container(cbor("1"), validP(), "p", validP()), "Duplicate key 'p'");
+		assertInvalid(container(cbor("1"), validP(), "p", validP()), "Malformed CBOR in the MTB Container");
 		// in the header and in the tpk
-		assertInvalid(bundle(raw("A3" + "63696964623130" + "63696964623939" + "636B6964626B31"), map(), signature(64)), "Duplicate key 'iid'");
+		assertInvalid(bundle(raw("A3" + "63696964623130" + "63696964623939" + "636B6964626B31"), map(), signature(64)),
+				"Malformed CBOR in the Issuer Signature Protected Header");
 		Map<Object, Object> header = header();
 		header.put("tpk", raw("A2636B7479624543636B7479624543"));
-		assertInvalid(bundle(header, map(), signature(64)), "Duplicate key 'kty'");
+		assertInvalid(bundle(header, map(), signature(64)), "Malformed CBOR in the Issuer Signature Protected Header");
 	}
 
 	@Test
-	public void testRejectsTextWhichIsNotUtf8OrNotNfcNormalised() throws Exception {
-		Map<Object, Object> header = header();
-		header.put("xyz", raw("62C328"));
-		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
-		// an overlong encoding, and an encoded surrogate
-		header.put("xyz", raw("62C080"));
-		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
-		header.put("xyz", raw("63EDA080"));
-		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8");
-		// in a key, and a key which is not NFC normalised
-		assertInvalid(bundle(header(), map(raw("62C328"), list("1")), signature(64)), "Invalid UTF-8");
+	public void testRejectsTextWhichIsNotNfcNormalised() throws Exception {
+		// in a key, and in a value
 		assertInvalid(bundle(header(), map("71", list(map("e\u0301", "1"))), signature(64)), "not NFC normalised");
-		// e with a combining acute accent, which is é in NFC
-		header.put("xyz", "é");
-		assertInvalid(bundle(header, map(), signature(64)), "not NFC normalised");
-		header.put("xyz", "é");
+		Map<Object, Object> header = header();
+		header.put("xyz", "e\u0301");
+		assertInvalid(bundle(header, map(), signature(64)), "Text string 'e\u0301' which is not NFC normalised in the Issuer Signature Protected Header");
+		header.put("xyz", "\u00E9");
 		assertValid(bundle(header, map(), signature(64)));
 	}
 
@@ -346,49 +265,11 @@ public class MobileTicketBundleValidatorTest {
 	}
 
 	@Test
-	public void testQuotesTextFromTheBundleInMessages() throws Exception {
-		// as messages may be logged: a line break and a character which changes the direction of text are escaped, and a long text is shortened
-		String key = "x\ny\u202E" + repeat('a', 96);
-		assertInvalid(container(cbor("1"), validP(), key, "y"),
-				"Unexpected parameter 'x\\u000Ay\\u202E" + repeat('a', 60) + "'... (100 characters) in the MTB Container");
-
-		assertEquals("''", StrictCborReader.quote(""));
-		assertEquals("'" + repeat('a', 64) + "'", StrictCborReader.quote(repeat('a', 64)));
-		assertEquals("'" + repeat('a', 64) + "'... (65 characters)", StrictCborReader.quote(repeat('a', 65)));
-		// not half of a character which takes two
-		assertEquals("'" + repeat('a', 63) + "'... (65 characters)", StrictCborReader.quote(repeat('a', 63) + "\uD83D\uDE00"));
-		assertEquals("'a\\u0000\\u2028\\u200Bb'", StrictCborReader.quote("a\u0000\u2028\u200Bb"));
-		// a supplementary format character (the language tag, U+E0001) by both of its UTF-16 code units, but not other supplementary characters
-		assertEquals("'a\\uDB40\\uDC01b'", StrictCborReader.quote("a\uDB40\uDC01b"));
-		assertEquals("'\uD83D\uDE00'", StrictCborReader.quote("\uD83D\uDE00"));
-	}
-
-	@Test
-	public void testShortensLongParticipantIdentifiersInMessages() throws Exception {
-		String pid = repeat('1', 10_000);
-		MobileTicketBundleValidationException e = assertThrows(MobileTicketBundleValidationException.class,
-				() -> validator.validate(bundle(header(), map(pid, list(map("a", new byte[] { 1 }))), signature(64))));
-		assertTrue(e.getMessage().contains("tickets of participant '" + repeat('1', 64) + "'... (10000 characters)"), e.getMessage());
-		assertTrue(e.getMessage().length() < 400, e.getMessage());
-	}
-
-	@Test
-	public void testDoesNotAttachCausesWithTextFromTheBundle() throws Exception {
-		// the message of the cause would have the text as it is
-		Map<Object, Object> header = header();
-		header.put("exp", "x\n\u202E");
-		MobileTicketBundleValidationException e = assertThrows(MobileTicketBundleValidationException.class,
-				() -> validator.validate(bundle(header, map(), signature(64))));
-		assertTrue(e.getMessage().contains("'x\\u000A\\u202E'"), e.getMessage());
-		assertNull(e.getCause());
-	}
-
-	@Test
 	public void testRejectsVAndPWhichAreNotByteStrings() throws Exception {
 		// base64 text, which data binding to byte[] accepts, and arrays of integers
 		assertInvalid(cbor(map("v", cbor("1"), "p", Base64.getEncoder().encodeToString(validP()))), "Expected MTB Container payload (p) to be a byte string");
 		assertInvalid(cbor(map("v", "1", "p", validP())), "Expected major version (v) to be a byte string");
-		assertInvalid(cbor(map("v", cbor("1"), "p", raw("8301020304"))), "Unexpected integer");
+		assertInvalid(cbor(map("v", cbor("1"), "p", raw("83010203"))), "Unexpected integer");
 		assertInvalid(cbor(map("v", raw("F6"), "p", validP())), "Unexpected null");
 	}
 
@@ -686,10 +567,13 @@ public class MobileTicketBundleValidatorTest {
 		return alphabet.charAt((alphabet.indexOf(c) + 1) % alphabet.length());
 	}
 
-	private static String repeat(char c, int count) {
-		char[] chars = new char[count];
-		Arrays.fill(chars, c);
-		return new String(chars);
+	private static String nested(int depth) {
+		// arrays of one element, around an empty map
+		StringBuilder nested = new StringBuilder();
+		for (int i = 0; i < depth; i++) {
+			nested.append("81");
+		}
+		return nested.append("A0").toString();
 	}
 
 	private static byte[] concat(byte[]... parts) {
