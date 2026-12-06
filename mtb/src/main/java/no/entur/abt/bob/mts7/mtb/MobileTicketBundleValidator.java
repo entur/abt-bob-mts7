@@ -24,7 +24,8 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * <ul>
  * <li><b>CBOR:</b> one data item, and nothing after it, in the subset which MTS1 allows (section 2.3): byte strings for nested CBOR and the signature, and for
  * the rest maps with text string keys, arrays and text strings only. So no integers, floats, false, true, null, undefined or other simple values, and no tags.
- * Text strings are valid UTF-8 and NFC normalised (SHOULD), and no map has a key twice.</li>
+ * Text strings are valid UTF-8 and NFC normalised (SHOULD), and no map has a key twice. The CBOR is well-formed (RFC 8949): lengths are not longer than the
+ * data, and the chunks of an indefinite length string are definite length strings of the same type, each valid UTF-8 on its own for a text string.</li>
  * <li><b>MTB Container</b> (section 2.6): a map of exactly <code>v</code> and <code>p</code>, which are byte strings. <code>v</code> is the text string
  * <code>1</code>.</li>
  * <li><b>Issuer Signed Ticket Bundle</b> (sections 2.3 and 2.4), in <code>p</code>: an array in the one-byte representation (SHOULD) of exactly three byte
@@ -43,7 +44,7 @@ import no.entur.abt.bob.mts7.api.Mts8Timestamp;
  * Not checked:
  * <ul>
  * <li>How the other lengths are encoded: indefinite lengths, and lengths which are not in the shortest form, are accepted in the container, the header, the
- * Ticket Bundle and the major version, as MTS1 allows them, and Jackson does not tell them apart. The cards of participant 36 use indefinite length maps.</li>
+ * Ticket Bundle and the major version, as MTS1 allows them. The cards of participant 36 use indefinite length maps.</li>
  * <li>The order of the keys in maps, which MTS1 does not define.</li>
  * <li>The signature, which is not verified, and the keys beyond their encoding (such as whether the point of an EC key is on the curve): that is for the
  * verifier, which has the keys.</li>
@@ -175,10 +176,10 @@ public class MobileTicketBundleValidator {
 				try {
 					Mts8Timestamp.parse(value);
 				} catch (IllegalArgumentException e) {
+					// without the cause, as its message has the value as it is, and the message of this exception quotes it
 					throw new MobileTicketBundleValidationException(
 							"Expected " + timestamp + " to be a timestamp in the basic format of MTS8, such as 20301231T235959Z, not "
-									+ StrictCborReader.quote(value) + " (MTS1 section 2.4)",
-							e);
+									+ StrictCborReader.quote(value) + " (MTS1 section 2.4)");
 				}
 			}
 		}
@@ -243,12 +244,14 @@ public class MobileTicketBundleValidator {
 				throw new MobileTicketBundleValidationException(
 						"Expected participant identifiers as the keys of the Ticket Bundle, not " + StrictCborReader.quote(pid) + " (MTS1 section 2.3)");
 			}
-			List<Object> tickets = list(participant.getValue(), "tickets of participant " + pid);
+			// only digits, but maybe many of them
+			String shown = pid.length() <= StrictCborReader.MAX_QUOTED_LENGTH ? pid : StrictCborReader.quote(pid);
+			List<Object> tickets = list(participant.getValue(), "tickets of participant " + shown);
 			if (tickets.isEmpty()) {
 				throw new MobileTicketBundleValidationException(
-						"Expected one or more tickets for participant " + pid + " in the Ticket Bundle (MTS1 section 2.7)");
+						"Expected one or more tickets for participant " + shown + " in the Ticket Bundle (MTS1 section 2.7)");
 			}
-			requireJson(tickets, "tickets of participant " + pid);
+			requireJson(tickets, "tickets of participant " + shown);
 		}
 	}
 

@@ -2,6 +2,7 @@ package no.entur.abt.bob.mts7.mtb;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -226,6 +227,52 @@ public class MobileTicketBundleValidatorTest {
 			header.put("xyz", raw(value));
 			assertInvalid(bundle(header, map(), signature(64)), "", value);
 		}
+		// lengths of 2^32 - 1 and 2^64 - 1 followed by what would be the chunks of an indefinite length string
+		assertInvalid(container(Hex.decode("7AFFFFFFFF6131FF"), validP()), "Length of text string is longer than the data in the major version (v)");
+		assertInvalid(container(Hex.decode("7BFFFFFFFFFFFFFFFF6131FF"), validP()), "Length of text string is longer than the data in the major version (v)");
+		header.put("xyz", raw("5AFFFFFFFF4131FF"));
+		assertInvalid(bundle(header, map(), signature(64)), "Length of byte string is longer than the data");
+	}
+
+	@Test
+	public void testAcceptsIndefiniteLengthStrings() throws Exception {
+		Map<Object, Object> header = header();
+		header.put("xyz", raw("7F616161626063C3A963FF"));
+		assertValid(bundle(header, map(), signature(64)));
+		// the major version in two chunks, and no chunks
+		assertValid(container(raw("5F41614131FF"), validP()));
+		header.put("xyz", raw("7FFF"));
+		assertValid(bundle(header, map(), signature(64)));
+	}
+
+	@Test
+	public void testRejectsMalformedIndefiniteLengthStrings() throws Exception {
+		Map<Object, Object> header = header();
+		// RFC 8949 section 3.2.3: each chunk of a text string is valid UTF-8, so é (C3 A9) can not be split, in a value or in a key
+		header.put("xyz", raw("7F61C361A9FF"));
+		assertInvalid(bundle(header, map(), signature(64)), "Invalid UTF-8 in a chunk of a text string");
+		assertInvalid(bundle(header(), map(raw("7F61C361A9FF"), list("1")), signature(64)), "Invalid UTF-8 in a chunk of a text string");
+		// chunks which are not definite length strings of the same type
+		for (String value : new String[] { "7F4161FF", "7F7F6161FFFF", "7FC06161FF", "7F01FF" }) {
+			header.put("xyz", raw(value));
+			assertInvalid(bundle(header, map(), signature(64)), "Expected a definite length text string as chunk", value);
+		}
+		assertInvalid(container(raw("5F6131FF"), validP()), "Expected a definite length byte string as chunk");
+		// without the break
+		assertInvalid(container(Hex.decode("7F6131"), validP()), "Unexpected end of the data in the major version (v)");
+	}
+
+	@Test
+	public void testRejectsBreaksAndReservedAdditionalInformation() throws Exception {
+		Map<Object, Object> header = header();
+		header.put("xyz", raw("FF"));
+		assertInvalid(bundle(header, map(), signature(64)), "Unexpected break");
+		// a break in place of the value of an entry of an indefinite length map
+		assertInvalid(bundle(header(), raw("BF6131FF"), signature(64)), "Unexpected break");
+		for (String value : new String[] { "5C", "7D", "9E", "BC" }) {
+			header.put("xyz", raw(value));
+			assertInvalid(bundle(header, map(), signature(64)), "with additional information", value);
+		}
 	}
 
 	@Test
@@ -311,6 +358,29 @@ public class MobileTicketBundleValidatorTest {
 		// not half of a character which takes two
 		assertEquals("'" + repeat('a', 63) + "'... (65 characters)", StrictCborReader.quote(repeat('a', 63) + "\uD83D\uDE00"));
 		assertEquals("'a\\u0000\\u2028\\u200Bb'", StrictCborReader.quote("a\u0000\u2028\u200Bb"));
+		// a supplementary format character (the language tag, U+E0001) by both of its UTF-16 code units, but not other supplementary characters
+		assertEquals("'a\\uDB40\\uDC01b'", StrictCborReader.quote("a\uDB40\uDC01b"));
+		assertEquals("'\uD83D\uDE00'", StrictCborReader.quote("\uD83D\uDE00"));
+	}
+
+	@Test
+	public void testShortensLongParticipantIdentifiersInMessages() throws Exception {
+		String pid = repeat('1', 10_000);
+		MobileTicketBundleValidationException e = assertThrows(MobileTicketBundleValidationException.class,
+				() -> validator.validate(bundle(header(), map(pid, list(map("a", new byte[] { 1 }))), signature(64))));
+		assertTrue(e.getMessage().contains("tickets of participant '" + repeat('1', 64) + "'... (10000 characters)"), e.getMessage());
+		assertTrue(e.getMessage().length() < 400, e.getMessage());
+	}
+
+	@Test
+	public void testDoesNotAttachCausesWithTextFromTheBundle() throws Exception {
+		// the message of the cause would have the text as it is
+		Map<Object, Object> header = header();
+		header.put("exp", "x\n\u202E");
+		MobileTicketBundleValidationException e = assertThrows(MobileTicketBundleValidationException.class,
+				() -> validator.validate(bundle(header, map(), signature(64))));
+		assertTrue(e.getMessage().contains("'x\\u000A\\u202E'"), e.getMessage());
+		assertNull(e.getCause());
 	}
 
 	@Test
