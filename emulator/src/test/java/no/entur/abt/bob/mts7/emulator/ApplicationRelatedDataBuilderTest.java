@@ -44,6 +44,31 @@ public class ApplicationRelatedDataBuilderTest {
 	}
 
 	@Test
+	public void testApplicationRelatedDataOfTheFidesmoCard() {
+		// the lifecycle status after the extended length information, as a card of Fidesmo on a reader had it
+		byte[] data = new ApplicationRelatedDataBuilder()
+				.withApplicationIdentifier(ByteArrayHexStringConverter.hexStringToByteArray("A00000078101010024000114A55E1EBC"))
+				.withSignatureCounter(0x1A)
+				.withLifecycleStatus(0x05)
+				.withExtendedLengthInformation(0x0100, 0x0100)
+				.withLifecycleStatusLast()
+				.build();
+
+		assertThat(ByteArrayHexStringConverter.toHexString(data)).isEqualTo("6E274F10A00000078101010024000114A55E1EBC7A05930300001A7F660802020100020201008A0105");
+	}
+
+	@Test
+	public void testLifecycleStatusLastWithoutExtendedLengthInformation() {
+		byte[] data = new ApplicationRelatedDataBuilder()
+				.withLifecycleStatus(0x05)
+				.withSignatureCounter(0x1A)
+				.withLifecycleStatusLast()
+				.build();
+
+		assertThat(ByteArrayHexStringConverter.toHexString(data)).isEqualTo("6E0A7A05930300001A8A0105");
+	}
+
+	@Test
 	public void testApplicationIdentifierOnly() {
 		byte[] data = new ApplicationRelatedDataBuilder()
 				.withApplicationIdentifier(APPLICATION_IDENTIFIER)

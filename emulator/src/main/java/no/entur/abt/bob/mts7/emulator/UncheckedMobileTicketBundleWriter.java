@@ -13,9 +13,37 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 /**
  * Writes a Mobile Ticket Bundle as it is given, also when its Issuer Signature Protected Header is not as MTS1 specifies it, which
  * {@linkplain MobileTicketBundleWriter} does not: for the certificate of a card which is not as specified, but which the issuer has signed all the same.
+ * <p>
+ * The maps of the header and of its token public key have a definite length, or indefinite length (a break after the last entry), as a card of Fidesmo has
+ * them. Either is valid CBOR, and the issuer signs the header as it is encoded.
  */
 
 class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
+
+	// an empty map of indefinite length: no entries, and a break
+	private static final byte[] EMPTY_INDEFINITE_LENGTH_MAP = { (byte) 0xBF, (byte) 0xFF };
+
+	private final boolean indefiniteLengthMaps;
+
+	UncheckedMobileTicketBundleWriter() {
+		this(false);
+	}
+
+	/**
+	 * @param indefiniteLengthMaps whether the maps of the header and of its token public key have indefinite length
+	 */
+
+	UncheckedMobileTicketBundleWriter(boolean indefiniteLengthMaps) {
+		this.indefiniteLengthMaps = indefiniteLengthMaps;
+	}
+
+	/**
+	 * @return an empty Ticket Bundle, for an ID MTB: an empty map, of indefinite length if the maps of this writer are
+	 */
+
+	byte[] writeEmptyTicketBundle() {
+		return indefiniteLengthMaps ? EMPTY_INDEFINITE_LENGTH_MAP.clone() : MobileTicketBundleWriter.emptyTicketBundle();
+	}
 
 	@Override
 	protected void validate(IssuerSignatureProtectedHeader header) {
@@ -44,7 +72,7 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 		int size = count;
 
 		return encode(generator -> {
-			generator.writeStartObject(header, size);
+			writeStartObject(generator, header, size);
 			for (int i = 0; i < names.length; i++) {
 				if (values[i] != null) {
 					generator.writeFieldName(names[i]);
@@ -155,7 +183,7 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 				count++;
 			}
 		}
-		generator.writeStartObject(tpk, count);
+		writeStartObject(generator, tpk, count);
 		for (int i = 0; i < names.length; i++) {
 			if (values[i] != null) {
 				generator.writeFieldName(names[i]);
@@ -163,5 +191,14 @@ class UncheckedMobileTicketBundleWriter extends MobileTicketBundleWriter {
 			}
 		}
 		generator.writeEndObject();
+	}
+
+	private void writeStartObject(CBORGenerator generator, Object value, int size) throws IOException {
+		if (indefiniteLengthMaps) {
+			// the end of the map writes the break
+			generator.writeStartObject(value);
+		} else {
+			generator.writeStartObject(value, size);
+		}
 	}
 }

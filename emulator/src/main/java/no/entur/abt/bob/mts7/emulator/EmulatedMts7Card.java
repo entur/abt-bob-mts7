@@ -58,7 +58,8 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * In one thing the card on the reader did not do as ISO/IEC 7816-4 has it, and the emulated card does: no more of the MTB is returned than the Le bytes
  * which the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with
  * {@linkplain Builder#withLeIgnored(boolean)}. The other responses are returned whole, whatever Le is.
- * {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too.
+ * {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too, and {@linkplain Builder#asFidesmoCard()} is a card which answers
+ * as a card of another maker did.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -446,6 +447,88 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		public Builder asSamtrafikenCard() {
 			resources.asSamtrafikenCard();
+			return this;
+		}
+
+		/**
+		 * When a response has a part of the MTB only, the card says that there is more with 61xx, where xx is how many bytes are left (ISO/IEC 7816-4), or FF
+		 * if more than that are. That is the default here. A card on a reader answered 61 00 whatever was left.
+		 *
+		 * @param remainingLength false if the card answers 61 00 when there is more of the MTB, without saying how many bytes are left
+		 * @return this builder
+		 */
+
+		public Builder withRemainingLength(boolean remainingLength) {
+			resources.withRemainingLength(remainingLength);
+			return this;
+		}
+
+		/**
+		 * What the card says in the extended length information (7F66) of its application-related data. It need not be what the card does.
+		 *
+		 * @param maximumCommandApduLength  the maximum length of a command APDU, by default 261 (the longest command which the card gets is far below that)
+		 * @param maximumResponseApduLength the maximum length of a response APDU, with its status word, by default the longest response which the card
+		 *                                  returns (see {@linkplain EmulatedMts7CardResources#getMaximumResponseApduLength()})
+		 * @return this builder
+		 */
+
+		public Builder withExtendedLengthInformation(int maximumCommandApduLength, int maximumResponseApduLength) {
+			resources.withExtendedLengthInformation(maximumCommandApduLength, maximumResponseApduLength);
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatusLast whether the lifecycle status (8A) comes after the extended length information (7F66) in the application-related data,
+		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()})
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatusLast(boolean lifecycleStatusLast) {
+			resources.withLifecycleStatusLast(lifecycleStatusLast);
+			return this;
+		}
+
+		/**
+		 * The maps in the elements which the issuer signs (the Issuer Signature Protected Header, its token public key, and the empty Ticket Bundle) with
+		 * indefinite length: a break after the last entry, and no number of entries. That is valid CBOR for the same content. The elements themselves are
+		 * byte strings of definite length, and the issuer signs them as they are encoded, so the issuer signature is valid. The MTB Container has a definite
+		 * length still.
+		 *
+		 * @param indefiniteLengthMaps whether the maps in the signed elements have indefinite length
+		 * @return this builder
+		 */
+
+		public Builder withIndefiniteLengthMaps(boolean indefiniteLengthMaps) {
+			resources.withIndefiniteLengthMaps(indefiniteLengthMaps);
+			return this;
+		}
+
+		/**
+		 * A card which answers as a card of Fidesmo on a reader did (one card, with an EC key, ATR 3B 8A 80 01 00 31 C1 73 C8 40 00 00 90 00 90, in December
+		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
+		 * <ul>
+		 * <li>It does not support extended length: a command in extended length is answered with 6700, also SELECT before the application is selected, as
+		 * {@linkplain #withExtendedLength(boolean)} of false. So it returns at most 256 bytes of data in a response, and the rest with response chaining, as
+		 * {@linkplain #withMaximumResponseLength(int)} of 256.</li>
+		 * <li>It returns no more of the MTB than Le asks for, as the default card does, but when there is more, it answers 61 00, whatever is left, as
+		 * {@linkplain #withRemainingLength(boolean)} of false. To a command without Le, it returns none of the MTB, and 61 00.</li>
+		 * <li>Its application-related data says that it is operational (lifecycle status 05, {@linkplain #withLifecycleStatus(Integer)}), that a command and
+		 * a response are at most 256 bytes ({@linkplain #withExtendedLengthInformation(int, int)}), and has the lifecycle status last
+		 * ({@linkplain #withLifecycleStatusLast(boolean)}).</li>
+		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
+		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
+		 * </ul>
+		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
+		 * reader answered some of it otherwise: SELECT of a longer start of the application identifier, up to the whole of it, selected the application, and
+		 * once it was selected, it answered SELECT of another name with 6D00, a command of another class with 6E00, GET DATA of another tag with 6A86, and
+		 * GET RESPONSE with nothing left with 6D00. The key pair, the serial, and what the certificate says (the issuer, the key identifier and so on) are
+		 * still those of the emulated card.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder asFidesmoCard() {
+			resources.asFidesmoCard();
 			return this;
 		}
 

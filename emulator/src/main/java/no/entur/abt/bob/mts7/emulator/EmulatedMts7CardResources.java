@@ -14,7 +14,6 @@ import java.util.Arrays;
 import no.entur.abt.bob.mts7.mtb.CborArrayLengthEncoding;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
-import no.entur.abt.bob.mts7.mtb.MobileTicketBundleWriter;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 
 /**
@@ -36,7 +35,8 @@ import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
  * longer length encoding than it needs ({@linkplain Builder#withLongerElementLengthEncoding()}), and an issuer signature which was changed
  * ({@linkplain Builder#withChangedIssuerSignature()}, {@linkplain Builder#withIssuerSignature(byte[])}). And for what the issuer signs: the elements joined
  * together, or the header only, which is not what MTS1 says, or the array with another length encoding, which is
- * ({@linkplain Builder#withArrayLengthEncoding(CborArrayLengthEncoding)}). For any other change after signing, have the card return other bytes than
+ * ({@linkplain Builder#withArrayLengthEncoding(CborArrayLengthEncoding)}), and the maps in the signed elements with indefinite length
+ * ({@linkplain Builder#withIndefiniteLengthMaps(boolean)}). For any other change after signing, have the card return other bytes than
  * {@linkplain #getMobileTicketBundle()}.
  */
 
@@ -88,6 +88,11 @@ public class EmulatedMts7CardResources {
 		private boolean extendedLength = true;
 		private int maximumResponseLength = 1024;
 		private boolean leIgnored;
+		private boolean remainingLength = true;
+		private Integer maximumCommandApduLength;
+		private Integer maximumResponseApduLength;
+		private boolean lifecycleStatusLast;
+		private boolean indefiniteLengthMaps;
 
 		Builder(EmulatedMts7CardIssuer issuer) {
 			this.issuer = issuer;
@@ -436,11 +441,103 @@ public class EmulatedMts7CardResources {
 			return this;
 		}
 
+		/**
+		 * When a response has a part of the MTB only, the card says that there is more with 61xx, where xx is how many bytes are left (ISO/IEC 7816-4), or FF
+		 * if more than that are. That is the default here. A card on a reader answered 61 00 whatever was left.
+		 *
+		 * @param remainingLength false if the card answers 61 00 when there is more of the MTB, without saying how many bytes are left
+		 * @return this builder
+		 */
+
+		public Builder withRemainingLength(boolean remainingLength) {
+			this.remainingLength = remainingLength;
+			return this;
+		}
+
+		/**
+		 * What the card says in the extended length information (7F66) of its application-related data. It need not be what the card does.
+		 *
+		 * @param maximumCommandApduLength  the maximum length of a command APDU, by default 261 (the longest command which the card gets is far below that)
+		 * @param maximumResponseApduLength the maximum length of a response APDU, with its status word, by default the longest response which the card
+		 *                                  returns (see {@linkplain EmulatedMts7CardResources#getMaximumResponseApduLength()})
+		 * @return this builder
+		 */
+
+		public Builder withExtendedLengthInformation(int maximumCommandApduLength, int maximumResponseApduLength) {
+			this.maximumCommandApduLength = maximumCommandApduLength;
+			this.maximumResponseApduLength = maximumResponseApduLength;
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatusLast whether the lifecycle status (8A) comes after the extended length information (7F66) in the application-related data,
+		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()})
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatusLast(boolean lifecycleStatusLast) {
+			this.lifecycleStatusLast = lifecycleStatusLast;
+			return this;
+		}
+
+		/**
+		 * The maps in the elements which the issuer signs (the Issuer Signature Protected Header, its token public key, and the empty Ticket Bundle) with
+		 * indefinite length: a break after the last entry, and no number of entries. That is valid CBOR for the same content. The elements themselves are
+		 * byte strings of definite length, and the issuer signs them as they are encoded, so the issuer signature is valid. The MTB Container has a definite
+		 * length still.
+		 *
+		 * @param indefiniteLengthMaps whether the maps in the signed elements have indefinite length
+		 * @return this builder
+		 */
+
+		public Builder withIndefiniteLengthMaps(boolean indefiniteLengthMaps) {
+			this.indefiniteLengthMaps = indefiniteLengthMaps;
+			return this;
+		}
+
+		/**
+		 * A card which answers as a card of Fidesmo on a reader did (one card, with an EC key, ATR 3B 8A 80 01 00 31 C1 73 C8 40 00 00 90 00 90, in December
+		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
+		 * <ul>
+		 * <li>It does not support extended length: a command in extended length is answered with 6700, also SELECT before the application is selected, as
+		 * {@linkplain #withExtendedLength(boolean)} of false. So it returns at most 256 bytes of data in a response, and the rest with response chaining, as
+		 * {@linkplain #withMaximumResponseLength(int)} of 256.</li>
+		 * <li>It returns no more of the MTB than Le asks for, as the default card does, but when there is more, it answers 61 00, whatever is left, as
+		 * {@linkplain #withRemainingLength(boolean)} of false. To a command without Le, it returns none of the MTB, and 61 00.</li>
+		 * <li>Its application-related data says that it is operational (lifecycle status 05, {@linkplain #withLifecycleStatus(Integer)}), that a command and
+		 * a response are at most 256 bytes ({@linkplain #withExtendedLengthInformation(int, int)}), and has the lifecycle status last
+		 * ({@linkplain #withLifecycleStatusLast(boolean)}).</li>
+		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
+		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
+		 * </ul>
+		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
+		 * reader answered some of it otherwise: SELECT of a longer start of the application identifier, up to the whole of it, selected the application, and
+		 * once it was selected, it answered SELECT of another name with 6D00, a command of another class with 6E00, GET DATA of another tag with 6A86, and
+		 * GET RESPONSE with nothing left with 6D00. The key pair, the serial, and what the certificate says (the issuer, the key identifier and so on) are
+		 * still those of the emulated card.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder asFidesmoCard() {
+			this.extendedLength = false;
+			this.maximumResponseLength = 256;
+			this.leIgnored = false;
+			this.remainingLength = false;
+			this.lifecycleStatus = 0x05;
+			this.maximumCommandApduLength = 256;
+			this.maximumResponseApduLength = 256;
+			this.lifecycleStatusLast = true;
+			this.arrayLengthEncoding = CborArrayLengthEncoding.INDEFINITE_LENGTH;
+			this.indefiniteLengthMaps = true;
+			return this;
+		}
+
 		public EmulatedMts7CardResources build() {
 			KeyPair keyPair = this.keyPair != null ? this.keyPair : EmulatedMts7CardIssuer.generateEcKeyPair(random);
 
 			// the header is written as it is, also if it is not as specified
-			UncheckedMobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter();
+			UncheckedMobileTicketBundleWriter writer = new UncheckedMobileTicketBundleWriter(indefiniteLengthMaps);
 
 			IssuerSignatureProtectedHeader header = new IssuerSignatureProtectedHeader();
 			if (!withoutAlgorithm) {
@@ -465,7 +562,7 @@ public class EmulatedMts7CardResources {
 			byte[] encodedHeader = writer.writeIssuerSignatureProtectedHeader(header);
 
 			// an ID MTB: the header and an empty Ticket Bundle
-			byte[][] signedElements = { encodedHeader, MobileTicketBundleWriter.emptyTicketBundle() };
+			byte[][] signedElements = { encodedHeader, writer.writeEmptyTicketBundle() };
 
 			// What the issuer signs is encoded here, and not by the library: the array of the signed elements, in the representation of the array of
 			// the Issuer Signed Ticket Bundle (MTS1 section 2.3), with the shortest encoding of each element.
@@ -541,6 +638,10 @@ public class EmulatedMts7CardResources {
 	private final boolean extendedLength;
 	private final int maximumResponseLength;
 	private final boolean leIgnored;
+	private final boolean remainingLength;
+	private final Integer maximumCommandApduLength;
+	private final Integer maximumResponseApduLength;
+	private final boolean lifecycleStatusLast;
 	private final byte[] applicationIdentifier;
 	private final int participantId;
 	private final long serial;
@@ -556,6 +657,10 @@ public class EmulatedMts7CardResources {
 		this.extendedLength = builder.extendedLength;
 		this.maximumResponseLength = builder.maximumResponseLength;
 		this.leIgnored = builder.leIgnored;
+		this.remainingLength = builder.remainingLength;
+		this.maximumCommandApduLength = builder.maximumCommandApduLength;
+		this.maximumResponseApduLength = builder.maximumResponseApduLength;
+		this.lifecycleStatusLast = builder.lifecycleStatusLast;
 		this.signatureCounter = builder.signatureCounter;
 		this.lifecycleStatus = builder.lifecycleStatus;
 		this.participantId = builder.participantId;
@@ -583,22 +688,30 @@ public class EmulatedMts7CardResources {
 		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder()
 				.withApplicationIdentifier(applicationIdentifier)
 				.withSignatureCounter(signatureCounter)
-				.withExtendedLengthInformation(MAXIMUM_COMMAND_APDU_LENGTH, getMaximumResponseApduLength());
+				.withExtendedLengthInformation(maximumCommandApduLength != null ? maximumCommandApduLength : MAXIMUM_COMMAND_APDU_LENGTH,
+						getMaximumResponseApduLength());
 		if (lifecycleStatus != null) {
 			builder.withLifecycleStatus(lifecycleStatus);
+		}
+		if (lifecycleStatusLast) {
+			builder.withLifecycleStatusLast();
 		}
 		return builder.build();
 	}
 
 	/**
-	 * The maximum length of a response APDU, which the card says in its application-related data. The data of a response of the valid handlers is at most a
-	 * part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le can ask for,
-	 * and the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
+	 * The maximum length of a response APDU, which the card says in its application-related data: the one which it was built with
+	 * ({@linkplain Builder#withExtendedLengthInformation(int, int)}), or by default the longest response of the valid handlers. The data of such a response
+	 * is at most a part of the MTB, of the {@linkplain #getMaximumResponseLength() maximum response length}, or 256 bytes, if less: that is what a short Le
+	 * can ask for, and the length of the longest signature (RSA). A card without extended length returns at most 256 bytes of data.
 	 *
 	 * @return the maximum number of bytes of a response, with its status word
 	 */
 
 	public int getMaximumResponseApduLength() {
+		if (maximumResponseApduLength != null) {
+			return maximumResponseApduLength;
+		}
 		int data = extendedLength ? Math.max(maximumResponseLength, MAXIMUM_SHORT_RESPONSE_DATA_LENGTH) : MAXIMUM_SHORT_RESPONSE_DATA_LENGTH;
 
 		return data + StatusWords.SUCCESS.length;
@@ -686,6 +799,14 @@ public class EmulatedMts7CardResources {
 
 	public boolean isLeIgnored() {
 		return leIgnored;
+	}
+
+	/**
+	 * @return whether the card says how many bytes of the MTB are left when there is more (61xx), or answers 61 00
+	 */
+
+	public boolean isRemainingLength() {
+		return remainingLength;
 	}
 
 	/**

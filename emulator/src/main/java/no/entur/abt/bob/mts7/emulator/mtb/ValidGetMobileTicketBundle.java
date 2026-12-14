@@ -15,6 +15,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	private final byte[] mtb;
 	private final int maximumResponseLength;
 	private final boolean leIgnored;
+	private final boolean remainingLength;
 
 	private byte[] current;
 	private int offset;
@@ -31,7 +32,7 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	 */
 
 	public ValidGetMobileTicketBundle(EmulatedMts7CardResources resources, byte[] mtb) {
-		this(mtb, resources.getMaximumResponseLength(), resources.isLeIgnored());
+		this(mtb, resources.getMaximumResponseLength(), resources.isLeIgnored(), resources.isRemainingLength());
 	}
 
 	/**
@@ -51,9 +52,23 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 	 */
 
 	public ValidGetMobileTicketBundle(byte[] mtb, int maximumResponseLength, boolean leIgnored) {
+		this(mtb, maximumResponseLength, leIgnored, true);
+	}
+
+	/**
+	 * @param mtb                   the CBOR encoded MTB to return
+	 * @param maximumResponseLength the maximum number of bytes of the MTB in each response
+	 * @param leIgnored             whether the card returns as much as it does to an Le of 00, whatever Le a command has (see
+	 *                              {@linkplain EmulatedMts7CardResources.Builder#withLeIgnored(boolean)})
+	 * @param remainingLength       whether the card says how many bytes are left when there is more (61xx), or answers 61 00 (see
+	 *                              {@linkplain EmulatedMts7CardResources.Builder#withRemainingLength(boolean)})
+	 */
+
+	public ValidGetMobileTicketBundle(byte[] mtb, int maximumResponseLength, boolean leIgnored, boolean remainingLength) {
 		this.mtb = mtb;
 		this.maximumResponseLength = maximumResponseLength;
 		this.leIgnored = leIgnored;
+		this.remainingLength = remainingLength;
 	}
 
 	@Override
@@ -82,6 +97,9 @@ public class ValidGetMobileTicketBundle implements GetMobileTicketBundle {
 		System.arraycopy(current, offset, part, 0, length);
 		offset += length;
 
-		return StatusWords.append(part, remaining > 0 ? StatusWords.more(remaining) : StatusWords.SUCCESS);
+		if (remaining == 0) {
+			return StatusWords.append(part, StatusWords.SUCCESS);
+		}
+		return StatusWords.append(part, StatusWords.more(remainingLength ? remaining : 0));
 	}
 }
