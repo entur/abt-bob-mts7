@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.security.KeyPair;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,11 +29,14 @@ public class CommandCopyTest {
 
 	@Test
 	public void testChangedCommandsOfExchangesAreNotSentInTheNextRead() throws Exception {
-		// a card which returns its responses in parts, so that there are GET RESPONSE commands
+		// A card which returns its responses in parts, so that there are GET RESPONSE commands, and says that they are longer than those to a short Le, so
+		// that the commands have an extended Le. The MTB of an RSA card is longer than its parts.
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
+		KeyPair keyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
 		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer)
 				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
+				.withKeyPair(keyPair)
+				.withMaximumResponseLength(300)
 				.build();
 		Mts7ApduExchanges firstExchanges = first.read(new Random(3));
 		List<String> firstCommands = new ArrayList<>();
@@ -46,7 +50,8 @@ public class CommandCopyTest {
 
 		EmulatedMts7Card second = EmulatedMts7Card.newBuilder(issuer)
 				.withRandom(EmulatedMts7CardIssuer.random(2))
-				.withMaximumResponseLength(100)
+				.withKeyPair(keyPair)
+				.withMaximumResponseLength(300)
 				.build();
 		Mts7ApduExchanges secondExchanges = second.read(new Random(3));
 		List<String> secondCommands = new ArrayList<>();
@@ -60,7 +65,7 @@ public class CommandCopyTest {
 
 	@Test
 	public void testChangedCommandsOfExchangesWithoutExtendedLengthAreNotSentInTheNextRead() throws Exception {
-		// the commands with short lengths, which are sent to a card which rejects the extended ones
+		// the commands with short lengths, which are sent to a card which says that it does not support extended length
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
 		EmulatedMts7Card first = EmulatedMts7Card.newBuilder(issuer)
 				.withRandom(EmulatedMts7CardIssuer.random(2))
@@ -88,7 +93,7 @@ public class CommandCopyTest {
 			secondCommands.add(ByteArrayHexStringConverter.toHexString(exchange.getCommand()));
 		}
 
-		assertThat(firstCommands).contains("00CC7F21000000", "00CC7F2100", "00C0000000");
+		assertThat(firstCommands).contains("00CC7F2100", "00C0000000").doesNotContain("00CC7F21000000");
 		assertThat(secondCommands).isEqualTo(firstCommands);
 	}
 

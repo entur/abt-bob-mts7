@@ -23,6 +23,11 @@ public class DefaultMts7Exchange extends Mts7ApduExchanges implements Mts7Exchan
 		return response;
 	}
 
+	@Override
+	public boolean isExtendedLengthSupported() {
+		return delegate.isExtendedLengthSupported();
+	}
+
 	/**
 	 * Copy the recorded exchanges into a plain {@linkplain Mts7ApduExchanges} without keeping a reference to the delegate.
 	 *
