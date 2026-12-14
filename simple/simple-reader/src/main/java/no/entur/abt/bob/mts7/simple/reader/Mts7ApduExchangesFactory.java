@@ -60,11 +60,21 @@ public class Mts7ApduExchangesFactory {
 	// the File Management Data (64), and the application-related data (6E), in it or as such
 	private static final int FILE_MANAGEMENT_TEMPLATE = 0x64;
 	private static final int APPLICATION_RELATED_DATA = 0x6E;
-	// the extended length information in the application-related data: the maximum lengths of a command APDU and of a response APDU, as integers (02)
+	// The extended length information (ISO/IEC 7816-4), in the application-related data, says how long a command APDU and a response APDU to the card can
+	// be. It holds two data objects with the tag 02, which is INTEGER (as in ASN.1): first the maximum length of a command APDU, then the maximum length of
+	// a response APDU. The reader only uses the second, to decide whether to ask for the MTB with an extended Le, and reads it as an unsigned big-endian
+	// number. For example:
+	//
+	// 7F66 08 02 02 0105 02 02 0102 the card of Samtrafiken: 261 and 258, the longest command and response APDU with short lengths
+	// 7F66 08 02 02 0100 02 02 0100 a Fidesmo card: 256 and 256
+	//
+	// Only a card which says that a response APDU can be longer than 258 bytes can return more data to an extended Le than to a short Le, so only such a
+	// card gets an extended Le, and only if the reader supports extended length too.
 	private static final int EXTENDED_LENGTH_INFORMATION = 0x7F66;
+	// the tag of each of the two lengths in the extended length information
 	private static final int INTEGER = 0x02;
 
-	// the longest response APDU to a short Le: 256 bytes of data, and the status word
+	// the longest response APDU to a short Le: 256 bytes of data, and the status word (SW1 SW2)
 	private static final int SHORT_LENGTH_RESPONSE_APDU_LENGTH = 256 + 2;
 
 	protected final Random random;
