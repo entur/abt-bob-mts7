@@ -5,7 +5,8 @@ import java.io.ByteArrayOutputStream;
 /**
  * Builds the TLV coded application-related data (6E) of a card (MTS7 section 4.1.1), which the card returns to GET DATA, and inside the File Management Data
  * (64) to select application. A data object is there only if it is given, and they come in the order in which a card has them: the application identifier
- * (4F), the signature counter (93 in 7A), the lifecycle status (8A) and the extended length information (7F66).
+ * (4F), the signature counter (93 in 7A), the lifecycle status (8A) and the extended length information (7F66). Another card has the lifecycle status last
+ * ({@linkplain #withLifecycleStatusLast()}).
  * <p>
  * The values need not be valid, for example an application identifier of another length than 16 bytes, but the data is always well-formed. For data which
  * is not, write out the bytes.
@@ -18,6 +19,7 @@ public class ApplicationRelatedDataBuilder {
 	private Integer lifecycleStatus;
 	private Integer maximumCommandApduLength;
 	private Integer maximumResponseApduLength;
+	private boolean lifecycleStatusLast;
 
 	/**
 	 * @param applicationIdentifier the application identifier, of at most 127 bytes
@@ -71,6 +73,17 @@ public class ApplicationRelatedDataBuilder {
 	}
 
 	/**
+	 * The lifecycle status after the extended length information, as a card of Fidesmo has it, and not before it.
+	 *
+	 * @return this builder
+	 */
+
+	public ApplicationRelatedDataBuilder withLifecycleStatusLast() {
+		this.lifecycleStatusLast = true;
+		return this;
+	}
+
+	/**
 	 * @return the application-related data (6E), as a card returns it to GET DATA, without the status word
 	 */
 
@@ -83,8 +96,8 @@ public class ApplicationRelatedDataBuilder {
 			byte[] counter = { (byte) (signatureCounter >>> 16), (byte) (signatureCounter >>> 8), (byte) (int) signatureCounter };
 			write(value, EmulatedMts7CardResources.tlv(0x7A, EmulatedMts7CardResources.tlv(0x93, counter)));
 		}
-		if (lifecycleStatus != null) {
-			write(value, EmulatedMts7CardResources.tlv(0x8A, new byte[] { (byte) (int) lifecycleStatus }));
+		if (!lifecycleStatusLast) {
+			writeLifecycleStatus(value);
 		}
 		if (maximumCommandApduLength != null) {
 			// a tag of two bytes, with the two lengths as integers (02) of two bytes
@@ -92,7 +105,16 @@ public class ApplicationRelatedDataBuilder {
 			int response = maximumResponseApduLength;
 			write(value, new byte[] { 0x7F, 0x66, 0x08, 0x02, 0x02, (byte) (command >>> 8), (byte) command, 0x02, 0x02, (byte) (response >>> 8), (byte) response });
 		}
+		if (lifecycleStatusLast) {
+			writeLifecycleStatus(value);
+		}
 		return EmulatedMts7CardResources.tlv(0x6E, value.toByteArray());
+	}
+
+	private void writeLifecycleStatus(ByteArrayOutputStream value) {
+		if (lifecycleStatus != null) {
+			write(value, EmulatedMts7CardResources.tlv(0x8A, new byte[] { (byte) (int) lifecycleStatus }));
+		}
 	}
 
 	/**

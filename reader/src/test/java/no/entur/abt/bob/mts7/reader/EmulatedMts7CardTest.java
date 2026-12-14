@@ -166,6 +166,18 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
+	public void testCardWhichReturnsItsMobileTicketBundleInPartsWithoutSayingHowMuchIsLeft() throws Exception {
+		// 61 00 after each part, so the reader asks for up to 256 bytes, and gets the next part of 50
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExtendedLength(false)
+				.withMaximumResponseLength(50)
+				.withRemainingLength(false)
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+	}
+
+	@Test
 	public void testRsaCardWhichReturnsItsMobileTicketBundleInParts() throws Exception {
 		// the MTB of an RSA card from an RSA issuer is the longest
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
@@ -293,6 +305,27 @@ public class EmulatedMts7CardTest {
 	@Test
 	public void testArrayOfIndefiniteLengthFromRsaIssuer() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+	}
+
+	@Test
+	public void testMapsOfIndefiniteLength() throws Exception {
+		// the header, its token public key and the Ticket Bundle: the elements are byte strings of definite length still, which the issuer signs as they are
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withIndefiniteLengthMaps(true)
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+	}
+
+	@Test
+	public void testMapsOfIndefiniteLengthOfAnRsaCardFromRsaIssuer() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.withIndefiniteLengthMaps(true)
 				.withArrayLengthEncoding(CborArrayLengthEncoding.INDEFINITE_LENGTH)
 				.build();
 
@@ -1112,6 +1145,60 @@ public class EmulatedMts7CardTest {
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerified();
+	}
+
+	// a card which answers as the card of Fidesmo on a reader did
+
+	@Test
+	public void testFidesmoCard() throws Exception {
+		// the reader asks for the MTB with an extended Le, which the card rejects, and then with a short one, which has room for all of it
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asFidesmoCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasResponsesWithinLengths();
+	}
+
+	@Test
+	public void testFidesmoCardOnTheBackend() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asFidesmoCard()
+				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.build();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerified();
+		assertEquals(256, verified.getMaximumResponseApduLength());
+	}
+
+	@Test
+	public void testFidesmoCardWithAProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asFidesmoCard()
+				.build();
+		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(verifiers.getExecutor())
+				.build();
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
+	public void testFidesmoCardWithAnRsaKey() throws Exception {
+		// an MTB which does not fit in one response: 256 bytes and 61 00, and the rest to GET RESPONSE
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.asFidesmoCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
 	}
 
 	// more certificates which the other tests do not have
