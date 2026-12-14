@@ -13,6 +13,7 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 
 	private final CardCommandHandler handler;
 	private final int partLength;
+	private final boolean remainingLength;
 
 	// the rest of a response of the handler, without the status word
 	private byte[] pending;
@@ -26,11 +27,22 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 	 */
 
 	protected InPartsCommandHandler(CardCommandHandler handler, int partLength) {
+		this(handler, partLength, true);
+	}
+
+	/**
+	 * @param handler         what the card does
+	 * @param partLength      the maximum number of bytes of data in each response
+	 * @param remainingLength whether the card says how many bytes are left after a part (61xx), or answers 61 00
+	 */
+
+	protected InPartsCommandHandler(CardCommandHandler handler, int partLength, boolean remainingLength) {
 		if (partLength < 1) {
 			throw new IllegalArgumentException("Expected parts of at least one byte");
 		}
 		this.handler = handler;
 		this.partLength = partLength;
+		this.remainingLength = remainingLength;
 	}
 
 	@Override
@@ -70,6 +82,6 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 			pending = null;
 			return StatusWords.append(part, status);
 		}
-		return StatusWords.append(part, StatusWords.more(remaining));
+		return StatusWords.append(part, StatusWords.more(remainingLength ? remaining : 0));
 	}
 }
