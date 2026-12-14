@@ -439,6 +439,10 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * response of at most 258.</li>
 		 * <li>It does not look at Le, as {@linkplain #withLeIgnored(boolean)}.</li>
 		 * </ul>
+		 * In the rest it is as the default card: it says how many bytes of the MTB are left (61xx), and its application-related data has the lifecycle
+		 * status 00 before the extended length information, as the card on the reader did, and its certificate is encoded as by default. It sets these too,
+		 * which {@linkplain #asFidesmoCard()} sets otherwise, so whichever of the two comes last counts.
+		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
 		 * {@linkplain EmulatedMts7Card}). The key pair, the certificate and the serial are still those of the emulated card.
 		 *
@@ -452,7 +456,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		/**
 		 * When a response has a part of the MTB only, the card says that there is more with 61xx, where xx is how many bytes are left (ISO/IEC 7816-4), or FF
-		 * if more than that are. That is the default here. A card on a reader answered 61 00 whatever was left.
+		 * if more than that are. That is the default here. A card on a reader answered 61 00 whatever was left. This is for the parts of
+		 * {@linkplain GetMobileTicketBundleBuilder#inParts(int) in parts} too.
 		 *
 		 * @param remainingLength false if the card answers 61 00 when there is more of the MTB, without saying how many bytes are left
 		 * @return this builder
@@ -508,16 +513,20 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
 		 * <ul>
 		 * <li>It does not support extended length: a command in extended length is answered with 6700, also SELECT before the application is selected, as
-		 * {@linkplain #withExtendedLength(boolean)} of false. So it returns at most 256 bytes of data in a response, and the rest with response chaining, as
-		 * {@linkplain #withMaximumResponseLength(int)} of 256.</li>
+		 * {@linkplain #withExtendedLength(boolean)} of false. It returns at most 254 bytes of the MTB in a response, and the rest with response chaining, as
+		 * {@linkplain #withMaximumResponseLength(int)} of 254, so that a response with its status word is within the 256 bytes which the card says (below).
+		 * The card on the reader had an MTB of 232 bytes, which it returned whole, so what it does with a longer one is not known.</li>
 		 * <li>It returns no more of the MTB than Le asks for, as the default card does, but when there is more, it answers 61 00, whatever is left, as
 		 * {@linkplain #withRemainingLength(boolean)} of false. To a command without Le, it returns none of the MTB, and 61 00.</li>
 		 * <li>Its application-related data says that it is operational (lifecycle status 05, {@linkplain #withLifecycleStatus(Integer)}), that a command and
 		 * a response are at most 256 bytes ({@linkplain #withExtendedLengthInformation(int, int)}), and has the lifecycle status last
-		 * ({@linkplain #withLifecycleStatusLast(boolean)}).</li>
+		 * ({@linkplain #withLifecycleStatusLast(boolean)}). The signature of an RSA key is 256 bytes, which is returned whole, in a response which is longer
+		 * than that.</li>
 		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
 		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
 		 * </ul>
+		 * It sets what {@linkplain #asSamtrafikenCard()} sets, too, so whichever of the two comes last counts.
+		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
 		 * reader answered some of it otherwise: SELECT of a longer start of the application identifier, up to the whole of it, selected the application, and
 		 * once it was selected, it answered SELECT of another name with 6D00, a command of another class with 6E00, GET DATA of another tag with 6A86, and

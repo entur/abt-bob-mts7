@@ -324,4 +324,52 @@ public class SamtrafikenEmulatedMts7CardTest {
 		assertThat(response).isEqualTo(hexStringToByteArray("6E274F10A0000007810101000A0000175F96B61D7A0593030002888A01007F66080202010502020102" + "9000"));
 	}
 
+	// built as the card of Fidesmo first: the last of the two counts
+
+	@Test
+	public void testSelectAfterTheCardOfFidesmo() throws Exception {
+		// the lifecycle status 00 before the extended length information of 261 and 258 bytes, as on the reader
+		EmulatedMts7Card afterFidesmo = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(10, "10:1"))
+				.withKeyId("10:1234567890123456789012345678")
+				.withSerial(0x175F96B61DL)
+				.withSignatureCounter(0x287)
+				.asFidesmoCard()
+				.asSamtrafikenCard()
+				.build();
+
+		byte[] response = afterFidesmo.transceive(SELECT);
+
+		assertThat(response).isEqualTo(hexStringToByteArray("64296E274F10A0000007810101000A0000175F96B61D7A0593030002878A01007F66080202010502020102" + "9000"));
+	}
+
+	@Test
+	public void testMobileTicketBundleAfterTheCardOfFidesmo() throws Exception {
+		// an Issuer Signed Ticket Bundle and maps of definite length, as long as on the reader
+		EmulatedMts7Card afterFidesmo = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(10, "10:1"))
+				.withKeyId("10:1234567890123456789012345678")
+				.asFidesmoCard()
+				.asSamtrafikenCard()
+				.build();
+
+		byte[] afterFidesmoMtb = afterFidesmo.getResources().getMobileTicketBundle();
+
+		assertThat(afterFidesmoMtb).hasSize(258);
+	}
+
+	@Test
+	public void testGetNextDataAfterTheCardOfFidesmo() throws Exception {
+		// 61 02 for the 2 bytes which are left, and not 61 00
+		EmulatedMts7Card afterFidesmo = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(10, "10:1"))
+				.withKeyId("10:1234567890123456789012345678")
+				.asFidesmoCard()
+				.asSamtrafikenCard()
+				.build();
+		afterFidesmo.transceive(SELECT);
+
+		byte[] response = afterFidesmo.transceive(GET_NEXT_DATA);
+
+		assertThat(response).hasSize(256 + 2);
+		assertThat(response).endsWith(more);
+	}
+
 }

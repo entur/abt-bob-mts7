@@ -1191,14 +1191,31 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
+	public void testFidesmoCardWithALongerMobileTicketBundle() throws Exception {
+		// an MTB which does not fit in one response: 254 bytes and 61 00, so that a response is within the 256 bytes which the card says, and the rest
+		// to GET RESPONSE
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("20230616T110236Z")
+				.withExpires("20301231T235959Z")
+				.asFidesmoCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasResponsesWithinLengths();
+		assertThat(card).hasLongestResponseOf(256);
+	}
+
+	@Test
 	public void testFidesmoCardWithAnRsaKey() throws Exception {
-		// an MTB which does not fit in one response: 256 bytes and 61 00, and the rest to GET RESPONSE
+		// The MTB comes in parts of 254 bytes and 61 00, and the rest to GET RESPONSE. The signature, of 256 bytes and 90 00, is longer than the 256
+		// bytes which the card says.
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.asFidesmoCard()
 				.build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasLongestResponseOf(258);
 	}
 
 	// more certificates which the other tests do not have

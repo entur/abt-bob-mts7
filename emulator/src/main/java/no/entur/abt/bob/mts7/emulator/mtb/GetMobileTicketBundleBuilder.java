@@ -157,7 +157,7 @@ public class GetMobileTicketBundleBuilder {
 			// in parts, if that is chosen too, before the card is lost: it is lost at a GET RESPONSE which the reader sends
 			GetMobileTicketBundle valid = new ValidGetMobileTicketBundle(resources);
 			if (partLength != null) {
-				valid = new InPartsGetMobileTicketBundle(valid, partLength);
+				valid = new InPartsGetMobileTicketBundle(valid, partLength, resources.isRemainingLength());
 			}
 			return new LostInTheMiddleGetMobileTicketBundle(valid, lostAt);
 		};
@@ -213,8 +213,8 @@ public class GetMobileTicketBundleBuilder {
 	}
 
 	/**
-	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE). This adds to the choice, whether it is made before or
-	 * after.
+	 * Valid: the card returns its response in parts, using response chaining (61xx and GET RESPONSE), or 61 00 for a card which does not say how many bytes
+	 * are left ({@linkplain EmulatedMts7CardResources.Builder#withRemainingLength(boolean)}). This adds to the choice, whether it is made before or after.
 	 *
 	 * @param partLength the maximum number of bytes of data in each response
 	 * @return this builder
@@ -248,12 +248,12 @@ public class GetMobileTicketBundleBuilder {
 		if (later != null) {
 			GetMobileTicketBundle laterChosen = new ValidGetMobileTicketBundle(resources, later);
 			if (partLength != null && !inParts) {
-				laterChosen = new InPartsGetMobileTicketBundle(laterChosen, partLength);
+				laterChosen = new InPartsGetMobileTicketBundle(laterChosen, partLength, resources.isRemainingLength());
 			}
 			chosen = new ChangingGetMobileTicketBundle(chosen, laterChosen);
 		}
 		if (inParts) {
-			chosen = new InPartsGetMobileTicketBundle(chosen, partLength);
+			chosen = new InPartsGetMobileTicketBundle(chosen, partLength, resources.isRemainingLength());
 		}
 		return chosen;
 	}

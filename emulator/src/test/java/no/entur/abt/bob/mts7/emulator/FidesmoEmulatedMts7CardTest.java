@@ -3,6 +3,7 @@ package no.entur.abt.bob.mts7.emulator;
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.toHexString;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 
@@ -25,6 +26,7 @@ public class FidesmoEmulatedMts7CardTest {
 	private static final byte[] SELECT = hexStringToByteArray("00A4040006A0000007810100");
 	private static final byte[] GET_NEXT_DATA = hexStringToByteArray("00CC7F2100");
 	private static final byte[] GET_NEXT_DATA_WITH_AN_LE_OF_SIXTEEN = hexStringToByteArray("00CC7F2110");
+	private static final byte[] GET_RESPONSE = hexStringToByteArray("00C0000000");
 	private static final String CHALLENGE = "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F";
 
 	private EmulatedMts7Card card;
@@ -408,6 +410,93 @@ public class FidesmoEmulatedMts7CardTest {
 		byte[] response = card.transceive(hexStringToByteArray("00CA006E00"));
 
 		assertThat(response).isEqualTo(hexStringToByteArray("6E274F10A00000078101010024000114A55E1EBC7A05930300001B7F660802020100020201008A0105" + "9000"));
+	}
+
+	// what the card on the reader did not show: an MTB which does not fit in one response
+
+	@Test
+	public void testGetNextDataOfALongerMobileTicketBundle() throws Exception {
+		// 254 bytes and 61 00, so that the response is within the 256 bytes which the card says
+		EmulatedMts7Card longer = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(36, "h2"))
+				.withNotBefore("20230616T110236Z")
+				.withExpires("20301231T235959Z")
+				.asFidesmoCard()
+				.build();
+		byte[] longerMtb = longer.getResources().getMobileTicketBundle();
+		longer.transceive(SELECT);
+
+		byte[] response = longer.transceive(GET_NEXT_DATA);
+
+		assertThat(longerMtb).hasSize(275);
+		assertThat(response).hasSize(254 + 2);
+		assertThat(response).startsWith(Arrays.copyOf(longerMtb, 254));
+		assertThat(response).endsWith(MORE);
+	}
+
+	@Test
+	public void testGetResponseOfALongerMobileTicketBundle() throws Exception {
+		EmulatedMts7Card longer = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(36, "h2"))
+				.withNotBefore("20230616T110236Z")
+				.withExpires("20301231T235959Z")
+				.asFidesmoCard()
+				.build();
+		byte[] longerMtb = longer.getResources().getMobileTicketBundle();
+		longer.transceive(SELECT);
+		longer.transceive(GET_NEXT_DATA);
+
+		byte[] response = longer.transceive(GET_RESPONSE);
+
+		assertThat(response).hasSize(21 + 2);
+		assertThat(response).startsWith(Arrays.copyOfRange(longerMtb, 254, 275));
+		assertThat(response).endsWith(SUCCESS);
+	}
+
+	// the MTB in parts, which the card on the reader did not return: 61 00 after each part too
+
+	@Test
+	public void testGetNextDataInParts() throws Exception {
+		// 50, 50, 50, 50 and 32 bytes
+		EmulatedMts7Card inParts = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(36, "h2"))
+				.asFidesmoCard()
+				.withGetMobileTicketBundle(bundle -> bundle.inParts(50))
+				.build();
+		inParts.transceive(SELECT);
+
+		byte[] first = inParts.transceive(GET_NEXT_DATA);
+		byte[] second = inParts.transceive(GET_RESPONSE);
+		byte[] third = inParts.transceive(GET_RESPONSE);
+		byte[] fourth = inParts.transceive(GET_RESPONSE);
+		byte[] last = inParts.transceive(GET_RESPONSE);
+
+		assertThat(first).hasSize(50 + 2);
+		assertThat(first).endsWith(MORE);
+		assertThat(second).hasSize(50 + 2);
+		assertThat(second).endsWith(MORE);
+		assertThat(third).hasSize(50 + 2);
+		assertThat(third).endsWith(MORE);
+		assertThat(fourth).hasSize(50 + 2);
+		assertThat(fourth).endsWith(MORE);
+		assertThat(last).hasSize(32 + 2);
+		assertThat(last).endsWith(SUCCESS);
+	}
+
+	@Test
+	public void testGetNextDataInPartsLostInTheMiddle() throws Exception {
+		// lost at the second GET RESPONSE
+		EmulatedMts7Card lost = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(36, "h2"))
+				.asFidesmoCard()
+				.withGetMobileTicketBundle(bundle -> bundle.lostInTheMiddle(2).inParts(50))
+				.build();
+		lost.transceive(SELECT);
+
+		byte[] first = lost.transceive(GET_NEXT_DATA);
+		byte[] second = lost.transceive(GET_RESPONSE);
+
+		assertThat(first).hasSize(50 + 2);
+		assertThat(first).endsWith(MORE);
+		assertThat(second).hasSize(50 + 2);
+		assertThat(second).endsWith(MORE);
+		assertThatThrownBy(() -> lost.transceive(GET_RESPONSE)).hasMessageContaining(EmulatedMts7Card.LOST_MESSAGE);
 	}
 
 }
