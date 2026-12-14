@@ -29,8 +29,8 @@ import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
+import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
-import no.entur.abt.bob.mts7.test.record.CardPlayback;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
@@ -42,12 +42,13 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 
 /**
- * The reader sends GET NEXT DATA with an extended Le, which saves GET RESPONSE round trips for cards which support extended length. Extended length support is
- * optional for the PICC (MTS7 section 3.1.4), and a PICC which does not support it rejects the command with 6700 (wrong length). Then the reader repeats the
- * command with a short Le, and reads the rest of a longer response using response chaining (MTS7 section 2.1).
+ * The reader sends GET NEXT DATA with a short Le, and reads the rest of a longer response using response chaining, which every card supports (MTS7 section
+ * 2.1). Extended length support is optional for the PICC (MTS7 section 3.1.4), and for the reader, so it sends an extended Le, which saves GET RESPONSE round
+ * trips, only if the reader says that it supports it, and the card says, in its application-related data, that it returns responses which are longer than
+ * those to a short Le. A PICC which says so, but rejects the command with 6700 (wrong length), gets it again with a short Le.
  * <p>
- * The cards seen so far are replayed from recordings (see {@linkplain CardRecordingIntegrationTest}), checking that the commands are exactly as recorded. The
- * cases which these cards do not cover are simulated, using data from the recordings.
+ * The cards seen so far are simulated from recordings (see {@linkplain CardRecordingIntegrationTest}): their select application response, their MTB, which
+ * they return in parts of at most 256 bytes, and their signature of the recorded challenge. The other cases are emulated cards.
  */
 
 public class ApduLengthTest extends AbstractExecutorTest {
@@ -88,10 +89,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	private static final byte[] REFERENCED_DATA_NOT_FOUND = { 0x6A, (byte) 0x88 };
 
-	// accepts an extended Le, and returns the whole MTB (258 bytes) in a single response
+	// says that its responses are at most 258 bytes, accepts an extended Le, and returns its MTB (258 bytes) in parts of at most 256. The recording has the MTB
+	// in a single response, as javax.smartcardio, which it was recorded with, got the rest with GET RESPONSE itself.
 	private static CardRecording participant10;
 
-	// rejects an extended Le with 6700, and returns the MTB (232 bytes) in a single response to a short Le
+	// says that its responses are at most 256 bytes, rejects an extended Le with 6700, and returns the MTB (232 bytes) in a single response to a short Le
 	private static CardRecording participant36;
 
 	// the issuers of the emulated cards: one which signs with ES256, and one which signs with RS256, which makes for a long MTB
@@ -150,32 +152,32 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	}
 
 	/**
-	 * Replay the recording with both the plain and the processor based reader, and check that the MTB is read and that the private key of the card is verified.
+	 * Read the recorded card with both the plain and the processor based reader, on a reader which supports extended length, and check that the MTB is read and
+	 * that the private key of the card is verified. With the recorded random value, the challenge of internal authenticate is as recorded, so that the
+	 * recorded signature is of it.
+	 *
+	 * @param recording        the recording
+	 * @param extendedLength   whether the card accepts an extended Le
+	 * @param expectedCommands the commands between select application and internal authenticate
 	 */
 
-	private void assertRecordingRead(CardRecording recording, byte[]... expectedCommands) throws Exception {
+	private void assertRecordedCardRead(CardRecording recording, boolean extendedLength, byte[]... expectedCommands) throws Exception {
 		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
 
 		// the response to the last get next data, without the status bytes
 		byte[] getNextDataResponse = invocations.get(invocations.size() - 2).getResponse();
 		byte[] mtb = Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2);
 
-		List<byte[]> recordedCommands = new ArrayList<>();
-		for (TransceiveInvocation invocation : invocations) {
-			recordedCommands.add(invocation.getCommand());
-		}
-
-		// with the recorded random value, the challenge of internal authenticate is the same too, so all the commands must be exactly as recorded
-		CardPlayback card = recording.toExactPlayback(true);
-		Mts7ApduExchanges exchanges = read(new DefaultMts7Card(card), MockRandomFactory.newInstance(recording.getRandomValue()));
-		assertTrue(card.isComplete(), "all the recorded commands were sent");
-		assertRead(recordedCommands, exchanges, mtb, expectedCommands);
+		SimulatedCard card = new SimulatedCard(recording, extendedLength, 256, mtb);
+		Mts7ApduExchanges exchanges = read(Mts7Exchange.withExtendedLength(new DefaultMts7Card(card), true),
+				MockRandomFactory.newInstance(recording.getRandomValue()));
+		assertRead(card.getCommands(), exchanges, mtb, expectedCommands);
 		assertVerifiedPrivateKey(exchanges);
 
-		CardPlayback processorCard = recording.toExactPlayback(true);
-		Mts7ApduExchanges processorExchanges = readWithProcessor(new DefaultMts7Card(processorCard), MockRandomFactory.newInstance(recording.getRandomValue()));
-		assertTrue(processorCard.isComplete(), "all the recorded commands were sent");
-		assertRead(recordedCommands, processorExchanges, mtb, expectedCommands);
+		SimulatedCard processorCard = new SimulatedCard(recording, extendedLength, 256, mtb);
+		Mts7ApduExchanges processorExchanges = readWithProcessor(Mts7Exchange.withExtendedLength(new DefaultMts7Card(processorCard), true),
+				MockRandomFactory.newInstance(recording.getRandomValue()));
+		assertRead(processorCard.getCommands(), processorExchanges, mtb, expectedCommands);
 		assertVerifiedPrivateKey(processorExchanges);
 	}
 
@@ -187,14 +189,16 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	@Test
 	public void testParticipant10Card() throws Exception {
-		// extended length, so the whole MTB in a single response
-		assertRecordingRead(participant10, GET_NEXT_DATA_EXTENDED_LENGTH);
+		// The card says that its responses are at most 258 bytes, so a short Le, also on a reader which supports extended length: 256 bytes of the MTB, and
+		// the rest with GET RESPONSE. An extended Le would take as many round trips, as the card returns no more to it.
+		assertRecordedCardRead(participant10, true, GET_NEXT_DATA_SHORT_LENGTH, GET_RESPONSE_SHORT_LENGTH);
 	}
 
 	@Test
 	public void testParticipant36Card() throws Exception {
-		// rejected extended length, then short length with an MTB which fits in a single response
-		assertRecordingRead(participant36, GET_NEXT_DATA_EXTENDED_LENGTH, GET_NEXT_DATA_SHORT_LENGTH);
+		// The card says that its responses are at most 256 bytes, so a short Le, which the MTB fits in. An extended Le would be rejected, and cost a round
+		// trip.
+		assertRecordedCardRead(participant36, false, GET_NEXT_DATA_SHORT_LENGTH);
 	}
 
 	// The other cards are emulated cards, which say what they do by name. Each is read with the plain reader, and with the reader which gives a processor
@@ -202,8 +206,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWithoutExtendedLengthSupportAndLongMtb() throws Exception {
-		// The card rejects an extended Le, and its MTB is longer than the 256 bytes which a short Le asks for, so it needs response chaining, also with
-		// short length. An RSA issuer makes for a long MTB.
+		// The card does not support extended length, and says so: its responses are at most 258 bytes. So the reader asks with a short Le, and its MTB is
+		// longer than the 256 bytes which that asks for, so the rest comes with response chaining. An RSA issuer makes for a long MTB.
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withExtendedLength(false)
 				.withMaximumResponseLength(256)
@@ -213,12 +217,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		Mts7ApduExchanges exchanges = card.read();
 
 		assertThat(card)
-				.hasReceivedCommands(5)
+				.hasReceivedCommands(4)
 				.hasReceivedCommand(0, SELECT_BOB_COMMAND)
-				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
-				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
-				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
-		assertEquals(0x88, card.getCommands().get(4)[1] & 0xFF);
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(2, GET_RESPONSE_SHORT_LENGTH);
+		assertEquals(0x88, card.getCommands().get(3)[1] & 0xFF);
 
 		// the MTB is read in full
 		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
@@ -236,19 +239,18 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		processor.close();
 
 		assertThat(card)
-				.hasReceivedCommands(5)
-				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
-				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH)
-				.hasReceivedCommand(3, GET_RESPONSE_SHORT_LENGTH);
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(2, GET_RESPONSE_SHORT_LENGTH);
 
 		assertArrayEquals(card.getResources().getMobileTicketBundle(), new Mts7ApduPayloadsFactory().createCard(exchanges).getGetDataOutput());
 	}
 
 	@Test
 	public void testCardWhichRejectsShortLength() throws Exception {
-		// a card need not support an extended Le, but one which rejects a short Le of 00 too cannot be read, and must not get to blame the reader for that
+		// A card need not support an extended Le, but one which rejects a short Le of 00 too cannot be read, and must not get to blame the reader for that.
+		// This card says that it supports extended length, so it gets an extended Le first.
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
 
@@ -262,7 +264,6 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	@Test
 	public void testCardWhichRejectsShortLengthWithProcessor() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
-				.withExtendedLength(false)
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
 		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
@@ -273,6 +274,196 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
 		assertThat(card).hasReceivedCommands(3);
+	}
+
+	@Test
+	public void testCardWithoutExtendedLengthWhichRejectsShortLength() throws Exception {
+		// a card which says that it does not support extended length gets a short Le only
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withExtendedLength(false)
+				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
+				.build();
+
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class, () -> card.read());
+
+		assertArrayEquals(GET_NEXT_DATA_SHORT_LENGTH, e.getCommand());
+		assertThat(card).hasReceivedCommands(2);
+	}
+
+	// when the reader sends an extended Le: only if both the reader and the card say that they support extended length
+
+	@Test
+	public void testCardWithExtendedLength() throws Exception {
+		// the card says that its responses are up to 1026 bytes, so it gets an extended Le, and returns all of its MTB to it
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(3)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.build();
+
+		Mts7ApduExchanges exchanges = readWithProcessor(card, random());
+
+		assertThat(card)
+				.hasReceivedCommands(3)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthOnAReaderWithout() throws Exception {
+		// the same card, on a reader which does not say that it supports extended length, which is the default for an exchange
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.build();
+
+		Mts7ApduExchanges exchanges = read(card::transceive, random());
+
+		assertThat(card)
+				.hasReceivedCommands(3)
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasNotReceivedCommand(GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthOnAReaderWithoutWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.build();
+
+		Mts7ApduExchanges exchanges = readWithProcessor(Mts7Exchange.withExtendedLength(card, false), random());
+
+		assertThat(card)
+				.hasReceivedCommands(3)
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthAndResponsesOfShortLength() throws Exception {
+		// The card accepts an extended Le, but says that its responses are at most 258 bytes, as the card of Samtrafiken does, so a short Le, which takes
+		// as many round trips. Its MTB is longer than that, from an RSA issuer.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.asSamtrafikenCard()
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH)
+				.hasReceivedCommand(2, GET_RESPONSE_SHORT_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthInTheApplicationRelatedDataOfGetData() throws Exception {
+		// the select application response does not have the application-related data, so what the card says is in the response to GET DATA of it
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.withSelectApplication(select -> select.empty())
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND)
+				.hasReceivedCommand(2, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithExtendedLengthInTheApplicationRelatedDataOfGetDataWithProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.withSelectApplication(select -> select.empty())
+				.build();
+
+		Mts7ApduExchanges exchanges = readWithProcessor(card, random());
+
+		assertThat(card)
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND)
+				.hasReceivedCommand(2, GET_NEXT_DATA_EXTENDED_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithoutExtendedLengthInformation() throws Exception {
+		// the card supports extended length, but its application-related data does not say how long its responses are, so a short Le
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.build();
+		byte[] applicationRelatedData = resources.getApplicationRelatedData();
+		// without the extended length information, which is last (11 bytes), in an application-related data object (6E) which is that much shorter
+		byte[] withoutExtendedLengthInformation = EmulatedMts7CardResources.tlv(0x6E,
+				Arrays.copyOfRange(applicationRelatedData, 2, applicationRelatedData.length - 11));
+		byte[] response = withStatusWord(EmulatedMts7CardResources.tlv(0x64, withoutExtendedLengthInformation), 0x90, 0x00);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
+				.withSelectApplication(select -> select.response(response))
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(3)
+				.hasReceivedCommand(1, GET_NEXT_DATA_SHORT_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
+	}
+
+	@Test
+	public void testCardWithoutApplicationRelatedData() throws Exception {
+		// the card says nothing, as neither its select application response nor its response to GET DATA of the application-related data has any data, so
+		// a short Le
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withMaximumResponseLength(1024)
+				.withSelectApplication(select -> select.empty())
+				.withGetApplicationRelatedData(data -> data.response(new byte[] { (byte) 0x90, 0x00 }))
+				.build();
+
+		card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
+	}
+
+	@Test
+	public void testCardWhichSaysThatItSupportsExtendedLengthButRejectsIt() throws Exception {
+		// the card says that its responses are up to 1026 bytes, but rejects an extended Le, so it gets a short one
+		EmulatedMts7CardResources resources = EmulatedMts7CardResources.newBuilder(issuer)
+				.withExtendedLength(false)
+				.build();
+		byte[] applicationRelatedData = resources.getApplicationRelatedData();
+		// the maximum length of a response APDU is the last two bytes: 258 (0102), and 1026 (0402) instead
+		assertEquals("0102", ByteArrayHexStringConverter.toHexString(applicationRelatedData, applicationRelatedData.length - 2, 2));
+		applicationRelatedData[applicationRelatedData.length - 2] = 0x04;
+		byte[] response = withStatusWord(EmulatedMts7CardResources.tlv(0x64, applicationRelatedData), 0x90, 0x00);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(resources)
+				.withSelectApplication(select -> select.response(response))
+				.build();
+
+		Mts7ApduExchanges exchanges = card.read();
+
+		assertThat(card)
+				.hasReceivedCommands(4)
+				.hasReceivedCommand(1, GET_NEXT_DATA_EXTENDED_LENGTH)
+				.hasReceivedCommand(2, GET_NEXT_DATA_SHORT_LENGTH);
+		assertVerifiedPrivateKey(exchanges);
 	}
 
 	@Test
@@ -621,7 +812,13 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		for (boolean withProcessor : new boolean[] { false, true }) {
 			List<byte[]> received = new ArrayList<>();
 			int[] getResponseShortCalls = { 0 };
+			// on a reader which supports extended length, as the card says that it does too
 			Mts7Exchange card = new Mts7Exchange() {
+
+				@Override
+				public boolean isExtendedLengthSupported() {
+					return true;
+				}
 
 				@Override
 				public byte[] transceive(byte[] command) throws IOException {
@@ -670,7 +867,13 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		List<byte[]> received = new ArrayList<>();
 		int[] shortCalls = { 0 };
+		// on a reader which supports extended length, as the card says that it does too
 		Mts7Exchange card = new Mts7Exchange() {
+
+			@Override
+			public boolean isExtendedLengthSupported() {
+				return true;
+			}
 
 			@Override
 			public byte[] transceive(byte[] command) throws IOException {

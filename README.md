@@ -35,7 +35,7 @@ Select between three approaches: the first is the thin client, and the other two
    * `reader` for online with offline fallback and for offline. It brings `core` and `simple-reader`.
    * For tests, `emulator` has an emulated card, which can be made to be forged, cloned, or to sabotage the reading, and AssertJ assertions on it, on a verified card, and on a card read on the backend and on the device. See the [example](examples/mts7-reader-example/README.md), which reads it both ways.
  * On Android, the artifacts need Android 8 (API level 26) or later, and no core library desugaring. The build checks this with Animal Sniffer for `api`, `mtb`, `simple-api`, `simple-reader`, `core` and `reader`.
- * Implement your own class of type `Mts7Exchange` for talking to the card (`transceive(byte[])`). The library sends the commands and checks the status codes of the responses (see [the commands which the reader sends](docs/READER_COMMANDS.md)).
+ * Implement your own class of type `Mts7Exchange` for talking to the card (`transceive(byte[])`), and say whether your reader supports extended length (`isExtendedLengthSupported()`, false by default). The library sends the commands and checks the status codes of the responses (see [the commands which the reader sends](docs/READER_COMMANDS.md)).
  * Create the factories **once** and share them between card readers and threads, see [Threads and performance](#threads-and-performance).
 
 <details>
@@ -57,19 +57,21 @@ implementation "no.entur.abt.bob.mts7:reader:VERSION"
 <details>
   <summary>Mts7Exchange for Android (IsoDep)</summary>
 
-`Mts7Exchange` has a single method, so `IsoDep.transceive` will do. Use it while the card is connected:
+`IsoDep.transceive` will do, with whether the phone supports extended length. Use it while the card is connected:
 
 ```java
 IsoDep isoDep = IsoDep.get(tag);
 isoDep.connect();
 try {
-    Mts7Exchange exchange = isoDep::transceive;
+    Mts7Exchange exchange = Mts7Exchange.withExtendedLength(isoDep::transceive, isoDep.isExtendedLengthApduSupported());
 
     // ... read the card using the exchange, see below
 } finally {
     isoDep.close();
 }
 ```
+
+The library sends the MTB command with an extended Le only if both the phone and the card support extended length, and otherwise gets the MTB in parts of up to 256 bytes (see [extended length](docs/READER_COMMANDS.md#extended-length)). `isoDep::transceive` on its own says that the phone does not.
 
 For a PC reader using `javax.smartcardio`, see the [example](examples/mts7-reader-example).
 </details>

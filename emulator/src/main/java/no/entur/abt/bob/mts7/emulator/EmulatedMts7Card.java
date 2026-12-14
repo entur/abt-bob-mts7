@@ -720,6 +720,19 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		return returned(command, handler.command(command));
 	}
 
+	/**
+	 * The card is read as by a reader which supports extended length, so that the reader asks for the MTB with an extended Le if the application-related data
+	 * of the card says that it returns longer responses. For a reader which does not, read the card through another exchange, such as
+	 * {@code card::transceive}, which says that it does not.
+	 *
+	 * @return true
+	 */
+
+	@Override
+	public boolean isExtendedLengthSupported() {
+		return true;
+	}
+
 	private byte[] notSelected() {
 		handler = null;
 		return StatusWords.CLASS_NOT_SUPPORTED;

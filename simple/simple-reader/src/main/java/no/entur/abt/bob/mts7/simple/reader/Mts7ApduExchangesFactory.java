@@ -41,8 +41,9 @@ public class Mts7ApduExchangesFactory {
 	private static final byte[] GET_NEXT_DATA_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00, 0x00, 0x00 };
 	private static final byte[] GET_RESPONSE_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
-	// Extended length support is optional for the PICC (MTS7 section 3.1.4), and a PICC which does not support it rejects a command with an extended Le
-	// with 6700 (wrong length). Then the command is repeated with a short Le (0x00, i.e. up to 256 bytes), relying on response chaining (MTS7 section 2.1).
+	// Extended length support is optional for the PICC (MTS7 section 3.1.4), and for the reader, so GET NEXT DATA has a short Le (0x00, i.e. up to 256 bytes),
+	// relying on response chaining (MTS7 section 2.1), unless both say that they support it. A PICC which says so, but does not, rejects a command with an
+	// extended Le with 6700 (wrong length). Then the command is repeated with a short Le.
 	private static final byte[] GET_NEXT_DATA_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xCC, 0x7F, 0x21, 0x00 };
 	private static final byte[] GET_RESPONSE_SHORT_LENGTH_COMMAND = new byte[] { 0x00, (byte) 0xC0, 0x00, 0x00, 0x00 };
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
@@ -59,6 +60,12 @@ public class Mts7ApduExchangesFactory {
 	// the File Management Data (64), and the application-related data (6E), in it or as such
 	private static final int FILE_MANAGEMENT_TEMPLATE = 0x64;
 	private static final int APPLICATION_RELATED_DATA = 0x6E;
+	// the extended length information in the application-related data: the maximum lengths of a command APDU and of a response APDU, as integers (02)
+	private static final int EXTENDED_LENGTH_INFORMATION = 0x7F66;
+	private static final int INTEGER = 0x02;
+
+	// the longest response APDU to a short Le: 256 bytes of data, and the status word
+	private static final int SHORT_LENGTH_RESPONSE_APDU_LENGTH = 256 + 2;
 
 	protected final Random random;
 
@@ -81,7 +88,8 @@ public class Mts7ApduExchangesFactory {
 
 	/**
 	 * Read the card: select application, the application-related data if the select application response does not have it, the first MTB, and internal
-	 * authenticate.
+	 * authenticate. The MTB is asked for with a short Le, unless the exchange says that the reader supports extended length, and the application-related data
+	 * that the card returns longer responses (see {@linkplain #useExtendedLength(Mts7Exchange, byte[])}).
 	 * <p>
 	 * A card which is not valid is to blame for that, whatever else it did: if the rest of the select application response could not be retrieved, the card is
 	 * read on, and the application-related data retrieved with GET DATA. A card which rejects every length which a command can be sent with (6700) is to blame
@@ -99,12 +107,12 @@ public class Mts7ApduExchangesFactory {
 	public Mts7ApduExchanges createCard(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
 		DefaultMts7Exchange card = new DefaultMts7Exchange(mts7Exchange);
 
-		byte[] selectApplication = handleSelectApplication(selectApplicationResponse, card);
-		if (selectApplication == null || !hasApplicationRelatedData(selectApplication)) {
-			handleGetApplicationRelatedDataIfPossible(card);
+		byte[] applicationRelatedData = handleSelectApplication(selectApplicationResponse, card);
+		if (applicationRelatedData == null || !hasApplicationRelatedData(applicationRelatedData)) {
+			applicationRelatedData = handleGetApplicationRelatedDataIfPossible(card);
 		}
 
-		handleGetNextData(card);
+		handleGetNextData(card, useExtendedLength(card, applicationRelatedData));
 
 		handleInternalAuthenticate(card, createInternalAuthenticateCommand());
 
@@ -139,15 +147,21 @@ public class Mts7ApduExchangesFactory {
 	}
 
 	/**
-	 * Get the first MTB (MTS7 sections 3.1.5 and 4.1.2), with an extended Le if the card supports it, which saves GET RESPONSE round trips.
+	 * Get the first MTB (MTS7 sections 3.1.5 and 4.1.2), with a short Le, and the rest with response chaining, which every card supports (MTS7 section 2.1);
+	 * or with an extended Le, which saves GET RESPONSE round trips for a long MTB, but which neither the card nor the reader need support (see
+	 * {@linkplain #useExtendedLength(Mts7Exchange, byte[])}).
 	 *
-	 * @param card the card
+	 * @param card           the card
+	 * @param extendedLength whether to ask with an extended Le; if the card then rejects it (6700), it is asked again with a short Le
 	 * @return the complete response, with the status word
 	 * @throws IOException   if the card cannot be reached
 	 * @throws Mts7Exception if the card does not respond with success ({@linkplain UnexpectedCardResponseException}, a problem on the card side)
 	 */
 
-	protected byte[] handleGetNextData(Mts7Exchange card) throws IOException, Mts7Exception {
+	protected byte[] handleGetNextData(Mts7Exchange card, boolean extendedLength) throws IOException, Mts7Exception {
+		if (!extendedLength) {
+			return transceiveAll(card, GET_NEXT_DATA_SHORT_LENGTH_COMMAND.clone(), null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
+		}
 		byte[] getNextData = GET_NEXT_DATA_COMMAND.clone();
 		byte[] getNextDataResponse = transceive(card, getNextData);
 
@@ -408,6 +422,75 @@ public class Mts7ApduExchangesFactory {
 				LenientTlvPullParser fileManagementData = pullParser.parseTagLengthValuePayload();
 				if (fileManagementData.skipTo(APPLICATION_RELATED_DATA)) {
 					return true;
+				}
+			}
+		} while (true);
+	}
+
+	/**
+	 * Whether to ask the card for its MTB with an extended Le: only if both the reader and the card say that they support extended length, and the card that it
+	 * returns responses which are longer than one to a short Le. Otherwise a short Le, with response chaining for the rest, which every card supports (MTS7
+	 * section 2.1), takes as many round trips as an extended Le would, or one less. Of the cards seen so far, one which says that its responses are at most
+	 * 256 bytes rejects an extended Le (6700), and one which says that they are at most 258 accepts it, but returns no more to it than to a short Le. A reader
+	 * which does not support extended length may fail to get a long response, which is not the card's fault.
+	 *
+	 * @param card                   the card, which says whether the reader supports extended length (see {@linkplain Mts7Exchange#isExtendedLengthSupported()})
+	 * @param applicationRelatedData the select application response or the response to GET DATA of the application-related data, with the status word, or
+	 *                               null if there is neither
+	 * @return whether to send GET NEXT DATA with an extended Le
+	 */
+
+	protected static boolean useExtendedLength(Mts7Exchange card, byte[] applicationRelatedData) {
+		return card.isExtendedLengthSupported() && applicationRelatedData != null
+				&& getMaximumResponseApduLength(applicationRelatedData) > SHORT_LENGTH_RESPONSE_APDU_LENGTH;
+	}
+
+	/**
+	 * The maximum length of a response APDU, which the card says in the extended length information (7F66) of its application-related data (6E), as such or in
+	 * File Management Data (64): the second of the integers (02) in it, after the maximum length of a command APDU. The response is read as in
+	 * {@linkplain #hasApplicationRelatedData(byte[])}, and the first extended length information which has it counts.
+	 *
+	 * @param response the select application response or the response to GET DATA of the application-related data, with the status word
+	 * @return the maximum length, or -1 if the card does not say, or says a length which is larger than an int
+	 */
+
+	protected static int getMaximumResponseApduLength(byte[] response) {
+		LenientTlvPullParser pullParser = new LenientTlvPullParser(response, 0, response.length - 2);
+		pullParser.setPaddingFF(true);
+
+		return getMaximumResponseApduLength(pullParser, true);
+	}
+
+	private static int getMaximumResponseApduLength(LenientTlvPullParser pullParser, boolean fileManagementData) {
+		do {
+			int tag = pullParser.nextTag();
+			if (tag == -1) {
+				return -1;
+			}
+			int length = -1;
+			if (tag == APPLICATION_RELATED_DATA) {
+				length = getMaximumResponseApduLengthOfApplicationRelatedData(pullParser.parseTagLengthValuePayload());
+			} else if (tag == FILE_MANAGEMENT_TEMPLATE && fileManagementData) {
+				// the application-related data in it
+				length = getMaximumResponseApduLength(pullParser.parseTagLengthValuePayload(), false);
+			}
+			if (length != -1) {
+				return length;
+			}
+		} while (true);
+	}
+
+	private static int getMaximumResponseApduLengthOfApplicationRelatedData(LenientTlvPullParser applicationRelatedData) {
+		do {
+			if (!applicationRelatedData.skipTo(EXTENDED_LENGTH_INFORMATION)) {
+				return -1;
+			}
+			LenientTlvPullParser extendedLengthInformation = applicationRelatedData.parseTagLengthValuePayload();
+			// the maximum length of a command APDU, and then of a response APDU
+			if (extendedLengthInformation.skipTo(INTEGER) && extendedLengthInformation.skipTo(INTEGER)) {
+				int length = extendedLengthInformation.getPayloadAsUnsignedInt();
+				if (length != -1) {
+					return length;
 				}
 			}
 		} while (true);

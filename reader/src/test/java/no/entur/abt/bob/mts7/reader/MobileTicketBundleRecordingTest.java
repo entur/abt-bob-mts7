@@ -20,7 +20,7 @@ import no.entur.abt.bob.mts7.mtb.MobileTicketBundleParser;
 import no.entur.abt.bob.mts7.mtb.TokenPublicKey;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
-import no.entur.abt.bob.mts7.test.record.CardPlayback;
+import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
@@ -90,13 +90,19 @@ public class MobileTicketBundleRecordingTest {
 	}
 
 	/**
-	 * Replay the recording, checking that the commands are exactly as recorded, and parse the MTB.
+	 * Read a card which answers as the recorded card did (see {@linkplain SimulatedCard}): with its select application and internal authenticate responses,
+	 * and its MTB in parts of at most 256 bytes. Then parse the MTB.
 	 */
 
 	private MobileTicketBundle readAndParse(String recordingPath) throws Exception {
 		CardRecording recording = new CardRecordingFactory().read(recordingPath);
 
-		CardPlayback card = recording.toExactPlayback(true);
+		// the response to the last get next data, without the status bytes
+		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
+		byte[] getNextDataResponse = invocations.get(invocations.size() - 2).getResponse();
+		byte[] mtb = Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2);
+
+		SimulatedCard card = new SimulatedCard(recording, false, 256, mtb);
 
 		// log each command and response
 		Mts7PrettyPrinterCard printerCard = Mts7PrettyPrinterCard.newBuilder().withCard(card).withPrettyPrinter(Mts7TlvPrettyPrinter.getInstance()).build();
@@ -104,18 +110,13 @@ public class MobileTicketBundleRecordingTest {
 		// with the recorded random value, the challenge of internal authenticate is as recorded too
 		Mts7ApduExchanges mts7ApduExchanges = new Mts7ApduExchangesFactory(MockRandomFactory.newInstance(recording.getRandomValue()))
 				.createCard(new DefaultMts7Card(printerCard), null);
-		assertTrue(card.isComplete(), "all the recorded commands were sent");
 
 		Mts7ApduPayloads mts7ApduPayloads = new Mts7ApduPayloadsFactory().createCard(mts7ApduExchanges);
 
 		assertTrue(mts7ApduPayloads.hasGetDataOutput(), "No 'get data' output read from the card");
 
 		byte[] getDataOutput = mts7ApduPayloads.getGetDataOutput();
-
-		// the response to the last get next data, without the status bytes
-		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
-		byte[] getNextDataResponse = invocations.get(invocations.size() - 2).getResponse();
-		assertArrayEquals(Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2), getDataOutput);
+		assertArrayEquals(mtb, getDataOutput);
 
 		MobileTicketBundle bundle = parser.parse(getDataOutput);
 		assertNotNull(bundle.getIssuerSignatureProtectedHeader(), "No Issuer Signature Protected Header found");

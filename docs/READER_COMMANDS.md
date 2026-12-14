@@ -10,13 +10,28 @@ Every command is sent with an Le, so that the card returns its data. None is sen
 | --- | --- | --- | --- |
 | SELECT | `00 A4 04 00 06 A0 00 00 07 81 01 00` | short `00`, up to 256 bytes | for the File Management Data (MTS7 4.1.1). Whether the card supports extended length is not known before its application is selected. Not sent if the platform has already selected the application, and its response is passed to `createCard(..)` |
 | GET DATA 6E | `00 CA 00 6E 00` | short `00` | only if the select application response does not have the application-related data, which is short |
-| GET NEXT DATA | `00 CC 7F 21 00 00 00` | extended `00 00`, up to 65536 bytes | the whole MTB in one response, if the card supports extended length, which is optional (MTS7 3.1.4) |
-| GET NEXT DATA | `00 CC 7F 21 00` | short `00` | sent instead if the card rejects the extended Le with `67 00` |
+| GET NEXT DATA | `00 CC 7F 21 00` | short `00` | the MTB, and the rest of it with GET RESPONSE, unless both the reader and the card support [extended length](#extended-length) |
+| GET NEXT DATA | `00 CC 7F 21 00 00 00` | extended `00 00`, up to 65536 bytes | the whole MTB in one response, if both the reader and the card support [extended length](#extended-length), which is optional (MTS7 3.1.4). Sent again with the short Le if the card rejects it with `67 00` |
 | INTERNAL AUTHENTICATE | `00 88 00 00 20`, the 32-byte challenge, `00` | short `00` | a signature is at most 256 bytes (RSA 2048) |
 | GET RESPONSE | `00 C0 00 00 00 00 00` | extended `00 00` | for the parts of the response to GET NEXT DATA with the extended Le. After `67 00` to it, the short one, for that part and the rest |
 | GET RESPONSE | `00 C0 00 00 00` | short `00` | for the parts of the response to any other command |
 
 A short Le of `00` asks for all of the response, up to 256 bytes, and a card may not reject it with `67 00`: a card MUST support response chaining (MTS7 2.1), so what does not fit in one response, it returns in parts. A card may still answer `6C xx`, which asks for the exact Le `xx`. That is the only other Le which the reader sends, and only for that command: the next GET RESPONSE has the Le of the table again.
+
+## Extended length
+
+Extended length is optional, for the card (MTS7 3.1.4) and for the reader: on Android, `IsoDep.isExtendedLengthApduSupported()` says whether the phone supports it. So GET NEXT DATA has an extended Le only if both say that they support it:
+
+- the reader, with `Mts7Exchange.isExtendedLengthSupported()`, which is false unless the exchange says otherwise. On Android: `Mts7Exchange.withExtendedLength(isoDep::transceive, isoDep.isExtendedLengthApduSupported())`.
+- the card, with the extended length information (`7F66`) of its application-related data, which says the maximum length of a response APDU. That must be more than 258 bytes: the 256 bytes and the status word of a response to a short Le.
+
+Otherwise a short Le takes as many round trips as an extended Le, or fewer:
+
+- A card which says that its responses are at most 256 bytes, as a Fidesmo card does, rejects an extended Le with `67 00`, which costs a round trip.
+- A card which says that they are at most 258 bytes, as the card of Samtrafiken does, accepts an extended Le, but returns no more to it than to a short Le: the rest comes with response chaining, as for a short Le.
+- A reader which does not support extended length may fail to get a long response, which is not the card's fault.
+
+A card which says that it supports extended length, but rejects the extended Le with `67 00`, gets the command again with the short Le.
 
 ## The read
 
@@ -25,16 +40,19 @@ flowchart TD
     select["SELECT<br>short Le 00"]
     has6E{"6E in the<br>response?"}
     getData["GET DATA 6E<br>short Le 00"]
+    extendedLength{"the reader supports extended length,<br>and 7F66 in 6E says<br>responses of more than 258 bytes?"}
     getNextData["GET NEXT DATA<br>extended Le 00 00"]
-    getNextDataShort["GET NEXT DATA again<br>short Le 00"]
+    getNextDataShort["GET NEXT DATA<br>short Le 00"]
     internalAuthenticate["INTERNAL AUTHENTICATE<br>32-byte challenge, short Le 00"]
     exchanges(["the exchanges"])
 
     select --> has6E
-    has6E -- yes --> getNextData
+    has6E -- yes --> extendedLength
     has6E -- "no, or the card selected the application (61 xx),<br>but rejected GET RESPONSE with 67 00" --> getData
-    getData --> getNextData
-    getNextData -- "67 00: no extended length" --> getNextDataShort
+    getData --> extendedLength
+    extendedLength -- yes --> getNextData
+    extendedLength -- "no, or the card does not say" --> getNextDataShort
+    getNextData -- "67 00: no extended length after all" --> getNextDataShort
     getNextData -- "accepted, with GET RESPONSE<br>with extended Le for any parts" --> internalAuthenticate
     getNextDataShort -- "with GET RESPONSE<br>with short Le for any parts" --> internalAuthenticate
     internalAuthenticate --> exchanges

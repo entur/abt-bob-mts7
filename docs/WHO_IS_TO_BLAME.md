@@ -154,15 +154,15 @@ Not a problem of any side: an empty response, or one without application-related
 
 ### 3. GET NEXT DATA of the Mobile Ticket Bundle
 
-`00 CC 7F 21 00 00 00`, or GET DATA `00 CA 7F 21 ..` (MTS7 3.1.5 and 4.1.2). The card returns its first MTB, and this library only uses that one (MTS7 appendix A). It holds the card certificate, which is checked at door 2 (see [Trust chain](TRUST_CHAIN.md)).
+`00 CC 7F 21 00`, or GET DATA `00 CA 7F 21 ..` (MTS7 3.1.5 and 4.1.2). The card returns its first MTB, and this library only uses that one (MTS7 appendix A). It holds the card certificate, which is checked at door 2 (see [Trust chain](TRUST_CHAIN.md)).
 
-The device sends GET NEXT DATA with an extended Le first, which saves GET RESPONSE round trips for a card which supports extended length.
+The device sends GET NEXT DATA with a short Le, and gets the rest of the MTB with GET RESPONSE. It sends an extended Le first, which saves GET RESPONSE round trips, only if both the device and the card say that they support extended length (see [The commands which the reader sends](READER_COMMANDS.md#extended-length)).
 
 | What goes wrong | Exception | Card | Reader | Verifier |
 | --- | --- | :---: | :---: | :---: |
 | There is no GET (NEXT) DATA of `7F21` | `MissingCardCommandsException` | | ✅ | |
 | The command has data, or no Le and the card returned no data to it | `MalformedCardCommandException` | | ✅ | |
-| The card rejects both an extended and a short Le with `67 00` | `UnexpectedCardResponseException` | ✅ | | |
+| The card rejects a short Le with `67 00`, after an extended Le or not | `UnexpectedCardResponseException` | ✅ | | |
 | `6A 88` to the first GET NEXT DATA: no MTB, although the card MUST have one (MTS7 3.1.5) | `UnexpectedCardResponseException` | ✅ | | |
 | Any other response which is not success | `UnexpectedCardResponseException` | ✅ | | |
 | The response is not a Mobile Ticket Bundle, or has no Issuer Signature Protected Header | `InvalidCardMts7Exception` | ✅ | | |

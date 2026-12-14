@@ -35,16 +35,27 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 		DefaultMts7Exchange result = new DefaultMts7Exchange(mts7Exchange);
 
 		// go via the recording exchange so that the commands and responses end up in the result
-		handleSelectApplication(result, processor, selectApplicationResponse);
+		byte[] applicationRelatedData = handleSelectApplication(result, processor, selectApplicationResponse);
 
-		handleGetNextData(result, processor);
+		handleGetNextData(result, processor, useExtendedLength(result, applicationRelatedData));
 
 		handleInternalAuthenticate(result, processor);
 
 		return result.toExchanges();
 	}
 
-	protected void handleSelectApplication(DefaultMts7Exchange mts7Exchange, Mts7Processor processor, byte[] selectApplicationResponse)
+	/**
+	 * Select the application, and get the application-related data if the select application response does not have it.
+	 *
+	 * @param mts7Exchange              the card
+	 * @param processor                 gets the responses
+	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
+	 * @return the response which has the application-related data: to select application, or to GET DATA of it; or null if it could not be retrieved
+	 * @throws IOException   if the card cannot be reached
+	 * @throws Mts7Exception if the card does not select the application, or does not return the application-related data
+	 */
+
+	protected byte[] handleSelectApplication(DefaultMts7Exchange mts7Exchange, Mts7Processor processor, byte[] selectApplicationResponse)
 			throws IOException, Mts7Exception {
 		byte[] response = handleSelectApplication(selectApplicationResponse, mts7Exchange);
 		if (response != null) {
@@ -61,7 +72,9 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 				processor.onApplicationRelatedDataResponseApdu(applicationRelatedData);
 			}
 			// otherwise the processor reports that it is missing, once it has checked the card
+			return applicationRelatedData;
 		}
+		return response;
 	}
 
 	protected void handleInternalAuthenticate(Mts7Exchange mts7Exchange, Mts7Processor processor) throws IOException, Mts7Exception {
@@ -74,8 +87,8 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 		processor.onInternalAuthenticate(challenge, Arrays.copyOf(response, response.length - 2));
 	}
 
-	protected void handleGetNextData(Mts7Exchange mts7Exchange, Mts7Processor processor) throws IOException, Mts7Exception {
-		byte[] response = handleGetNextData(mts7Exchange);
+	protected void handleGetNextData(Mts7Exchange mts7Exchange, Mts7Processor processor, boolean extendedLength) throws IOException, Mts7Exception {
+		byte[] response = handleGetNextData(mts7Exchange, extendedLength);
 
 		processor.onGetData(Arrays.copyOf(response, response.length - 2));
 	}
