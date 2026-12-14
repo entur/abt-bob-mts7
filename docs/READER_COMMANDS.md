@@ -33,6 +33,19 @@ Otherwise a short Le takes as many round trips as an extended Le, or fewer:
 
 A card which says that it supports extended length, but rejects the extended Le with `67 00`, gets the command again with the short Le.
 
+### The extended length information (`7F66`)
+
+`7F66` holds two integers, each in its own data object with the tag `02` (INTEGER), in this order: the maximum length of a command APDU, and the maximum length of a response APDU. They are two numbers, not one number in two parts. The reader only uses the second.
+
+| Card | `7F66` | Command APDU | Response APDU |
+| --- | --- | --- | --- |
+| Samtrafiken | `7F66 08` `02 02 0105` `02 02 0102` | 261 bytes | 258 bytes |
+| Fidesmo | `7F66 08` `02 02 0100` `02 02 0100` | 256 bytes | 256 bytes |
+
+The lengths of the card of Samtrafiken are those of the longest command and response APDU with short lengths: a header of 4 bytes, Lc, 255 bytes of data and Le make 261, and 256 bytes of data and the status word make 258. [OpenSC](https://git.golem.linux.it/giomba/opensc/commit/2909ba28a98c24f79bf0db987c52cc05ae943332) reads `7F66` the same way. A value which is empty, or too long for an int, is as if the card did not say it.
+
+A card is expected to have one `7F66`, and neither card on a reader had more. Of a card which has more, in its application-related data or in more than one of those, the reader and the backend both take each length from the first which has it: the reader when it decides on the Le, and the backend (`Mts7CardEnricher`) for the lengths which it reports, so that the two agree on what the card said.
+
 ## The read
 
 ```mermaid

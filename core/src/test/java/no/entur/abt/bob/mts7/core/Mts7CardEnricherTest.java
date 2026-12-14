@@ -748,6 +748,41 @@ public class Mts7CardEnricherTest {
 	}
 
 	@Test
+	public void testFirstExtendedLengthInformationCounts() throws Exception {
+		// Of a card with more than one, each length comes from the first which has it, as the reader decides whether to send an extended Le by it. Each is
+		// the maximum length of a command APDU and then of a response APDU: 261 and 258, 1029 and 1026, and 256 alone.
+		String aid = "4F10" + ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER);
+		String shortLengths = "7F66080202010502020102";
+		String extendedLengths = "7F66080202040502020402";
+		String commandLengthOnly = "7F660402020100";
+
+		Mts7Card card = enrich(tlv("6E", aid + shortLengths + extendedLengths));
+		assertEquals(0x0105, card.getMaximumCommandApduLength());
+		assertEquals(0x0102, card.getMaximumResponseApduLength());
+
+		card = enrich(tlv("6E", aid + commandLengthOnly + extendedLengths));
+		assertEquals(0x0100, card.getMaximumCommandApduLength());
+		assertEquals(0x0402, card.getMaximumResponseApduLength());
+
+		// in two application-related data objects, in the File Management Data or as such
+		card = enrich(tlv("64", tlv("6E", aid + shortLengths) + tlv("6E", aid + extendedLengths)));
+		assertEquals(0x0102, card.getMaximumResponseApduLength());
+
+		card = enrich(tlv("6E", aid) + tlv("6E", aid + extendedLengths) + tlv("6E", aid + shortLengths));
+		assertEquals(0x0402, card.getMaximumResponseApduLength());
+	}
+
+	private static Mts7Card enrich(String payload) throws Exception {
+		Mts7Card card = new Mts7Card();
+		new Mts7CardEnricher().enrich(card, ByteArrayHexStringConverter.hexStringToByteArray(payload), null);
+		return card;
+	}
+
+	private static String tlv(String tag, String value) {
+		return tag + String.format("%02X", value.length() / 2) + value;
+	}
+
+	@Test
 	public void testOverflowingSignatureCounterIsIgnored() throws Exception {
 		String aid = "4F10" + ByteArrayHexStringConverter.toHexString(APPLICATION_IDENTIFIER);
 

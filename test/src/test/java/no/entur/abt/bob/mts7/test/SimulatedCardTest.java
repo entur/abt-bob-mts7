@@ -58,4 +58,38 @@ public class SimulatedCardTest {
 		assertThat(response).isEqualTo(new byte[] { 0x01, 0x02, 0x03, (byte) 0x90, 0x00 });
 	}
 
+	@Test
+	public void testLeOfGetResponse() throws Exception {
+		// the MTB in parts of up to the Le of each command: 2 bytes, then the rest
+		SimulatedCard card = new SimulatedCard(new byte[] { (byte) 0x90, 0x00 }, true, 256, new byte[] { 0x01, 0x02, 0x03 }, new byte[] { (byte) 0x90, 0x00 });
+
+		assertThat(card.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2102"))).isEqualTo(new byte[] { 0x01, 0x02, 0x61, 0x01 });
+		assertThat(card.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00C0000000"))).isEqualTo(new byte[] { 0x03, (byte) 0x90, 0x00 });
+	}
+
+	@Test
+	public void testExtendedLengthOnlyIfSupported() throws Exception {
+		// an extended Le, and an internal authenticate with its challenge in extended length, which has a zero byte where a short command has its Lc
+		byte[] extendedLe = ByteArrayHexStringConverter.hexStringToByteArray("00CC7F21000000");
+		byte[] extendedInternalAuthenticate = ByteArrayHexStringConverter.hexStringToByteArray("0088000000000201020000");
+		byte[] internalAuthenticateResponse = { 0x0A, 0x0B, (byte) 0x90, 0x00 };
+
+		SimulatedCard card = new SimulatedCard(new byte[] { (byte) 0x90, 0x00 }, true, 256, new byte[] { 0x01, 0x02, 0x03 }, internalAuthenticateResponse);
+		assertThat(card.transceive(extendedLe)).isEqualTo(new byte[] { 0x01, 0x02, 0x03, (byte) 0x90, 0x00 });
+		assertThat(card.transceive(extendedInternalAuthenticate)).isEqualTo(internalAuthenticateResponse);
+
+		SimulatedCard shortOnly = new SimulatedCard(new byte[] { (byte) 0x90, 0x00 }, false, 256, new byte[] { 0x01, 0x02, 0x03 }, internalAuthenticateResponse);
+		assertThat(shortOnly.transceive(extendedLe)).isEqualTo(SimulatedCard.WRONG_LENGTH);
+		assertThat(shortOnly.transceive(extendedInternalAuthenticate)).isEqualTo(SimulatedCard.WRONG_LENGTH);
+	}
+
+	@Test
+	public void testWhatIsNotACommandApdu() throws Exception {
+		// shorter than a header, or with an Lc which is longer than the data, is answered as by a card, rather than with an exception
+		SimulatedCard card = new SimulatedCard(new byte[] { (byte) 0x90, 0x00 }, true, 256, new byte[] { 0x01, 0x02, 0x03 }, new byte[] { (byte) 0x90, 0x00 });
+
+		assertThat(card.transceive(new byte[] { 0x00, (byte) 0xCC })).isEqualTo(SimulatedCard.WRONG_LENGTH);
+		assertThat(card.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00880000200102"))).isEqualTo(SimulatedCard.WRONG_LENGTH);
+	}
+
 }

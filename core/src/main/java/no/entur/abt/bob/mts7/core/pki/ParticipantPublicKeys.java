@@ -365,7 +365,8 @@ public class ParticipantPublicKeys {
 	 */
 
 	public ParticipantPublicKeys(Map<Long, Issuer> keys, Instant loadedFromSourceAt, Instant loadedLocallyAt) {
-		this.keys = keys;
+		// a copy, which is not changed, so that it is safe to read from several threads whatever the caller does with the map afterwards
+		this.keys = new HashMap<>(keys);
 		this.loadedFromSourceAt = loadedFromSourceAt;
 		this.loadedLocallyAt = Objects.requireNonNull(loadedLocallyAt, "loadedLocallyAt");
 	}

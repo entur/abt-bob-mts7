@@ -85,6 +85,25 @@ public class ParticipantPublicKeysTest {
 	}
 
 	@Test
+	public void testKeysAreACopyOfTheMap() throws Exception {
+		// the keys are shared between threads, so a change to the map which they were made with is not a change to them
+		ParticipantPublicKeys built = ParticipantPublicKeys.newBuilder()
+				.withParticipants(readParticipantMetadata())
+				.build();
+		Map<Long, ParticipantPublicKeys.Issuer> map = new HashMap<>();
+		for (ParticipantPublicKeys.Issuer issuer : built.getIssuers()) {
+			map.put(issuer.getPid(), issuer);
+		}
+		Set<Long> participantIds = new HashSet<>(map.keySet());
+		assertFalse(participantIds.isEmpty());
+
+		ParticipantPublicKeys keys = new ParticipantPublicKeys(map);
+		map.clear();
+
+		assertEquals(participantIds, keys.getParticipantIds());
+	}
+
+	@Test
 	public void testKeyIsCreatedOnce() throws Exception {
 		ParticipantPublicKeys participantPublicKeys = ParticipantPublicKeys.newBuilder()
 				.withParticipants(readParticipantMetadata())

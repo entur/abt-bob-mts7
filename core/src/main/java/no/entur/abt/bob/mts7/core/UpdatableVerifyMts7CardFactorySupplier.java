@@ -473,12 +473,17 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the participants with only what is needed for the issuer keys, one per participant id
+	 * @return the participants with only what is needed for the issuer keys, one per participant id. A null entry is skipped, as when the issuer keys are built
+	 *         (see {@linkplain ParticipantPublicKeys.Builder#build()}).
 	 */
 
 	private static List<ParticipantMetadata> withKeysOnly(List<ParticipantMetadata> participants) {
 		Map<Long, ParticipantMetadata> result = new LinkedHashMap<>();
 		for (ParticipantMetadata participant : participants) {
+			if (participant == null) {
+				LOGGER.warn("Skipping null participant metadata entry");
+				continue;
+			}
 			List<MtbJwkPublic> keys = participant.getMtbPublicKeys() == null ? Collections.<MtbJwkPublic>emptyList() : participant.getMtbPublicKeys();
 			result.put(participant.getPid(),
 					new ParticipantMetadata().pid(participant.getPid()).organisationName(participant.getOrganisationName()).mtbPublicKeys(keys));

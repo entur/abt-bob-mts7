@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
@@ -11,7 +12,8 @@ import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 
 /**
  * A simulated MTS7 card which returns the MTB (for GET DATA and GET NEXT DATA) in responses of at most <code>maximumResponseLength</code> bytes (or Ne, if less), and the rest using response
- * chaining (61xx and GET RESPONSE). A card which does not support extended length rejects a command with an extended Le with 6700 (wrong length).
+ * chaining (61xx and GET RESPONSE). A card which does not support extended length rejects a command in extended length with 6700 (wrong length). This
+ * card answers 6700 to what is not a command APDU too, such as one which is shorter than its header.
  * <p>
  * The commands are recorded, so that a test can check what was sent.
  */
@@ -90,27 +92,33 @@ public class SimulatedCard implements Card {
 	public byte[] transceive(byte[] command) throws IOException {
 		commands.add(command);
 
-		if (isExtendedLength(command) && !extendedLength) {
+		CommandAPDU apdu;
+		try {
+			apdu = new CommandAPDU(command);
+		} catch (IllegalArgumentException e) {
+			// shorter than a header, or with lengths which do not add up
+			return WRONG_LENGTH;
+		}
+		if (apdu.isExtendedLength() && !extendedLength) {
 			return WRONG_LENGTH;
 		}
 
-		int ins = command[1] & 0xFF;
-		switch (ins) {
+		switch (apdu.getINS()) {
 		case 0xA4: // select application
 			return selectApplicationResponse;
 		case 0xCA: // get data
-			if (command.length > 3 && command[2] == 0x00 && command[3] == 0x6E) {
+			if (apdu.getP1() == 0x00 && apdu.getP2() == 0x6E) {
 				// of the application-related data
 				return getApplicationRelatedDataResponse != null ? getApplicationRelatedDataResponse : REFERENCED_DATA_NOT_FOUND;
 			}
 			// of the MTB
 			mtbOffset = 0;
-			return nextMtbPart(command);
+			return nextMtbPart(apdu);
 		case 0xCC: // get next data
 			mtbOffset = 0;
-			return nextMtbPart(command);
+			return nextMtbPart(apdu);
 		case 0xC0: // get response
-			return nextMtbPart(command);
+			return nextMtbPart(apdu);
 		case 0x88: // internal authenticate
 			return internalAuthenticateResponse;
 		default:
@@ -118,8 +126,8 @@ public class SimulatedCard implements Card {
 		}
 	}
 
-	private byte[] nextMtbPart(byte[] command) {
-		int length = Math.min(Math.min(maximumResponseLength, getNe(command)), mtb.length - mtbOffset);
+	private byte[] nextMtbPart(CommandAPDU command) {
+		int length = Math.min(Math.min(maximumResponseLength, command.getNe()), mtb.length - mtbOffset);
 		int remaining = mtb.length - mtbOffset - length;
 
 		byte[] response = new byte[length + 2];
@@ -142,34 +150,6 @@ public class SimulatedCard implements Card {
 
 	public List<byte[]> getCommands() {
 		return commands;
-	}
-
-	/**
-	 * An extended length APDU has a zero byte where a short APDU has its Lc or Le (ISO 7816-4 section 5.1), except for a short Le of 0x00 at the end of the
-	 * command.
-	 *
-	 * @param command command APDU
-	 * @return true if extended length
-	 */
-
-	public static boolean isExtendedLength(byte[] command) {
-		return command.length > 5 && command[4] == 0x00;
-	}
-
-	/**
-	 * The maximum number of bytes expected in the response (Ne) of a command without command data.
-	 *
-	 * @param command command APDU
-	 * @return Ne
-	 */
-
-	public static int getNe(byte[] command) {
-		if (isExtendedLength(command)) {
-			int le = ((command[5] & 0xFF) << 8) | (command[6] & 0xFF);
-			return le == 0 ? 65536 : le;
-		}
-		int le = command[4] & 0xFF;
-		return le == 0 ? 256 : le;
 	}
 
 }

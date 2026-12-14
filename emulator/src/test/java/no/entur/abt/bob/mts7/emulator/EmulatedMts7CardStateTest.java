@@ -550,6 +550,43 @@ public class EmulatedMts7CardStateTest {
 	}
 
 	@Test
+	public void testPartsAreWithinTheLeOfGetResponse() throws Exception {
+		// in parts of 50 bytes, but a GET RESPONSE with an Le of 16 gets 16, and one without Le none, as for any command
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(50))
+				.build();
+		card.transceive(SELECT);
+
+		byte[] first = card.transceive(GET_NEXT_DATA);
+		byte[] sixteen = card.transceive(hexStringToByteArray("00C0000010"));
+		byte[] none = card.transceive(hexStringToByteArray("00C00000"));
+		byte[] fifty = card.transceive(GET_RESPONSE);
+
+		byte[] mtb = card.getResources().getMobileTicketBundle();
+		assertThat(first).hasSize(50 + 2);
+		assertThat(sixteen).hasSize(16 + 2);
+		assertThat(Arrays.copyOf(sixteen, 16)).isEqualTo(Arrays.copyOfRange(mtb, 50, 66));
+		assertThat(none).hasSize(2);
+		assertThat(none[0]).isEqualTo((byte) 0x61);
+		assertThat(fifty).hasSize(50 + 2);
+		assertThat(Arrays.copyOf(fifty, 50)).isEqualTo(Arrays.copyOfRange(mtb, 66, 116));
+	}
+
+	@Test
+	public void testPartsOfCardWhichIgnoresLeAreAsForAnLeOf00() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
+				.withLeIgnored(true)
+				.withGetMobileTicketBundle(mtb -> mtb.inParts(50))
+				.build();
+		card.transceive(SELECT);
+
+		card.transceive(GET_NEXT_DATA);
+		byte[] second = card.transceive(hexStringToByteArray("00C0000010"));
+
+		assertThat(second).hasSize(50 + 2);
+	}
+
+	@Test
 	public void testLostInTheMiddleOfMobileTicketBundleInParts() throws Exception {
 		// with extended length, but in parts of 50 bytes: the card is lost at the second GET RESPONSE which the reader sends
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)

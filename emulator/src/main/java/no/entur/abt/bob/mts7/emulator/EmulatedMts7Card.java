@@ -758,7 +758,6 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 			}
 			if (!isApplication(apdu)) {
 				// what was selected still is
-				// what was selected still is
 				return StatusWords.FILE_NOT_FOUND;
 			}
 			selected = true;
