@@ -10,6 +10,8 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
@@ -91,6 +93,33 @@ public class ExtendedLengthInformationTest {
 		// the first which says counts
 		assertEquals(1026, Mts7ApduExchangesFactory.getMaximumResponseApduLength(success(EmulatedMts7CardResources.tlv(0x6E,
 				hexStringToByteArray("7F660402020100" + "7F66080202010002020402" + "7F66080202010002020102")))));
+	}
+
+	@Test
+	public void testSameLengthAsTheEnricher() throws Exception {
+		// the reader and the backend read the same length from a card which has more than one: the first
+		String aid = "4F10A0000007810101000A0000175F96B61D";
+		String shortLengths = "7F66080202010502020102";
+		String extendedLengths = "7F66080202040502020402";
+		String commandLengthOnly = "7F660402020100";
+
+		String[] responses = { tlv("64", tlv("6E", aid + shortLengths + extendedLengths)), tlv("64", tlv("6E", aid + commandLengthOnly + extendedLengths)),
+				tlv("64", tlv("6E", aid + shortLengths) + tlv("6E", aid + extendedLengths)), tlv("6E", aid) + tlv("6E", aid + extendedLengths),
+				"FFFF" + tlv("64", tlv("6E", aid + extendedLengths + shortLengths)), tlv("64", tlv("6E", aid)) };
+		int[] expected = { 0x0102, 0x0402, 0x0102, 0x0402, 0x0402, -1 };
+
+		for (int i = 0; i < responses.length; i++) {
+			byte[] response = hexStringToByteArray(responses[i] + "9000");
+			Mts7Card card = new Mts7Card();
+			new Mts7CardEnricher().enrichSelectApplicationResponseApdu(card, response);
+
+			assertEquals(expected[i], Mts7ApduExchangesFactory.getMaximumResponseApduLength(response), responses[i]);
+			assertEquals(expected[i], card.getMaximumResponseApduLength(), responses[i]);
+		}
+	}
+
+	private static String tlv(String tag, String value) {
+		return tag + String.format("%02X", value.length() / 2) + value;
 	}
 
 	@Test

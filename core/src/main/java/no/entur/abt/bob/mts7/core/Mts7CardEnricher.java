@@ -334,6 +334,12 @@ public class Mts7CardEnricher {
 		} while (true);
 	}
 
+	/**
+	 * Parse the extended length information (7F66): the maximum length of a command APDU, and then of a response APDU, each an integer (02). Of a card which
+	 * has more than one, each length is taken from the first which has it, as the reader does when it decides whether to send an extended Le (see
+	 * <code>Mts7ApduExchangesFactory</code> in <code>simple-reader</code>).
+	 */
+
 	private void parseExtendedLengthInformation(Mts7Card card, LenientTlvPullParser payloadParser) {
 		int index = 0;
 		do {
@@ -345,9 +351,9 @@ public class Mts7CardEnricher {
 				// -1 if empty, or larger than an int
 				int value = payloadParser.getPayloadAsUnsignedInt();
 				if (value != -1) {
-					if (index == 0) {
+					if (index == 0 && !card.hasMaximumCommandApduLength()) {
 						card.setMaximumCommandApduLength(value);
-					} else if (index == 1) {
+					} else if (index == 1 && !card.hasMaximumResponseApduLength()) {
 						card.setMaximumResponseApduLength(value);
 					}
 				}

@@ -1,6 +1,7 @@
 package no.entur.abt.bob.mts7.test.record;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -54,12 +55,15 @@ public class CardPlayback implements Card {
 			}
 
 			if (!ignoreDuration) {
-				long duration = cardInvocation.getDuration();
+				// not negative, as in a recording which was written by hand
+				long duration = Math.max(0, cardInvocation.getDuration());
 				try {
 					Thread.sleep(duration / 1000_000, (int) (duration % 1000_000));
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
-					throw new RuntimeException();
+					InterruptedIOException interrupted = new InterruptedIOException("Interrupted while playing back the recording");
+					interrupted.initCause(e);
+					throw interrupted;
 				}
 			}
 			TransceiveInvocation transceiveInvocation = (TransceiveInvocation) cardInvocation;

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
@@ -626,6 +627,39 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		assertThrows(UnexpectedCardResponseException.class, () -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
 		processor.close();
+	}
+
+	@Test
+	public void testSelectApplicationResponseFromThePlatformWithoutStatusWordIsCardProblem() throws Exception {
+		// The platform has selected the application, and passes the response on. One which is shorter than a status word came from the card, which then has
+		// not selected the application, as when the reader selects it itself.
+		for (byte[] response : new byte[][] { {}, { (byte) 0x90 } }) {
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+			UnableToSelectApplicationException e = assertThrows(UnableToSelectApplicationException.class,
+					() -> new Mts7ApduExchangesFactory(new SecureRandom()).createCard(card, response));
+
+			assertArrayEquals(SELECT_BOB_COMMAND, e.getCommand());
+			assertArrayEquals(response, e.getResponse());
+			// not selected again
+			assertThat(card).hasReceivedCommands(0);
+		}
+	}
+
+	@Test
+	public void testSelectApplicationResponseFromThePlatformWithoutStatusWordIsCardProblemWithProcessor() throws Exception {
+		for (byte[] response : new byte[][] { {}, { (byte) 0x90 } }) {
+			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+			Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+
+			UnableToSelectApplicationException e = assertThrows(UnableToSelectApplicationException.class,
+					() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, response));
+			processor.close();
+
+			assertArrayEquals(SELECT_BOB_COMMAND, e.getCommand());
+			assertArrayEquals(response, e.getResponse());
+			assertThat(card).hasReceivedCommands(0);
+		}
 	}
 
 	// a card which returns its select application response and its signature in parts of 16 bytes, as every response may be (MTS7 section 2.1)

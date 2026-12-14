@@ -205,10 +205,13 @@ public class Mts7ApduExchangesFactory {
 	protected byte[] handleSelectApplication(byte[] selectApplicationResponse, DefaultMts7Exchange card) throws IOException, Mts7Exception {
 		byte[] selectApplication = SELECT_BOB_COMMAND.clone();
 		if (selectApplicationResponse != null) {
-			checkResponse(selectApplication, selectApplicationResponse);
+			// recorded, and then checked, as a response which is received here is
 			card.add(selectApplication, selectApplicationResponse);
 		}
 		try {
+			if (selectApplicationResponse != null) {
+				checkResponse(selectApplication, selectApplicationResponse);
+			}
 			// File Management Data, if the card returns it, possibly in parts (MTS7 section 2.1)
 			return transceiveAll(card, selectApplication, selectApplicationResponse, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 		} catch (UnexpectedCardResponseException e) {

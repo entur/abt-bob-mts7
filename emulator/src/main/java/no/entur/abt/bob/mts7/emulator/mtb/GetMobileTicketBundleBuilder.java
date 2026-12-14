@@ -157,7 +157,7 @@ public class GetMobileTicketBundleBuilder {
 			// in parts, if that is chosen too, before the card is lost: it is lost at a GET RESPONSE which the reader sends
 			GetMobileTicketBundle valid = new ValidGetMobileTicketBundle(resources);
 			if (partLength != null) {
-				valid = new InPartsGetMobileTicketBundle(valid, partLength, resources.isRemainingLength());
+				valid = new InPartsGetMobileTicketBundle(valid, partLength, resources);
 			}
 			return new LostInTheMiddleGetMobileTicketBundle(valid, lostAt);
 		};
@@ -248,12 +248,12 @@ public class GetMobileTicketBundleBuilder {
 		if (later != null) {
 			GetMobileTicketBundle laterChosen = new ValidGetMobileTicketBundle(resources, later);
 			if (partLength != null && !inParts) {
-				laterChosen = new InPartsGetMobileTicketBundle(laterChosen, partLength, resources.isRemainingLength());
+				laterChosen = new InPartsGetMobileTicketBundle(laterChosen, partLength, resources);
 			}
 			chosen = new ChangingGetMobileTicketBundle(chosen, laterChosen);
 		}
 		if (inParts) {
-			chosen = new InPartsGetMobileTicketBundle(chosen, partLength, resources.isRemainingLength());
+			chosen = new InPartsGetMobileTicketBundle(chosen, partLength, resources);
 		}
 		return chosen;
 	}

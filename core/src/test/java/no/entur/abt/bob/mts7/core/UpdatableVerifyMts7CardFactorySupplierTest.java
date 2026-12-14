@@ -92,6 +92,31 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	}
 
 	@Test
+	public void testNullParticipantIsSkipped() throws Exception {
+		// as when the issuer keys are built: the rest of the set is used
+		ECKey key = key("ten:1");
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+
+		supplier.update(Arrays.asList((ParticipantMetadata) null, participant(10, "Ten", key)));
+
+		assertEquals(Collections.singleton(10L), supplier.getParticipantPublicKeys().getParticipantIds());
+		assertTrue(verifies(supplier, 10, key));
+	}
+
+	@Test
+	public void testSetWithANullParticipantOnlyIsRefusedAndTheKeysInUseAreKept() {
+		// a set without keys, as documented, rather than a set which could not be read
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"))));
+		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
+
+		assertThrows(IllegalArgumentException.class, () -> supplier.update(Collections.singletonList((ParticipantMetadata) null)));
+
+		assertSame(factory, supplier.getVerifyMts7CardFactory());
+		assertEquals(Collections.singleton(10L), supplier.getParticipantPublicKeys().getParticipantIds());
+	}
+
+	@Test
 	public void testSetWithoutKeysIsRefusedAndTheKeysInUseAreKept() {
 		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
 		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"))));
