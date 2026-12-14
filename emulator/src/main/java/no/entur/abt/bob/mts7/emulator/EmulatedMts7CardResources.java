@@ -430,7 +430,8 @@ public class EmulatedMts7CardResources {
 		 * </ul>
 		 * In the rest it is as the default card: it says how many bytes of the MTB are left (61xx), and its application-related data has the lifecycle
 		 * status 00 before the extended length information, as the card on the reader did, and its certificate is encoded as by default. It sets these too,
-		 * which {@linkplain #asFidesmoCard()} sets otherwise, so whichever of the two comes last counts.
+		 * which {@linkplain #asFidesmoCard()} sets otherwise, so whichever of the two comes last counts. Call it first, because it sets these options even
+		 * when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
 		 * {@linkplain EmulatedMts7Card}). The key pair, the certificate and the serial are still those of the emulated card.
@@ -513,19 +514,20 @@ public class EmulatedMts7CardResources {
 		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
 		 * <ul>
 		 * <li>It does not support extended length: a command in extended length is answered with 6700, also SELECT before the application is selected, as
-		 * {@linkplain #withExtendedLength(boolean)} of false. It returns at most 254 bytes of the MTB in a response, and the rest with response chaining, as
-		 * {@linkplain #withMaximumResponseLength(int)} of 254, so that a response with its status word is within the 256 bytes which the card says (below).
-		 * The card on the reader had an MTB of 232 bytes, which it returned whole, so what it does with a longer one is not known.</li>
+		 * {@linkplain #withExtendedLength(boolean)} of false. So it returns at most 256 bytes of data in a response, and the rest with response chaining, as
+		 * {@linkplain #withMaximumResponseLength(int)} of 256. The card on the reader had an MTB of 232 bytes, which it returned whole, so how it returns a
+		 * longer one is not known: here as much as Le asks for, as it did with a part.</li>
 		 * <li>It returns no more of the MTB than Le asks for, as the default card does, but when there is more, it answers 61 00, whatever is left, as
 		 * {@linkplain #withRemainingLength(boolean)} of false. To a command without Le, it returns none of the MTB, and 61 00.</li>
 		 * <li>Its application-related data says that it is operational (lifecycle status 05, {@linkplain #withLifecycleStatus(Integer)}), that a command and
 		 * a response are at most 256 bytes ({@linkplain #withExtendedLengthInformation(int, int)}), and has the lifecycle status last
-		 * ({@linkplain #withLifecycleStatusLast(boolean)}). The signature of an RSA key is 256 bytes, which is returned whole, in a response which is longer
-		 * than that.</li>
+		 * ({@linkplain #withLifecycleStatusLast(boolean)}). Both 256 seem to count bytes of data, and not the whole APDU, as a command in short length can be
+		 * 261 bytes: a response of 256 bytes of data, of the MTB or the signature of an RSA key, is 258 bytes with its status word.</li>
 		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
 		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
 		 * </ul>
-		 * It sets what {@linkplain #asSamtrafikenCard()} sets, too, so whichever of the two comes last counts.
+		 * It sets what {@linkplain #asSamtrafikenCard()} sets, too, so whichever of the two comes last counts. Call it first, because it sets these options
+		 * even when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
 		 * reader answered some of it otherwise: SELECT of a longer start of the application identifier, up to the whole of it, selected the application, and
@@ -538,8 +540,7 @@ public class EmulatedMts7CardResources {
 
 		public Builder asFidesmoCard() {
 			this.extendedLength = false;
-			// a response with its status word within the 256 bytes which the card says
-			this.maximumResponseLength = 254;
+			this.maximumResponseLength = 256;
 			this.leIgnored = false;
 			this.remainingLength = false;
 			this.lifecycleStatus = 0x05;

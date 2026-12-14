@@ -416,7 +416,7 @@ public class FidesmoEmulatedMts7CardTest {
 
 	@Test
 	public void testGetNextDataOfALongerMobileTicketBundle() throws Exception {
-		// 254 bytes and 61 00, so that the response is within the 256 bytes which the card says
+		// 256 bytes and 61 00, as much as Le asks for
 		EmulatedMts7Card longer = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(36, "h2"))
 				.withNotBefore("20230616T110236Z")
 				.withExpires("20301231T235959Z")
@@ -428,8 +428,8 @@ public class FidesmoEmulatedMts7CardTest {
 		byte[] response = longer.transceive(GET_NEXT_DATA);
 
 		assertThat(longerMtb).hasSize(275);
-		assertThat(response).hasSize(254 + 2);
-		assertThat(response).startsWith(Arrays.copyOf(longerMtb, 254));
+		assertThat(response).hasSize(256 + 2);
+		assertThat(response).startsWith(Arrays.copyOf(longerMtb, 256));
 		assertThat(response).endsWith(MORE);
 	}
 
@@ -446,8 +446,8 @@ public class FidesmoEmulatedMts7CardTest {
 
 		byte[] response = longer.transceive(GET_RESPONSE);
 
-		assertThat(response).hasSize(21 + 2);
-		assertThat(response).startsWith(Arrays.copyOfRange(longerMtb, 254, 275));
+		assertThat(response).hasSize(19 + 2);
+		assertThat(response).startsWith(Arrays.copyOfRange(longerMtb, 256, 275));
 		assertThat(response).endsWith(SUCCESS);
 	}
 
