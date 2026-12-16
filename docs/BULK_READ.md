@@ -59,7 +59,7 @@ What the default costs is one command which a card with a short MTB answers with
 
 ## Verified on a real card
 
-`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on two of the cards, each in one message:
+`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on three of the cards, each in one message:
 
 | Card | Command | Answer |
 | --- | --- | --- |
@@ -69,12 +69,15 @@ What the default costs is one command which a card with a short MTB answers with
 | Samtrafiken (participant 10, MTB of 258 bytes) | GET NEXT DATA | `6102`, 256 bytes |
 | | GET RESPONSE (needed) | `9000`, 2 bytes |
 | | INTERNAL AUTHENTICATE | `9000`, 64 bytes |
+| Fidesmo (participant 36, MTB of 232 bytes; not the card of the recording: its serial is `000114A55E1EBC`) | GET NEXT DATA | `9000`, 232 bytes |
+| | GET RESPONSE (speculative) | `6D00`, nothing left |
+| | INTERNAL AUTHENTICATE | `9000`, 64 bytes |
 
-So the Norway prototype 1 card does not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE, and the Samtrafiken card returns the rest of its MTB to the GET RESPONSE, which is therefore not speculative there. For both, the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time (SELECT, GET NEXT DATA, GET RESPONSE only for the Samtrafiken card, INTERNAL AUTHENTICATE).
+So the Norway prototype 1 card and the Fidesmo card do not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE, and the Samtrafiken card returns the rest of its MTB to the GET RESPONSE, which is therefore not speculative there. For all three, the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time (SELECT, GET NEXT DATA, GET RESPONSE only for the Samtrafiken card, INTERNAL AUTHENTICATE).
 
-With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
+With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages), the Fidesmo card 205 ms and 294 ms (two messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
 
-The card of Fidesmo was not on the reader, so the speculative GET RESPONSE before INTERNAL AUTHENTICATE is not tried on it. The test reads whichever card is on the reader.
+The test reads whichever card is on the reader. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
 
 The Samtrafiken card often fails to power up the first time it is connected with (`pcscd` logs "Card absent or mute", and `connect()` fails with `SCARD_E_PROTO_MISMATCH`), so `ExternalReaderCardFactory` tries the connection again, once a second, until its timeout.
 
