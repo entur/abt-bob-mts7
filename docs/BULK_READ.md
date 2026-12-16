@@ -24,13 +24,48 @@ INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00
 
 - **Short length.** The cards seen so far say that their responses are at most 256 or 258 bytes (see [the `7F66` table](READER_COMMANDS.md#the-extended-length-information-7f66)), so an extended Le gets nothing more than a short one, and a card which says 256 rejects it, which costs a message here. The reader still uses an extended Le where `Mts7ApduExchangesFactory` does: if the exchange says that the reader supports extended length and the select application response says that responses can be longer than 258 bytes.
 - **A speculative GET RESPONSE.** The MTBs of the cards seen so far are 232 to 259 bytes, which is on both sides of the 256 bytes of a response to a short Le. A card with an MTB of up to 256 bytes returns it to GET NEXT DATA; a card with more says `61xx`, and the rest comes with GET RESPONSE. Sending one GET RESPONSE after GET NEXT DATA in every message means that one message is enough for both, and for any MTB of up to 512 bytes. The reader only asks for its response if the card said that there was more: the sequential factory never asks for it for a card whose MTB came in one response, so it is not among the exchanges.
-- **INTERNAL AUTHENTICATE last, after the MTB.** As in the sequential read, and `Mts7ApduPayloadsFactory` takes the last exchange to be the authentication.
+- **INTERNAL AUTHENTICATE last, after the MTB.** As in the sequential read, and `Mts7ApduPayloadsFactory` takes the last exchange to be the authentication. It can also be sent first, which is optimistic (see [INTERNAL AUTHENTICATE first](#internal-authenticate-first)).
 
 ### What each accept list is for
 
 - GET NEXT DATA is followed by a GET RESPONSE, so it lets the message go on with `61XX` as well as `9000`. Any other status, such as `6A88` because the MTB was returned already, stops the message, so the card is **not asked to sign** when the read is bound to fail.
 - The last GET RESPONSE lets the message go on after `9000`, which is the end of an MTB in two responses, and after the statuses which the cards seen so far answered when they had nothing left: `6883` (the Norway prototype 1 card), `6D00` (the card of Fidesmo), `6F00` (the emulated card, from the first card which was probed). It does **not** let it go on after `61XX`: INTERNAL AUTHENTICATE would cut off what the card has left of the MTB. With more than one speculative GET RESPONSE, the ones before the last also accept `61XX`. A status which is not on that list is a card which has not been seen, and costs one more message, never a wrong read.
 - INTERNAL AUTHENTICATE has no accept list: nothing is sent after it.
+
+### INTERNAL AUTHENTICATE first
+
+`new Mts7BulkApduExchangesFactory(random, speculativeGetResponses, true)` sends INTERNAL AUTHENTICATE before the MTB, right after SELECT and GET DATA `6E`, which it needs:
+
+```
+INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00   no accept list
+GET NEXT DATA         00 CC 7F 21 00                  accept 61XX
+GET RESPONSE          00 C0 00 00 00                  (speculative; accept 61XX if another GET RESPONSE follows)
+```
+
+**The exchanges are not in that order.** The plan is replayed through `Mts7ApduExchangesFactory`, which asks for the commands in its own order, GET NEXT DATA, GET RESPONSE, and INTERNAL AUTHENTICATE last. Each response is kept until it asks for the command, so the exchanges are in that order, and are the same as when the card is read one command at a time. `Mts7ApduPayloadsFactory` has what it needs, and the order on the wire is a thing between the factory and the transport.
+
+What it is for. Nothing which comes after INTERNAL AUTHENTICATE can cut off what the card has left to return, as nothing comes after it which is not the MTB, so what held the message back is gone:
+
+- A GET RESPONSE is sent only if the command before it said that there is more (`61XX`). A card which returns all of its MTB to GET NEXT DATA (Fidesmo, Norway prototype 1) is not sent a GET RESPONSE it answers with an error, which the default sends to every card. The messages are the same: one for each card seen so far.
+- A status of a GET RESPONSE which has not been seen costs no more message. By default INTERNAL AUTHENTICATE is held back by it, and goes in the next.
+- An MTB in more responses than there are GET RESPONSE commands in the message takes one more message with the GET RESPONSE which was not planned and nothing else, where the default sends it with INTERNAL AUTHENTICATE. A card which rejects an extended Le after saying that it supports it takes two messages and not three.
+- More speculative GET RESPONSE commands cost the card nothing for a card with a short MTB, as each is sent only if the one before it said that there is more.
+
+What it costs, and assumes.
+
+- It **assumes that the card returns its MTB after it has signed**. The default does not: the card is asked to sign last, as when it is read one command at a time. The emulated cards return their MTB after signing, but this has not been tried on a real card yet (see [below](#verified-on-a-real-card)).
+- The card is asked to sign **before it is known that it returns its MTB**, so a card which does not (GET NEXT DATA rejected, such as with `6A88`) has its signature counter used for nothing. By default the message stops at GET NEXT DATA, and the card is not asked to sign.
+- If the assumption does not hold, or the read fails for another reason after the card has signed, the card is **read again from SELECT, one command to a message, with INTERNAL AUTHENTICATE last**, as when [the plan diverges](#when-the-plan-does-not-hold): a card which does not return its MTB after signing is read, and takes three messages more (and one more signature). If that read fails too, its exception is the one which is thrown, as when the card is read one command at a time, with the first as suppressed. A transport error is not read again.
+
+| What happened | By default | INTERNAL AUTHENTICATE first |
+| --- | --- | --- |
+| MTB in three responses (parts of 100 bytes for 242), one GET RESPONSE in the message | 2: `[GET NEXT DATA, GET RESPONSE, INTERNAL AUTHENTICATE]` stops, then `[GET RESPONSE, INTERNAL AUTHENTICATE]` | 2: `[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]`, then `[GET RESPONSE]` |
+| `6Cxx` | 2 | 2: the message stops at the `6Cxx`, then `[GET NEXT DATA, GET RESPONSE]`, with the Le which the card asked for |
+| `6700` to an extended Le | 3 | 2 |
+| GET NEXT DATA is rejected, such as with `6A88` | 1, and the card was not asked to sign | 1, the card signed, and it is read again from SELECT: 2 more messages if the card rejects it again (then the exception), 3 if it returns its MTB this time |
+| The transport does not stop at a status word, and the MTB is in more responses | The card has been sent INTERNAL AUTHENTICATE with more to return, and is read again from SELECT: 6 | 2: nothing was sent which cuts off the MTB |
+
+Each is a test in `Mts7BulkApduExchangesFactoryTest`, with the emulated cards, and a card which does not return its MTB after signing is a wrapper which answers `6A88` to GET NEXT DATA after INTERNAL AUTHENTICATE.
 
 ### What it takes
 
@@ -53,7 +88,7 @@ Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken, Norw
 | One message, which stops at `61XX` (no speculative GET RESPONSE: `new Mts7BulkApduExchangesFactory(random, 0)`) | 2 | 1 | nothing is sent which is not needed |
 | **One speculative GET RESPONSE (the default)** | **1** | **1** | a card with an MTB of up to 256 bytes is sent one command which it answers with an error |
 | Two speculative GET RESPONSE | 1 | 1 | also covers MTBs of up to 768 bytes, none of which has been seen; one more such command to every card |
-| INTERNAL AUTHENTICATE before the MTB, so that what comes after the MTB cannot do any harm | 1 | 1 | not done: `Mts7ApduPayloadsFactory` rejects exchanges whose last command is not INTERNAL AUTHENTICATE, so the exchanges would have to be put in another order than the one in which the commands were sent |
+| INTERNAL AUTHENTICATE before the MTB, so that what comes after the MTB cannot do any harm | 1 | 1 | optional, not the default ([INTERNAL AUTHENTICATE first](#internal-authenticate-first)): it assumes that the card returns its MTB after it has signed, and asks it to sign before it is known that it returns it. `Mts7ApduPayloadsFactory` rejects exchanges whose last command is not INTERNAL AUTHENTICATE, so the exchanges are put in the order in which the factory asks for the commands, and not in the one in which they were sent |
 
 What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side, where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, so either of the two strategies in the middle takes an extra message for some of them.
 
@@ -77,7 +112,7 @@ So the Norway prototype 1 card and the Fidesmo card do not mind a GET RESPONSE w
 
 With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages), the Fidesmo card 205 ms and 294 ms (two messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
 
-The test reads whichever card is on the reader. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
+The test reads whichever card is on the reader. `-Dmts7.bulk.internalAuthenticateFirst=true` makes the bulk read send INTERNAL AUTHENTICATE first: **that has not been tried on a card yet**, so it is not known whether the cards return their MTB after signing. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
 
 The Samtrafiken card often fails to power up the first time it is connected with (`pcscd` logs "Card absent or mute", and `connect()` fails with `SCARD_E_PROTO_MISMATCH`), so `ExternalReaderCardFactory` tries the connection again, once a second, until its timeout.
 

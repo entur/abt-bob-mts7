@@ -5,6 +5,7 @@ import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.toHexSt
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.security.SecureRandom;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -26,11 +27,15 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
  *
  * <pre>
  * mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100
+ * mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.internalAuthenticateFirst=true
  * </pre>
  *
  * The commands go to the card as they are, with the responses as the card sent them (see {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}),
  * so that a speculative GET RESPONSE is seen for what it is. The system property <code>mts7.bulk.messageDelay</code> is how many milliseconds each message
- * takes (default 0). The card signs twice (the signature counter goes up by two).
+ * takes (default 0). With <code>mts7.bulk.internalAuthenticateFirst=true</code> the bulk read sends INTERNAL AUTHENTICATE before the MTB, which assumes that
+ * the card returns its MTB after it has signed: the test fails on the number of messages if it does not, and the card is read the other way (see
+ * {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(java.util.Random, int, boolean)}). The card signs twice (the signature counter goes
+ * up by two), or by three if it is.
  */
 
 public class BulkCardReadingIntegrationTest {
@@ -52,6 +57,7 @@ public class BulkCardReadingIntegrationTest {
 	@Test
 	public void testReadCardInBulkAndOneCommandAtATime() throws Exception {
 		long messageDelay = Long.getLong("mts7.bulk.messageDelay", 0L);
+		boolean internalAuthenticateFirst = Boolean.getBoolean("mts7.bulk.internalAuthenticateFirst");
 
 		try (ExternalReaderCard externalReaderCard = new ExternalReaderCardFactory().createRecordingCard(300000)) {
 			// the card, with what it is sent and what it answers
@@ -72,9 +78,10 @@ public class BulkCardReadingIntegrationTest {
 				return Mts7BulkExchange.over(card).transceive(instructions);
 			};
 
-			System.out.println("bulk:");
+			System.out.println("bulk" + (internalAuthenticateFirst ? ", with INTERNAL AUTHENTICATE first" : "") + ":");
 			long start = System.currentTimeMillis();
-			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory().createCard(bulk, select);
+			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory(new SecureRandom(), Mts7BulkApduExchangesFactory.DEFAULT_SPECULATIVE_GET_RESPONSES,
+					internalAuthenticateFirst).createCard(bulk, select);
 			long bulkMilliseconds = System.currentTimeMillis() - start;
 
 			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory().create(bulkExchanges);
