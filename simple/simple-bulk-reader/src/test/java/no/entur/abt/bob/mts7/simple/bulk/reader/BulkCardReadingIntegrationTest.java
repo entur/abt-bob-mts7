@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.toHexString;
@@ -15,9 +15,6 @@ import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
-import no.entur.abt.bob.mts7.simple.reader.Mts7BulkApduExchangesFactory;
-import no.entur.abt.bob.mts7.simple.reader.Mts7BulkInternalAuthenticateFirstApduExchangesFactory;
-import no.entur.abt.bob.mts7.simple.reader.Mts7BulkExchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.ExternalReaderCard;
 import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
@@ -27,8 +24,8 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
  * command at a time, for the same card, and compare:
  *
  * <pre>
- * mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100
- * mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.internalAuthenticateFirst=true
+ * mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100
+ * mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.internalAuthenticateFirst=true
  * </pre>
  *
  * The commands go to the card as they are, with the responses as the card sent them (see {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}),

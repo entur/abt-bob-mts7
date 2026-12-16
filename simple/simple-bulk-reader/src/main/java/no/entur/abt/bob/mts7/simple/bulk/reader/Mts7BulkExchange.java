@@ -1,8 +1,10 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+
+import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
  * Sends commands to a card in bulk: a message with several commands, for a transport where each message takes a while (such as MQTT, from a reader which is

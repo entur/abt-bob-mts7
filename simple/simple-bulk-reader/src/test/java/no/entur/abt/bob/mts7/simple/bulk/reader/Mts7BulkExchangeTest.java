@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.toHexString;
@@ -14,6 +14,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
  * What a message means, as the side which holds the card does it (see {@linkplain Mts7BulkExchange}).

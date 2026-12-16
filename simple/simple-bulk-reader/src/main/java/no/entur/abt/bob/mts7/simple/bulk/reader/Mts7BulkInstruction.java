@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import java.util.ArrayList;
 import java.util.Arrays;

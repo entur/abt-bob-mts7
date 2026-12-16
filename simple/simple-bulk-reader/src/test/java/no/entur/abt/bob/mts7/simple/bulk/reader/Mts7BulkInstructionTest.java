@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,11 +1,11 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_APPLICATION_RELATED_DATA_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_NEXT_DATA_SHORT_LENGTH_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_RESPONSE_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_RESPONSE_SHORT_LENGTH_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.SELECT_BOB_COMMAND;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_APPLICATION_RELATED_DATA;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA_SHORT_LENGTH;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE_SHORT_LENGTH;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.SELECT_BOB;
 
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -17,6 +17,8 @@ import java.util.Random;
 
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
+import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
  * Reads a card like {@linkplain Mts7ApduExchangesFactory}, and gets the same exchanges, but sends the commands in as few messages as it can (see
@@ -157,7 +159,7 @@ public class Mts7BulkApduExchangesFactory {
 
 	// SELECT is to be sent (no response), or has been, and was answered with success: its response is complete, and the read can be planned
 	private static boolean isComplete(byte[] selectApplicationResponse) {
-		return selectApplicationResponse == null || Mts7ApduExchangesFactory.isSuccess(selectApplicationResponse);
+		return selectApplicationResponse == null || Sequential.isSuccessful(selectApplicationResponse);
 	}
 
 	/**
@@ -170,16 +172,16 @@ public class Mts7BulkApduExchangesFactory {
 
 		byte[] applicationRelatedData = selectApplicationResponse;
 		if (selectApplicationResponse == null) {
-			plan.add(new Planned(SELECT_BOB_COMMAND, false, SUCCESS));
+			plan.add(new Planned(SELECT_BOB, false, SUCCESS));
 			// not known, but there for all the cards seen so far
 			applicationRelatedData = null;
-		} else if (!Mts7ApduExchangesFactory.hasApplicationRelatedData(selectApplicationResponse)) {
-			plan.add(new Planned(GET_APPLICATION_RELATED_DATA_COMMAND, false, SUCCESS));
+		} else if (!Sequential.hasApplicationRelatedDataIn(selectApplicationResponse)) {
+			plan.add(new Planned(GET_APPLICATION_RELATED_DATA, false, SUCCESS));
 			// what it says about the length is not known until it is sent
 			applicationRelatedData = null;
 		}
 
-		boolean extendedLength = Mts7ApduExchangesFactory.useExtendedLength(new ReaderOnly(bulkExchange), applicationRelatedData);
+		boolean extendedLength = Sequential.useExtendedLengthFor(new ReaderOnly(bulkExchange), applicationRelatedData);
 
 		addReadCommands(plan, extendedLength, internalAuthenticate);
 		return plan;
@@ -212,11 +214,11 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		plan.add(new Planned(extendedLength ? GET_NEXT_DATA_COMMAND : GET_NEXT_DATA_SHORT_LENGTH_COMMAND, false,
+		plan.add(new Planned(extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH, false,
 				speculativeGetResponses == 0 ? SUCCESS : SUCCESS_OR_MORE));
 		for (int i = 0; i < speculativeGetResponses; i++) {
 			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(extendedLength ? GET_RESPONSE_COMMAND : GET_RESPONSE_SHORT_LENGTH_COMMAND, true, last ? NOTHING_LEFT : NOTHING_LEFT_OR_MORE));
+			plan.add(new Planned(extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH, true, last ? NOTHING_LEFT : NOTHING_LEFT_OR_MORE));
 		}
 		plan.add(new Planned(internalAuthenticate, false));
 	}
@@ -373,7 +375,7 @@ public class Mts7BulkApduExchangesFactory {
 		// the GET RESPONSE which the sequential factory sends for each part of a response, with the Le which it starts with or the short one which it goes on with
 		// if the card rejects the extended one. Not one with the Le which a card asked for (6Cxx), which is for that part only
 		private static boolean isGetResponse(byte[] command) {
-			return Arrays.equals(command, GET_RESPONSE_COMMAND) || Arrays.equals(command, GET_RESPONSE_SHORT_LENGTH_COMMAND);
+			return Arrays.equals(command, GET_RESPONSE) || Arrays.equals(command, GET_RESPONSE_SHORT_LENGTH);
 		}
 
 		// the commands from the planned one, in one message

@@ -1,9 +1,9 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_NEXT_DATA_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_NEXT_DATA_SHORT_LENGTH_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_RESPONSE_COMMAND;
-import static no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory.GET_RESPONSE_SHORT_LENGTH_COMMAND;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA_SHORT_LENGTH;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE;
+import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE_SHORT_LENGTH;
 
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -85,12 +85,12 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 
 	@Override
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		Planned getNextData = new Planned(extendedLength ? GET_NEXT_DATA_COMMAND : GET_NEXT_DATA_SHORT_LENGTH_COMMAND, false,
+		Planned getNextData = new Planned(extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH, false,
 				speculativeGetResponses == 0 ? SUCCESS : MORE);
 		plan.add(getNextData);
 		for (int i = 0; i < speculativeGetResponses; i++) {
 			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(extendedLength ? GET_RESPONSE_COMMAND : GET_RESPONSE_SHORT_LENGTH_COMMAND, true, last ? new String[0] : MORE));
+			plan.add(new Planned(extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH, true, last ? new String[0] : MORE));
 		}
 		Planned internalAuthenticateCommand = new Planned(internalAuthenticate, false);
 		// the sequential factory asks for it last, and gets the response which was sent with the first message

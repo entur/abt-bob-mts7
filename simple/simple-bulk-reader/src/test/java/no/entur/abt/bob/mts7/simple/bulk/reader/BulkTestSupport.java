@@ -1,4 +1,4 @@
-package no.entur.abt.bob.mts7.simple.reader;
+package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import static no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter.hexStringToByteArray;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +24,8 @@ import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
+import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
  * The cards which are known (the emulated ones, which answer as the real ones did), and what is needed to read them in as few messages as possible and compare

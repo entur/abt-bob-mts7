@@ -1,6 +1,6 @@
 # Reading a card in bulk
 
-`Mts7BulkApduExchangesFactory` in `simple-reader` reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send. `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it, sends INTERNAL AUTHENTICATE first (see [below](#internal-authenticate-first)). This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
+`Mts7BulkApduExchangesFactory` in `simple-bulk-reader` (which brings `simple-reader`) reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send. `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it, sends INTERNAL AUTHENTICATE first (see [below](#internal-authenticate-first)). This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
 
 ## What a message is
 
@@ -98,7 +98,7 @@ What the default costs is one command which a card with a short MTB answers with
 
 ## Verified on a real card
 
-`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on three of the cards, each in one message:
+`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on three of the cards, each in one message:
 
 | Card | Command | Answer |
 | --- | --- | --- |
