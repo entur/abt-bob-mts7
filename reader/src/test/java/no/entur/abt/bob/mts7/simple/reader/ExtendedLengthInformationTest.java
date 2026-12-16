@@ -15,6 +15,7 @@ import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
+import no.entur.abt.bob.mts7.test.record.RecordedResponses;
 
 /**
  * The reader asks for the MTB with an extended Le only if both the reader and the card say that they support extended length: the card in the extended length
@@ -198,8 +199,9 @@ public class ExtendedLengthInformationTest {
 		return success(EmulatedMts7CardResources.tlv(0x64, EmulatedMts7CardResources.tlv(0x6E, extendedLengthInformation)));
 	}
 
+	// the whole response, also if the card returned it in parts (61xx and GET RESPONSE)
 	private static byte[] getSelectApplicationResponse(String recordingPath) throws Exception {
-		return new CardRecordingFactory().read(recordingPath).getTransceiveInvocations().get(0).getResponse();
+		return RecordedResponses.completeExchanges(new CardRecordingFactory().read(recordingPath)).get(0).getResponse();
 	}
 
 	private static byte[] success(byte[] data) {

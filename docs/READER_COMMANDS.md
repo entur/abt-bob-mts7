@@ -27,7 +27,7 @@ Extended length is optional, for the card (MTS7 3.1.4) and for the reader: on An
 
 Otherwise a short Le takes as many round trips as an extended Le, or fewer:
 
-- A card which says that its responses are at most 256 bytes, as a Fidesmo or an Norway prototype 1 card does, rejects an extended Le with `67 00`, which costs a round trip.
+- A card which says that its responses are at most 256 bytes, as a Fidesmo or a Norway prototype 1 card does, rejects an extended Le with `67 00`, which costs a round trip.
 - A card which says that they are at most 258 bytes, as the card of Samtrafiken does, accepts an extended Le, but returns no more to it than to a short Le: the rest comes with response chaining, as for a short Le.
 - A reader which does not support extended length may fail to get a long response, which is not the card's fault.
 

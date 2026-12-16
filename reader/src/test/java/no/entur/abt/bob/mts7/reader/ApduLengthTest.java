@@ -122,8 +122,9 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		participant71 = factory.read("/recordings/participant-71-00F165B70E6CB3.json");
 	}
 
+	// the whole response to a command of the recording, also if the card returned it in parts (61xx and GET RESPONSE)
 	private static byte[] getResponse(CardRecording recording, int index) {
-		return recording.getTransceiveInvocations().get(index).getResponse();
+		return RecordedResponses.completeExchanges(recording).get(index).getResponse();
 	}
 
 	private Mts7ApduExchanges read(Mts7Exchange card, Random random) throws Exception {
