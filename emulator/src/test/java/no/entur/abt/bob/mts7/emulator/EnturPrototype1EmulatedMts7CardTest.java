@@ -12,13 +12,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The emulated card built {@linkplain EmulatedMts7Card.Builder#asEnturCard() as the card of Entur}, with the commands which were sent to that card on a
- * reader, and what it answered: the status word and the number of bytes. The MTB of the card on the reader is 242 bytes, and so is the MTB here, so it comes
- * in one response. The card was issued first with a not-before date (nbf), which made its MTB 259 bytes, 3 more than a response holds: it came in two
- * responses, 256 bytes and 3, which is what {@linkplain #newLongCard()} is for.
+ * The emulated card built {@linkplain EmulatedMts7Card.Builder#asEnturPrototype1Card() as the Entur prototype 1 card}, with the commands which were sent to
+ * that card on a reader, and what it answered: the status word and the number of bytes. The MTB of the card on the reader is 242 bytes, and so is the MTB
+ * here, so it comes in one response. The card was issued first with a not-before date (nbf), which made its MTB 259 bytes, 3 more than a response holds: it
+ * came in two responses, 256 bytes and 3, which is what {@linkplain #newLongCard()} is for.
  */
 
-public class EnturEmulatedMts7CardTest {
+public class EnturPrototype1EmulatedMts7CardTest {
 
 	private static final byte[] SUCCESS = { (byte) 0x90, 0x00 };
 	private static final byte[] WRONG_LENGTH = { 0x67, 0x00 };
@@ -57,7 +57,7 @@ public class EnturEmulatedMts7CardTest {
 		return EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturCard();
+				.asEnturPrototype1Card();
 	}
 
 	/**
@@ -69,7 +69,7 @@ public class EnturEmulatedMts7CardTest {
 				.withNotBefore("20261215T121555Z")
 				.withSerial(0x0AC8BE22EF32L)
 				.withSignatureCounter(1)
-				.asEnturCard();
+				.asEnturPrototype1Card();
 	}
 
 	private static byte[] withStatus(byte[] data, byte[] status) {
@@ -801,7 +801,7 @@ public class EnturEmulatedMts7CardTest {
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
 				.asFidesmoCard()
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		byte[] response = afterFidesmo.transceive(SELECT);
@@ -817,7 +817,7 @@ public class EnturEmulatedMts7CardTest {
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
 				.asSamtrafikenCard()
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		byte[] response = afterSamtrafiken.transceive(SELECT);
@@ -826,24 +826,24 @@ public class EnturEmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testSelectOfTheOtherCardsAfterTheCardOfEntur() throws Exception {
-		// the lifecycle status after the signature counter, and last, which the card of Entur has not: the same data in another order
-		EmulatedMts7Card afterEntur = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
+	public void testSelectOfTheOtherCardsAfterTheEnturPrototype1Card() throws Exception {
+		// the lifecycle status after the signature counter, and last, which the Entur prototype 1 card has not: the same data in another order
+		EmulatedMts7Card afterEnturPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.asSamtrafikenCard()
 				.build();
-		EmulatedMts7Card fidesmoAfterEntur = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
+		EmulatedMts7Card fidesmoAfterEnturPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.asFidesmoCard()
 				.build();
 
-		byte[] samtrafiken = afterEntur.transceive(SELECT);
-		byte[] fidesmo = fidesmoAfterEntur.transceive(SELECT);
-		byte[] fidesmoWithoutLe = fidesmoAfterEntur.transceive(hexStringToByteArray("00CC7F21"));
+		byte[] samtrafiken = afterEnturPrototype1.transceive(SELECT);
+		byte[] fidesmo = fidesmoAfterEnturPrototype1.transceive(SELECT);
+		byte[] fidesmoWithoutLe = fidesmoAfterEnturPrototype1.transceive(hexStringToByteArray("00CC7F21"));
 
 		assertThat(samtrafiken).isEqualTo(hexStringToByteArray("6429" + "6E274F10A0000007810101004700F165B70E6CB3" + "7A0593030000018A0100" + "7F66080202010502020102" + "9000"));
 		assertThat(fidesmo).isEqualTo(hexStringToByteArray("6429" + "6E274F10A0000007810101004700F165B70E6CB3" + "7A059303000001" + "7F660802020100020201008A0105" + "9000"));

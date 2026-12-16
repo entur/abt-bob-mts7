@@ -1217,13 +1217,13 @@ public class EmulatedMts7CardTest {
 		assertThat(card).hasLongestResponseOf(258);
 	}
 
-	// a card which answers as the card of Entur on a reader did
+	// a card which answers as the Entur prototype 1 card on a reader did
 
 	@Test
-	public void testEnturCard() throws Exception {
+	public void testEnturPrototype1Card() throws Exception {
 		// the MTB is shorter than 256 bytes here, and comes in one response
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
@@ -1231,10 +1231,10 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testEnturCardIsReadWithoutExtendedLength() throws Exception {
+	public void testEnturPrototype1CardIsReadWithoutExtendedLength() throws Exception {
 		// the reader supports extended length, but the card says that its responses are at most 256 bytes, so there is no round trip with an extended Le
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		card.read();
@@ -1245,9 +1245,9 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testEnturCardOnTheBackend() throws Exception {
+	public void testEnturPrototype1CardOnTheBackend() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
@@ -1261,9 +1261,9 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testEnturCardWithAProcessor() throws Exception {
+	public void testEnturPrototype1CardWithAProcessor() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
@@ -1276,14 +1276,14 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testEnturCardWithALongerMobileTicketBundle() throws Exception {
+	public void testEnturPrototype1CardWithALongerMobileTicketBundle() throws Exception {
 		// An MTB which does not fit in one response: 256 bytes and 61xx with the bytes which are left, and the rest to GET RESPONSE. That is 258 bytes,
 		// more than the 256 of the extended length information of the card, which seems to count bytes of data, so the responses are not within lengths
 		// as they are read here.
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withNotBefore("20230616T110236Z")
 				.withExpires("20301231T235959Z")
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
@@ -1291,11 +1291,11 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testEnturCardWithAnRsaKey() throws Exception {
+	public void testEnturPrototype1CardWithAnRsaKey() throws Exception {
 		// the MTB in parts of 256 bytes and 61xx, and the rest to GET RESPONSE, and the signature of 256 bytes and 90 00
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withKeyPair(rsaCardKeyPair)
-				.asEnturCard()
+				.asEnturPrototype1Card()
 				.build();
 
 		assertThat(card).isVerifiedByAll(verifiers);
