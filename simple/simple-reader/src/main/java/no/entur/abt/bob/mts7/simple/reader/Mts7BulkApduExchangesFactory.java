@@ -89,8 +89,8 @@ public class Mts7BulkApduExchangesFactory {
 	 *                                  says that there is more of the MTB (each is sent if the one before it was answered with 61xx), so more of them cost the
 	 *                                  card nothing if the MTB is short
 	 * @param internalAuthenticateFirst true to send INTERNAL AUTHENTICATE before the MTB (after SELECT and the application-related data, which it needs),
-	 *                                  rather than after it. This <b>assumes</b> that the card returns its MTB after it has signed, which has not been tried on a
-	 *                                  real card yet (see <code>docs/BULK_READ.md</code>). If it does not, the read fails with GET NEXT DATA rejected, and the
+	 *                                  rather than after it. This <b>assumes</b> that the card returns its MTB after it has signed, which has been tried on a card of
+	 *                                  Fidesmo only, and not on the others (see <code>docs/BULK_READ.md</code>). If it does not, the read fails with GET NEXT DATA rejected, and the
 	 *                                  card is read again from SELECT, one command to a message, with INTERNAL AUTHENTICATE last: the exchanges
 	 *                                  and the exceptions are then those of the sequential read, and the signature counter of the card has gone up by one more.
 	 *                                  The card is also asked to sign before it is known that it returns its MTB, so the counter goes up for a card which does

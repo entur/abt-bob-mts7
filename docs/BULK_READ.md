@@ -53,7 +53,7 @@ What it is for. Nothing which comes after INTERNAL AUTHENTICATE can cut off what
 
 What it costs, and assumes.
 
-- It **assumes that the card returns its MTB after it has signed**. The default does not: the card is asked to sign last, as when it is read one command at a time. The emulated cards return their MTB after signing, but this has not been tried on a real card yet (see [below](#verified-on-a-real-card)).
+- It **assumes that the card returns its MTB after it has signed**. The default does not: the card is asked to sign last, as when it is read one command at a time. The emulated cards return their MTB after signing, and so does the Fidesmo card, which is the only real card which it has been tried on (see [below](#verified-on-a-real-card)).
 - The card is asked to sign **before it is known that it returns its MTB**, so a card which does not (GET NEXT DATA rejected, such as with `6A88`) has its signature counter used for nothing. By default the message stops at GET NEXT DATA, and the card is not asked to sign.
 - If the assumption does not hold, or the read fails for another reason after the card has signed, the card is **read again from SELECT, one command to a message, with INTERNAL AUTHENTICATE last**, as when [the plan diverges](#when-the-plan-does-not-hold): a card which does not return its MTB after signing is read, and takes three messages more (and one more signature). If that read fails too, its exception is the one which is thrown, as when the card is read one command at a time, with the first as suppressed. A transport error is not read again.
 
@@ -112,7 +112,17 @@ So the Norway prototype 1 card and the Fidesmo card do not mind a GET RESPONSE w
 
 With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages), the Fidesmo card 205 ms and 294 ms (two messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
 
-The test reads whichever card is on the reader. `-Dmts7.bulk.internalAuthenticateFirst=true` makes the bulk read send INTERNAL AUTHENTICATE first: **that has not been tried on a card yet**, so it is not known whether the cards return their MTB after signing. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
+The test reads whichever card is on the reader. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
+
+With `-Dmts7.bulk.internalAuthenticateFirst=true` the bulk read sends INTERNAL AUTHENTICATE first. Tried on 2026-12-16 on a Fidesmo card (participant 36, MTB of 232 bytes):
+
+| Command | Answer |
+| --- | --- |
+| INTERNAL AUTHENTICATE | `9000`, 64 bytes |
+| GET NEXT DATA `00 CC 7F 21 00` | `9000`, 232 bytes: **the card returns its MTB after it has signed** |
+| GET RESPONSE | not sent: the message stops, as GET NEXT DATA did not say that there is more |
+
+One message, 198 ms against 293 ms for the read one command at a time (two messages), with each message taking 100 ms, in one run. The card verifies, and the commands of the exchanges are those of the sequential read, with INTERNAL AUTHENTICATE last. The signature counter went up by two. **Not tried on the Samtrafiken card**, whose GET RESPONSE is needed after the signature, nor on the Norway prototype 1 card.
 
 The Samtrafiken card often fails to power up the first time it is connected with (`pcscd` logs "Card absent or mute", and `connect()` fails with `SCARD_E_PROTO_MISMATCH`), so `ExternalReaderCardFactory` tries the connection again, once a second, until its timeout.
 
