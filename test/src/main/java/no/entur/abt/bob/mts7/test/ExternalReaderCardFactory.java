@@ -76,18 +76,23 @@ public class ExternalReaderCardFactory {
 	 * If {@linkplain #createRecordingCard(long)} was called first in the same JVM, javax.smartcardio does not send GET RESPONSE here either, and the responses
 	 * come as the card sent them: the JDK reads the setting once, when it first opens a channel to a card, and it holds for every card after that. Use a JVM of
 	 * its own (such as a fork of its own in a test) for a recording.
+	 * <p>
+	 * A card on a reader may not power up the first time it is asked to (<code>pcscd</code> logs "Card absent or mute", and the connection fails with
+	 * <code>SCARD_E_PROTO_MISMATCH</code> or <code>SCARD_E_NO_SMARTCARD</code>), so the connection is tried again, once a second, until the timeout is up.
 	 *
-	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @param timeout how long to wait for a reader, and for a card on it which powers up, in milliseconds
 	 * @return the card
-	 * @throws CardException if there is no reader, or no card on it
+	 * @throws CardException if there is no reader, or no card on it which could be connected with
 	 */
 
 	@SuppressWarnings("restriction")
 	public ExternalReaderCard createCard(long timeout) throws CardException {
+		long deadline = System.currentTimeMillis() + timeout;
+
 		CardTerminal cardTerminal = createCardReader(timeout);
 
 		// Connect with the card
-		Card card = cardTerminal.connect("*");
+		Card card = connect(cardTerminal, deadline);
 
 		ATR atr = card.getATR();
 
@@ -95,6 +100,25 @@ public class ExternalReaderCardFactory {
 		System.out.println(ByteArrayHexStringConverter.toHexString(atr.getHistoricalBytes()));
 
 		return new ExternalReaderCard(card.getBasicChannel(), card);
+	}
+
+	private static Card connect(CardTerminal cardTerminal, long deadline) throws CardException {
+		while (true) {
+			try {
+				return cardTerminal.connect("*");
+			} catch (CardException e) {
+				if (System.currentTimeMillis() >= deadline) {
+					throw e;
+				}
+				LOGGER.info("Could not connect with the card, trying again: {}", e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+				try {
+					Thread.sleep(1000);
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+			}
+		}
 	}
 
 	/**
@@ -107,9 +131,9 @@ public class ExternalReaderCardFactory {
 	 * caller has set them. The JDK reads them once, when it first opens a channel to a card, so they have no effect if something else in the JVM has used a
 	 * card before, and they cannot be undone: {@linkplain #createCard(long)} returns the responses as the card sent them too after this.
 	 *
-	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @param timeout how long to wait for a reader, and for a card on it which powers up, in milliseconds
 	 * @return the card
-	 * @throws CardException if there is no reader, or no card on it
+	 * @throws CardException if there is no reader, or no card on it which could be connected with
 	 */
 
 	public ExternalReaderCard createRecordingCard(long timeout) throws CardException {

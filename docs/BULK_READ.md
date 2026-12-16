@@ -59,17 +59,24 @@ What the default costs is one command which a card with a short MTB answers with
 
 ## Verified on a real card
 
-`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time. On the Norway prototype 1 card (participant 71, MTB of 242 bytes, ATR `3B 85 80 01 80 73 C8 21 10 0E`), on 2026-12-16, it sent one message of three commands:
+`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on two of the cards, each in one message:
 
-| Command | Answer |
-| --- | --- |
-| GET NEXT DATA `00 CC 7F 21 00` | `9000`, 242 bytes |
-| GET RESPONSE `00 C0 00 00 00` (speculative) | `6883`, nothing left |
-| INTERNAL AUTHENTICATE | `9000`, 64 bytes |
+| Card | Command | Answer |
+| --- | --- | --- |
+| Norway prototype 1 (participant 71, MTB of 242 bytes) | GET NEXT DATA `00 CC 7F 21 00` | `9000`, 242 bytes |
+| | GET RESPONSE `00 C0 00 00 00` (speculative) | `6883`, nothing left |
+| | INTERNAL AUTHENTICATE | `9000`, 64 bytes |
+| Samtrafiken (participant 10, MTB of 258 bytes) | GET NEXT DATA | `6102`, 256 bytes |
+| | GET RESPONSE (needed) | `9000`, 2 bytes |
+| | INTERNAL AUTHENTICATE | `9000`, 64 bytes |
 
-So the card does not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE: the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time. With each message taking 100 ms, the bulk read took 220 ms and the read one command at a time (two messages for this card) 310 ms, in one run; the rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
+So the Norway prototype 1 card does not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE, and the Samtrafiken card returns the rest of its MTB to the GET RESPONSE, which is therefore not speculative there. For both, the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time (SELECT, GET NEXT DATA, GET RESPONSE only for the Samtrafiken card, INTERNAL AUTHENTICATE).
 
-It was not tried on the Samtrafiken and the Fidesmo cards, which were not on the reader. The test reads whichever card is.
+With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
+
+The card of Fidesmo was not on the reader, so the speculative GET RESPONSE before INTERNAL AUTHENTICATE is not tried on it. The test reads whichever card is on the reader.
+
+The Samtrafiken card often fails to power up the first time it is connected with (`pcscd` logs "Card absent or mute", and `connect()` fails with `SCARD_E_PROTO_MISMATCH`), so `ExternalReaderCardFactory` tries the connection again, once a second, until its timeout.
 
 ## How the exchanges are the same as when reading one command at a time
 
