@@ -193,7 +193,7 @@ public class SelectApplicationBuilder {
 	public SelectApplication build() {
 		SelectApplication chosen = choice.get();
 		if (partLength != null) {
-			chosen = new InPartsSelectApplication(chosen, partLength);
+			chosen = new InPartsSelectApplication(chosen, partLength, resources.isLeAssumed());
 		}
 		return chosen;
 	}

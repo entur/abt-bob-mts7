@@ -12,13 +12,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The emulated card built {@linkplain EmulatedMts7Card.Builder#asEnturPrototype1Card() as the Entur prototype 1 card}, with the commands which were sent to
+ * The emulated card built {@linkplain EmulatedMts7Card.Builder#asNorwayPrototype1Card() as the Norway prototype 1 card}, with the commands which were sent to
  * that card on a reader, and what it answered: the status word and the number of bytes. The MTB of the card on the reader is 242 bytes, and so is the MTB
  * here, so it comes in one response. The card was issued first with a not-before date (nbf), which made its MTB 259 bytes, 3 more than a response holds: it
  * came in two responses, 256 bytes and 3, which is what {@linkplain #newLongCard()} is for.
  */
 
-public class EnturPrototype1EmulatedMts7CardTest {
+public class NorwayPrototype1EmulatedMts7CardTest {
 
 	private static final byte[] SUCCESS = { (byte) 0x90, 0x00 };
 	private static final byte[] WRONG_LENGTH = { 0x67, 0x00 };
@@ -57,7 +57,7 @@ public class EnturPrototype1EmulatedMts7CardTest {
 		return EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturPrototype1Card();
+				.asNorwayPrototype1Card();
 	}
 
 	/**
@@ -69,7 +69,7 @@ public class EnturPrototype1EmulatedMts7CardTest {
 				.withNotBefore("20261215T121555Z")
 				.withSerial(0x0AC8BE22EF32L)
 				.withSignatureCounter(1)
-				.asEnturPrototype1Card();
+				.asNorwayPrototype1Card();
 	}
 
 	private static byte[] withStatus(byte[] data, byte[] status) {
@@ -779,6 +779,57 @@ public class EnturPrototype1EmulatedMts7CardTest {
 	}
 
 	@Test
+	public void testSelectInPartsAnswersAGetResponseWithoutLeAsAnLeOfZero() throws Exception {
+		// a part of 16 bytes, not none: the other responses which come in parts have the Le which is assumed too
+		EmulatedMts7Card inParts = newCard().withSelectApplication(select -> select.inParts(16)).build();
+
+		byte[] whole = card.transceive(SELECT);
+		byte[] first = inParts.transceive(SELECT);
+		byte[] second = inParts.transceive(hexStringToByteArray("00C00000"));
+
+		// 43 bytes of data: 27 are left after the first part, and 11 after the second
+		assertThat(first).isEqualTo(withStatus(Arrays.copyOf(whole, 16), new byte[] { 0x61, 0x1B }));
+		assertThat(second).isEqualTo(withStatus(Arrays.copyOfRange(whole, 16, 32), new byte[] { 0x61, 0x0B }));
+	}
+
+	@Test
+	public void testGetApplicationRelatedDataInPartsAnswersAGetResponseWithoutLeAsAnLeOfZero() throws Exception {
+		EmulatedMts7Card inParts = newCard().withGetApplicationRelatedData(data -> data.inParts(16)).build();
+		inParts.transceive(SELECT);
+
+		byte[] first = inParts.transceive(hexStringToByteArray("00CA006E00"));
+		byte[] second = inParts.transceive(hexStringToByteArray("00C00000"));
+
+		assertThat(first).hasSize(16 + 2);
+		assertThat(second).hasSize(16 + 2);
+		assertThat(second).isNotEqualTo(first);
+	}
+
+	@Test
+	public void testInternalAuthenticateInPartsAnswersAGetResponseWithoutLeAsAnLeOfZero() throws Exception {
+		EmulatedMts7Card inParts = newCard().withInternalAuthenticate(authenticate -> authenticate.inParts(16)).build();
+		inParts.transceive(SELECT);
+
+		byte[] first = inParts.transceive(hexStringToByteArray("0088000020" + CHALLENGE + "00"));
+		byte[] second = inParts.transceive(hexStringToByteArray("00C00000"));
+
+		assertThat(first).hasSize(16 + 2);
+		assertThat(second).hasSize(16 + 2);
+	}
+
+	@Test
+	public void testSelectInPartsOfACardWhichDoesNotAssumeAnLeAnswersAGetResponseWithoutLeWithNone() throws Exception {
+		// as the default card does, and the card of Fidesmo: no data, and 61xx that there is more
+		EmulatedMts7Card inParts = newCard().withLeAssumed(false).withSelectApplication(select -> select.inParts(16)).build();
+		inParts.transceive(SELECT);
+
+		byte[] response = inParts.transceive(hexStringToByteArray("00C00000"));
+
+		assertThat(response).hasSize(2);
+		assertThat(response[0]).isEqualTo((byte) 0x61);
+	}
+
+	@Test
 	public void testGetNextDataInPartsLostInTheMiddle() throws Exception {
 		// lost at the second GET RESPONSE
 		EmulatedMts7Card lost = newLongCard().withGetMobileTicketBundle(bundle -> bundle.lostInTheMiddle(2).inParts(50)).build();
@@ -801,7 +852,7 @@ public class EnturPrototype1EmulatedMts7CardTest {
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
 				.asFidesmoCard()
-				.asEnturPrototype1Card()
+				.asNorwayPrototype1Card()
 				.build();
 
 		byte[] response = afterFidesmo.transceive(SELECT);
@@ -817,7 +868,7 @@ public class EnturPrototype1EmulatedMts7CardTest {
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
 				.asSamtrafikenCard()
-				.asEnturPrototype1Card()
+				.asNorwayPrototype1Card()
 				.build();
 
 		byte[] response = afterSamtrafiken.transceive(SELECT);
@@ -826,24 +877,24 @@ public class EnturPrototype1EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testSelectOfTheOtherCardsAfterTheEnturPrototype1Card() throws Exception {
-		// the lifecycle status after the signature counter, and last, which the Entur prototype 1 card has not: the same data in another order
-		EmulatedMts7Card afterEnturPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
+	public void testSelectOfTheOtherCardsAfterTheNorwayPrototype1Card() throws Exception {
+		// the lifecycle status after the signature counter, and last, which the Norway prototype 1 card has not: the same data in another order
+		EmulatedMts7Card afterNorwayPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturPrototype1Card()
+				.asNorwayPrototype1Card()
 				.asSamtrafikenCard()
 				.build();
-		EmulatedMts7Card fidesmoAfterEnturPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
+		EmulatedMts7Card fidesmoAfterNorwayPrototype1 = EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "mtb-prd-20261125"))
 				.withSerial(0xF165B70E6CB3L)
 				.withSignatureCounter(1)
-				.asEnturPrototype1Card()
+				.asNorwayPrototype1Card()
 				.asFidesmoCard()
 				.build();
 
-		byte[] samtrafiken = afterEnturPrototype1.transceive(SELECT);
-		byte[] fidesmo = fidesmoAfterEnturPrototype1.transceive(SELECT);
-		byte[] fidesmoWithoutLe = fidesmoAfterEnturPrototype1.transceive(hexStringToByteArray("00CC7F21"));
+		byte[] samtrafiken = afterNorwayPrototype1.transceive(SELECT);
+		byte[] fidesmo = fidesmoAfterNorwayPrototype1.transceive(SELECT);
+		byte[] fidesmoWithoutLe = fidesmoAfterNorwayPrototype1.transceive(hexStringToByteArray("00CC7F21"));
 
 		assertThat(samtrafiken).isEqualTo(hexStringToByteArray("6429" + "6E274F10A0000007810101004700F165B70E6CB3" + "7A0593030000018A0100" + "7F66080202010502020102" + "9000"));
 		assertThat(fidesmo).isEqualTo(hexStringToByteArray("6429" + "6E274F10A0000007810101004700F165B70E6CB3" + "7A059303000001" + "7F660802020100020201008A0105" + "9000"));

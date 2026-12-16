@@ -34,6 +34,7 @@ import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.apdu.Mts7Commands;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
+import no.entur.abt.bob.mts7.test.record.RecordedResponses;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
 import java.security.SecureRandom;
@@ -169,7 +170,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	 */
 
 	private void assertRecordedCardRead(CardRecording recording, boolean extendedLength, byte[]... expectedCommands) throws Exception {
-		byte[] mtb = RecordedMobileTicketBundle.of(recording);
+		byte[] mtb = RecordedResponses.mobileTicketBundle(recording);
 
 		SimulatedCard card = new SimulatedCard(recording, extendedLength, 256, mtb);
 		Mts7ApduExchanges exchanges = read(Mts7Exchange.withExtendedLength(new DefaultMts7Card(card), true),
@@ -211,7 +212,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// be rejected, and cost a round trip.
 		assertEquals(3, participant71.getTransceiveInvocations().size());
 		assertEquals(242 + 2, getResponse(participant71, 1).length);
-		assertEquals(242, RecordedMobileTicketBundle.of(participant71).length);
+		assertEquals(242, RecordedResponses.mobileTicketBundle(participant71).length);
 
 		assertRecordedCardRead(participant71, false, GET_NEXT_DATA_SHORT_LENGTH);
 	}

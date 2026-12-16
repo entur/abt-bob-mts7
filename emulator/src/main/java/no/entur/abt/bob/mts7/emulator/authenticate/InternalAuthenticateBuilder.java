@@ -248,7 +248,7 @@ public class InternalAuthenticateBuilder {
 	public InternalAuthenticate build() {
 		InternalAuthenticate chosen = choice.get();
 		if (partLength != null) {
-			chosen = new InPartsInternalAuthenticate(chosen, partLength);
+			chosen = new InPartsInternalAuthenticate(chosen, partLength, resources.isLeAssumed());
 		}
 		return chosen;
 	}

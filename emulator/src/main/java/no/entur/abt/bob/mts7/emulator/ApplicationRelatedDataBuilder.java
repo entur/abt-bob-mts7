@@ -87,7 +87,7 @@ public class ApplicationRelatedDataBuilder {
 	}
 
 	/**
-	 * The lifecycle status right after the application identifier, before the signature counter, as the Entur prototype 1 card has it. This is instead of
+	 * The lifecycle status right after the application identifier, before the signature counter, as the Norway prototype 1 card has it. This is instead of
 	 * {@linkplain #withLifecycleStatusLast()}.
 	 *
 	 * @return this builder

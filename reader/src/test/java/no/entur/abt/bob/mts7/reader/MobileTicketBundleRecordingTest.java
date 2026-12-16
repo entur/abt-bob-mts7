@@ -24,6 +24,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.test.SimulatedCard;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
+import no.entur.abt.bob.mts7.test.record.RecordedResponses;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7PrettyPrinterCard;
 import no.entur.abt.bob.mts7.test.record.bob.Mts7TlvPrettyPrinter;
@@ -106,10 +107,10 @@ public class MobileTicketBundleRecordingTest {
 	public void testRecordedMobileTicketBundle() throws Exception {
 		// in a single response, as the card sent it, or as javax.smartcardio returned it when it asked for the rest itself
 		CardRecording participant10 = new CardRecordingFactory().read("/recordings/participant-10-0000175F96B61D.json");
-		assertEquals(258, RecordedMobileTicketBundle.of(participant10).length);
+		assertEquals(258, RecordedResponses.mobileTicketBundle(participant10).length);
 
 		CardRecording participant71 = new CardRecordingFactory().read("/recordings/participant-71-00F165B70E6CB3.json");
-		byte[] mtb = RecordedMobileTicketBundle.of(participant71);
+		byte[] mtb = RecordedResponses.mobileTicketBundle(participant71);
 		assertEquals(242, mtb.length);
 
 		// in parts, as the card of participant 71 returns it to an Le of 16 (16 bytes and 61 E2), and the 226 which are left to GET RESPONSE. A GET NEXT DATA
@@ -123,11 +124,11 @@ public class MobileTicketBundleRecordingTest {
 				invocation(ByteArrayHexStringConverter.hexStringToByteArray("00CC7F2100"), new byte[] { 0x6A, (byte) 0x88 }),
 				invocation(invocations.get(2).getCommand(), invocations.get(2).getResponse()))));
 
-		assertArrayEquals(mtb, RecordedMobileTicketBundle.of(inParts));
+		assertArrayEquals(mtb, RecordedResponses.mobileTicketBundle(inParts));
 
 		// what is left of a response which is not asked for is not part of the MTB
 		inParts.getInvocations().add(3, invocation(ByteArrayHexStringConverter.hexStringToByteArray("00C0000000"), new byte[] { 0x68, (byte) 0x83 }));
-		assertArrayEquals(mtb, RecordedMobileTicketBundle.of(inParts));
+		assertArrayEquals(mtb, RecordedResponses.mobileTicketBundle(inParts));
 	}
 
 	private static TransceiveInvocation invocation(byte[] command, byte[] response) {
@@ -163,7 +164,7 @@ public class MobileTicketBundleRecordingTest {
 		CardRecording recording = new CardRecordingFactory().read(recordingPath);
 
 		// the MTB of the card, which it may have returned in parts
-		byte[] mtb = RecordedMobileTicketBundle.of(recording);
+		byte[] mtb = RecordedResponses.mobileTicketBundle(recording);
 
 		SimulatedCard card = new SimulatedCard(recording, false, 256, mtb);
 

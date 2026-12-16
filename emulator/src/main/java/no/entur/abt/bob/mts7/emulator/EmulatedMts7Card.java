@@ -59,7 +59,7 @@ import no.entur.abt.bob.mts7.test.nfc.Card;
  * which the command expects. A card which returns as much as it does to an Le of 00, as that card did, is built with
  * {@linkplain Builder#withLeIgnored(boolean)}. The other responses are returned whole, whatever Le is.
  * {@linkplain Builder#asSamtrafikenCard()} is a card with the lengths of that card, too, and {@linkplain Builder#asFidesmoCard()} and
- * {@linkplain Builder#asEnturPrototype1Card()} are cards which answer as a card of another maker did.
+ * {@linkplain Builder#asNorwayPrototype1Card()} are cards which answer as a card of another maker did.
  */
 
 public class EmulatedMts7Card implements Card, Mts7Exchange {
@@ -457,7 +457,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * </ul>
 		 * In the rest it is as the default card: it says how many bytes of the MTB are left (61xx), and its application-related data has the lifecycle
 		 * status 00 before the extended length information, as the card on the reader did, and its certificate is encoded as by default. It sets these too,
-		 * which {@linkplain #asFidesmoCard()} and {@linkplain #asEnturPrototype1Card()} set otherwise, so whichever of them comes last counts. Call it first,
+		 * which {@linkplain #asFidesmoCard()} and {@linkplain #asNorwayPrototype1Card()} set otherwise, so whichever of them comes last counts. Call it first,
 		 * because it sets these options even when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
@@ -554,7 +554,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
 		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
 		 * </ul>
-		 * It sets what {@linkplain #asSamtrafikenCard()} and {@linkplain #asEnturPrototype1Card()} set, too, so whichever of them comes last counts. Call it first,
+		 * It sets what {@linkplain #asSamtrafikenCard()} and {@linkplain #asNorwayPrototype1Card()} set, too, so whichever of them comes last counts. Call it first,
 		 * because it sets these options even when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
@@ -572,7 +572,7 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		}
 
 		/**
-		 * A card which answers as the Entur prototype 1 card on a reader did (a card with an EC key, ATR 3B 85 80 01 80 73 C8 21 10 0E, which is listed as an NXP
+		 * A card which answers as the Norway prototype 1 card on a reader did (a card with an EC key, ATR 3B 85 80 01 80 73 C8 21 10 0E, which is listed as an NXP
 		 * JCOP4 platform, in December 2026: as it was first issued, and a day later as it was issued again, with another serial and MTB. The two answered
 		 * the same to all that they were tried with, the commands of a reader and what a reader is not to send, below, except where the answer depends on
 		 * the length of the MTB), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
@@ -615,8 +615,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 		 * @return this builder
 		 */
 
-		public Builder asEnturPrototype1Card() {
-			resources.asEnturPrototype1Card();
+		public Builder asNorwayPrototype1Card() {
+			resources.asNorwayPrototype1Card();
 			return this;
 		}
 

@@ -58,8 +58,8 @@ public class ApplicationRelatedDataBuilderTest {
 	}
 
 	@Test
-	public void testApplicationRelatedDataOfTheEnturPrototype1Card() {
-		// the lifecycle status right after the application identifier, as the Entur prototype 1 card on a reader had it
+	public void testApplicationRelatedDataOfTheNorwayPrototype1Card() {
+		// the lifecycle status right after the application identifier, as the Norway prototype 1 card on a reader had it
 		byte[] data = new ApplicationRelatedDataBuilder()
 				.withApplicationIdentifier(ByteArrayHexStringConverter.hexStringToByteArray("A0000007810101004700F165B70E6CB3"))
 				.withSignatureCounter(1)

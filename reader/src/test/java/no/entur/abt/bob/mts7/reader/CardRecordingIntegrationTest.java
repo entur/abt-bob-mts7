@@ -37,7 +37,7 @@ import no.entur.abt.bob.mts7.test.util.MockRandomFactory;
  * existing recording is only replaced if the system property <code>overwrite</code> is <code>true</code>.
  * <p>
  * A recording has the responses as the card sent them, with the 61xx of a response which comes in parts, and the GET RESPONSE commands for the rest (see
- * {@linkplain ExternalReaderCardFactory#createCard(long)}).
+ * {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}).
  */
 
 public class CardRecordingIntegrationTest {
@@ -52,7 +52,7 @@ public class CardRecordingIntegrationTest {
 		byte[] randomValue = new byte[32];
 		new SecureRandom().nextBytes(randomValue);
 
-		try (ExternalReaderCard externalReaderCard = new ExternalReaderCardFactory().createCard(60000)) {
+		try (ExternalReaderCard externalReaderCard = new ExternalReaderCardFactory().createRecordingCard(60000)) {
 			CardInvocationRecorderCard card = new CardInvocationRecorderCard(externalReaderCard);
 
 			Mts7Exchange exchange = new Mts7Exchange() {

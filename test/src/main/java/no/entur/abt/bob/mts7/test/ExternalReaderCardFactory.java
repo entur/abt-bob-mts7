@@ -69,11 +69,9 @@ public class ExternalReaderCardFactory {
 	}
 
 	/**
-	 * Connect with the card on a reader. The commands go to the card as they are, and the responses come back as the card sent them: javax.smartcardio is
-	 * told not to send GET RESPONSE itself when the card answers 61xx (it does by default, for T=0 and for T=1, and returns the parts as one response), so
-	 * that a recording has the response chaining of the card, and a reader which is tested with it has to ask for the rest of a response itself. The two
-	 * system properties are left as they are if the caller has set them. The JDK reads them once, when it first opens a channel to a card, so they have no
-	 * effect if something else in the JVM has used a card before.
+	 * Connect with the card on a reader. javax.smartcardio sends GET RESPONSE itself when the card answers 61xx (it does by default, for T=0 and for T=1), and
+	 * returns the parts as one response, so what comes back is the whole response of the card. For the responses as the card sent them, see
+	 * {@linkplain #createRecordingCard(long)}.
 	 *
 	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
 	 * @return the card
@@ -82,9 +80,6 @@ public class ExternalReaderCardFactory {
 
 	@SuppressWarnings("restriction")
 	public ExternalReaderCard createCard(long timeout) throws CardException {
-		System.getProperties().putIfAbsent("sun.security.smartcardio.t0GetResponse", "false");
-		System.getProperties().putIfAbsent("sun.security.smartcardio.t1GetResponse", "false");
-
 		CardTerminal cardTerminal = createCardReader(timeout);
 
 		// Connect with the card
@@ -96,6 +91,26 @@ public class ExternalReaderCardFactory {
 		System.out.println(ByteArrayHexStringConverter.toHexString(atr.getHistoricalBytes()));
 
 		return new ExternalReaderCard(card.getBasicChannel(), card);
+	}
+
+	/**
+	 * Connect with the card on a reader, for a recording: the commands go to the card as they are, and the responses come back as the card sent them.
+	 * javax.smartcardio is told not to send GET RESPONSE itself when the card answers 61xx, so that a recording has the response chaining of the card, and a
+	 * reader which is tested with it has to ask for the rest of a response itself. The two system properties
+	 * (<code>sun.security.smartcardio.t0GetResponse</code> and <code>sun.security.smartcardio.t1GetResponse</code>) are set for the whole JVM, unless the
+	 * caller has set them. The JDK reads them once, when it first opens a channel to a card, so they have no effect if something else in the JVM has used a
+	 * card before.
+	 *
+	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @return the card
+	 * @throws CardException if there is no reader, or no card on it
+	 */
+
+	public ExternalReaderCard createRecordingCard(long timeout) throws CardException {
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t0GetResponse", "false");
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t1GetResponse", "false");
+
+		return createCard(timeout);
 	}
 
 }
