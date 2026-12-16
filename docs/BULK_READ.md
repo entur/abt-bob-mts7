@@ -48,7 +48,8 @@ What it is for. Nothing which comes after INTERNAL AUTHENTICATE can cut off what
 
 - A GET RESPONSE is sent only if the command before it said that there is more (`61XX`). A card which returns all of its MTB to GET NEXT DATA (Fidesmo, Norway prototype 1) is not sent a GET RESPONSE it answers with an error, which the default sends to every card. The messages are the same: one for each card seen so far.
 - A status of a GET RESPONSE which has not been seen costs no more message. By default INTERNAL AUTHENTICATE is held back by it, and goes in the next.
-- An MTB in more responses than there are GET RESPONSE commands in the message takes one more message with the GET RESPONSE which was not planned and nothing else, where the default sends it with INTERNAL AUTHENTICATE. A card which rejects an extended Le after saying that it supports it takes two messages and not three.
+- An MTB in more responses than there are GET RESPONSE commands in the message takes a message with GET RESPONSE commands and nothing else, where the default sends the one which was not planned with INTERNAL AUTHENTICATE, and so one to a message. The message has the GET RESPONSE which the factory asked for, and as many more as there are in the first message, each sent only if the one before it said that there is more. So each message covers as many responses as the first (GET NEXT DATA and *n* GET RESPONSE commands is *n* + 1), and an MTB in *r* responses takes ⌈*r* / (*n* + 1)⌉ messages. It is not done for a GET RESPONSE with the Le which the card asked for (`6Cxx`), which is for that part only.
+- A card which rejects an extended GET RESPONSE (it is not required to accept it, MTS7 section 3.1.4) is not sent the GET RESPONSE commands which are left in the message, as the factory goes on with a short Le for the rest of the parts. A card which rejects an extended Le after saying that it supports it takes two messages and not three.
 - More speculative GET RESPONSE commands cost the card nothing for a card with a short MTB, as each is sent only if the one before it said that there is more.
 
 What it costs, and assumes.
@@ -59,7 +60,10 @@ What it costs, and assumes.
 
 | What happened | By default | INTERNAL AUTHENTICATE first |
 | --- | --- | --- |
-| MTB in three responses (parts of 100 bytes for 242), one GET RESPONSE in the message | 2: `[GET NEXT DATA, GET RESPONSE, INTERNAL AUTHENTICATE]` stops, then `[GET RESPONSE, INTERNAL AUTHENTICATE]` | 2: `[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]`, then `[GET RESPONSE]` |
+| MTB in three responses (parts of 100 bytes for 242), one GET RESPONSE in the message | 2: `[GET NEXT DATA, GET RESPONSE, INTERNAL AUTHENTICATE]` stops, then `[GET RESPONSE, INTERNAL AUTHENTICATE]` | 2: `[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]`, then `[GET RESPONSE, GET RESPONSE]`, of which the card is sent the first, as it says that it has returned everything |
+| MTB in five responses (parts of 60 bytes), one GET RESPONSE in the message | 4 | 3 |
+| MTB in nine responses (parts of 30 bytes), four GET RESPONSE commands in the message | 5 | 2: the first message covers five responses, and the second the four which are left |
+| The card rejects an extended GET RESPONSE only (MTB in five responses), four GET RESPONSE commands in the message | 5 | 2 |
 | `6Cxx` | 2 | 2: the message stops at the `6Cxx`, then `[GET NEXT DATA, GET RESPONSE]`, with the Le which the card asked for |
 | `6700` to an extended Le | 3 | 2 |
 | GET NEXT DATA is rejected, such as with `6A88` | 1, and the card was not asked to sign | 1, the card signed, and it is read again from SELECT: 2 more messages if the card rejects it again (then the exception), 3 if it returns its MTB this time |
@@ -152,6 +156,7 @@ Each of these is a test in `Mts7BulkApduExchangesFactoryTest`, with a card of th
 | The select application response has no application-related data | GET DATA `6E` goes first in the message | 1 |
 | The select application response is in parts (`61xx`) | The card is read one command to a message | one for each command |
 | The select application response has no application-related data, and the response to GET DATA says that extended length is useful, to a reader which supports it | The plan was made for a short Le. The factory asks for another command than the one which was sent, and by then INTERNAL AUTHENTICATE is sent: see the last row. Not a test: no card seen so far does this | 1 and one for each command |
+| `6700` to an extended Le of both GET NEXT DATA and GET RESPONSE, from a card whose MTB is in more than one response | The message stops. The next has GET NEXT DATA with a short Le, and the planned GET RESPONSE, whose extended Le the card rejects, so the factory asks for a short one which was not planned after one which was sent. **Not solved**, in either order, and the test is of the result and not of the messages: the card is read again, from SELECT, one command to a message | 1 and one for each command |
 | The transport does not stop at a status word, so INTERNAL AUTHENTICATE is sent to a card with more of its MTB, and the factory then asks for a GET RESPONSE which was not planned | It is not known which state the card is in. The card is read again, from SELECT, one command to a message, and the signature counter has gone up by one more | 1 and one for each command |
 
 ## What this does not do

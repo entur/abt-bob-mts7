@@ -650,8 +650,8 @@ public class Mts7BulkApduExchangesFactoryTest {
 	}
 
 	@Test
-	public void testInternalAuthenticateFirstMtbInMoreResponsesThanThereAreGetResponsesTakesOneMessageWithGetResponsesOnly() throws Exception {
-		// 100 bytes of the MTB, 100 and 42: the card has been asked to sign, so what is left to ask for is the GET RESPONSE, and nothing is sent after it
+	public void testInternalAuthenticateFirstMtbInMoreResponsesThanThereAreGetResponsesTakesOneMoreMessageWithGetResponsesOnly() throws Exception {
+		// 100 bytes of the MTB, 100 and 42: the card has been asked to sign, so what is left to ask for is the GET RESPONSE, and nothing but GET RESPONSE is sent
 		EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
 		Messages messages = new Messages(card);
 
@@ -659,7 +659,9 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 		assertEquals(2, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
-		assertThat(messages.names(1)).containsExactly("GET RESPONSE");
+		// the GET RESPONSE which was not planned, and one more in case the card says that there is more, which it did not
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		assertThat(messages.messages.get(1).get(0).getAccept()).containsExactly("61XX");
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
@@ -729,7 +731,7 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 	@Test
 	public void testInternalAuthenticateFirstTransportWhichDoesNotStopDoesNoHarmForAnMtbInMoreResponses() throws Exception {
-		// the card is sent all of the message, but nothing in it cuts off what the card has left to return, so there is nothing to read again
+		// the card is sent all of the messages, but nothing in them cuts off what the card has left to return, so there is nothing to read again
 		EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
 		Messages messages = new Messages((Mts7BulkExchange) instructions -> {
 			List<byte[]> responses = new ArrayList<>();
@@ -742,7 +744,8 @@ public class Mts7BulkApduExchangesFactoryTest {
 		Mts7ApduExchanges exchanges = internalAuthenticateFirst().createCard(messages, select(card));
 
 		assertEquals(2, messages.messages.size());
-		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE");
+		// and the GET RESPONSE which was added to the second message, which the card is sent as the transport does not stop, and answers with an error
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 	}
@@ -851,6 +854,186 @@ public class Mts7BulkApduExchangesFactoryTest {
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET RESPONSE", "GET RESPONSE", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
 		assertEquals(4, messages.messages.size());
 		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testInternalAuthenticateFirstMtbInMoreResponsesThanPlannedHasGetResponsesInTheContinuation() throws Exception {
+		// 60 bytes of the MTB in each of four responses, and 2 in the fifth: the message has the first GET RESPONSE, and each message after it has one which was
+		// not planned, and one more in case the card says that there is more
+		EmulatedMts7Card pristine = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+		EmulatedMts7Card card = pristine.copy();
+		EmulatedMts7Card cardForDefault = pristine.copy();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = internalAuthenticateFirst().createCard(messages, select(card));
+
+		assertEquals(3, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		assertThat(messages.names(2)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		// the card is sent what it said that there is more of, and nothing else
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE",
+				"GET RESPONSE");
+		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE",
+				"INTERNAL AUTHENTICATE");
+		assertVerified(exchanges);
+
+		// one more message than that by default, where each GET RESPONSE which was not planned is sent with INTERNAL AUTHENTICATE, which has to wait for the end
+		Messages defaultMessages = new Messages(cardForDefault);
+		read(cardForDefault, defaultMessages);
+		assertEquals(4, defaultMessages.messages.size());
+	}
+
+	@Test
+	public void testInternalAuthenticateFirstManyResponsesAreOneMessageForEachGetResponsesInTheMessage() throws Exception {
+		// nine responses: the first message has the first four GET RESPONSE commands, and the second has the fifth and the four which come after it (the last of
+		// which is not sent, as the card says that it has returned everything)
+		EmulatedMts7Card pristine = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(30)).build();
+		EmulatedMts7Card card = pristine.copy();
+		EmulatedMts7Card cardForDefault = pristine.copy();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), 4, true).createCard(messages, select(card));
+
+		assertEquals(2, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
+		assertEquals(8, names(card.getCommands()).stream().filter("GET RESPONSE"::equals).count());
+		assertThat(names(exchanges)).hasSize(1 + 1 + 8 + 1);
+		assertVerified(exchanges);
+
+		// by default, each of the GET RESPONSE commands which are not planned is a message of its own
+		Messages defaultMessages = new Messages(cardForDefault);
+		new Mts7BulkApduExchangesFactory(new Random(3), 4).createCard(defaultMessages, select(cardForDefault));
+		assertEquals(5, defaultMessages.messages.size());
+	}
+
+	@Test
+	public void testInternalAuthenticateFirstNoGetResponsesAreAddedToOneWhichAskedForAnotherLe() throws Exception {
+		// the first GET RESPONSE is answered with 6C 64: the sequential factory sends it again with that Le, which is not the one it sends for the next part, so
+		// the GET RESPONSE after it is the one which is planned for that
+		EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
+		boolean[] asked = new boolean[1];
+		Mts7Exchange askingForTheExactLeOfAGetResponse = command -> {
+			if ((command[1] & 0xFF) == 0xC0 && !asked[0]) {
+				asked[0] = true;
+				return new byte[] { 0x6C, 0x64 };
+			}
+			return card.transceive(command);
+		};
+		Messages messages = new Messages(Mts7BulkExchange.over(askingForTheExactLeOfAGetResponse));
+
+		Mts7ApduExchanges exchanges = internalAuthenticateFirst().createCard(messages, select(card));
+
+		assertEquals(3, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
+		// with the Le which the card asked for, and nothing after it
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE");
+		assertThat(messages.messages.get(1).get(0).getCommand()).isEqualTo(hexStringToByteArray("00C0000064"));
+		assertThat(messages.names(2)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		assertVerified(exchanges);
+	}
+
+	// a card which supports an extended Le for GET NEXT DATA, and rejects one for GET RESPONSE (MTS7 section 3.1.4)
+	private static Mts7Exchange rejectingAnExtendedGetResponse(EmulatedMts7Card card) {
+		return command -> (command[1] & 0xFF) == 0xC0 && command.length == 7 ? new byte[] { 0x67, 0x00 } : card.transceive(command);
+	}
+
+	@Test
+	public void testInternalAuthenticateFirstCardWhichRejectsAnExtendedGetResponseIsAskedForTheShortOnesWhichTheFactoryGoesOnWith() throws Exception {
+		// The factory sends the GET RESPONSE of the message, which the card rejects, and then goes on with a short Le for the parts: so does the GET RESPONSE which
+		// is added to the message for the parts which were not planned
+		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+		EmulatedMts7Card card = pristine.copy();
+		EmulatedMts7Card forOneAtATime = pristine.copy();
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(rejectingAnExtendedGetResponse(card)), true));
+
+		Mts7ApduExchanges exchanges = internalAuthenticateFirst().createCard(messages, select(card));
+		Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3))
+				.createCard(Mts7Exchange.withExtendedLength(rejectingAnExtendedGetResponse(forOneAtATime), true), null);
+
+		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
+		assertThat(names(exchanges)).contains("GET RESPONSE (extended)", "GET RESPONSE");
+		assertEquals(3, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA (extended)", "GET RESPONSE (extended)");
+		// short, as the factory goes on, and one more for each which was not planned
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		assertThat(messages.names(2)).containsExactly("GET RESPONSE", "GET RESPONSE");
+		assertThat(messages.messages.get(1).get(1).getCommand()).isEqualTo(hexStringToByteArray("00C0000000"));
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testInternalAuthenticateFirstCardWhichRejectsAnExtendedGetResponseDoesNotGetTheOtherPlannedOnesAgain() throws Exception {
+		// four GET RESPONSE commands are planned, with an extended Le, and the card rejects the first: the three which are left are for an Le which the factory
+		// has left, so they are not sent. The second message has the short one which the factory asks for, and four more, of which the card is sent three, as
+		// the message stops when it says that it has returned everything
+		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+		EmulatedMts7Card card = pristine.copy();
+		EmulatedMts7Card forOneAtATime = pristine.copy();
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(rejectingAnExtendedGetResponse(card)), true));
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), 4, true).createCard(messages, select(card));
+		Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3))
+				.createCard(Mts7Exchange.withExtendedLength(rejectingAnExtendedGetResponse(forOneAtATime), true), null);
+
+		// not read again from SELECT, and the card is not sent the ones which are left (the card does not see the one which was rejected)
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA (extended)", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE",
+				"GET RESPONSE");
+		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
+		assertEquals(2, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA (extended)", "GET RESPONSE (extended)", "GET RESPONSE (extended)",
+				"GET RESPONSE (extended)", "GET RESPONSE (extended)");
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testCardWhichRejectsAnExtendedGetResponseDoesNotGetTheOtherPlannedOnesAgain() throws Exception {
+		// the same by default: where the GET RESPONSE commands which were left were sent again with the short one, rejected again, and the read started over
+		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+		EmulatedMts7Card card = pristine.copy();
+		EmulatedMts7Card forOneAtATime = pristine.copy();
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(rejectingAnExtendedGetResponse(card)), true));
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), 4).createCard(messages, select(card));
+		Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3))
+				.createCard(Mts7Exchange.withExtendedLength(rejectingAnExtendedGetResponse(forOneAtATime), true), null);
+
+		// the SELECT of the test only, so not read again
+		assertEquals(1, names(card.getCommands()).stream().filter("SELECT"::equals).count());
+		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
+		assertThat(messages.names(0)).containsExactly("GET NEXT DATA (extended)", "GET RESPONSE (extended)", "GET RESPONSE (extended)",
+				"GET RESPONSE (extended)", "GET RESPONSE (extended)", "INTERNAL AUTHENTICATE");
+		// the short GET RESPONSE commands are sent with INTERNAL AUTHENTICATE, so one to a message
+		assertEquals(5, messages.messages.size());
+		for (int i = 1; i < messages.messages.size(); i++) {
+			assertThat(messages.names(i).get(0)).isEqualTo("GET RESPONSE");
+			assertThat(messages.names(i)).doesNotContain("GET RESPONSE (extended)");
+		}
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsReadAgain() throws Exception {
+		// Not solved, and so what is tested is that the read is right, not that it is quick: the card says that it returns long responses, and rejects an
+		// extended Le for both commands. The message has GET NEXT DATA with a short Le after the rejection, and the GET RESPONSE which was planned, with an
+		// extended Le, which is rejected. The factory then asks for a short one after a command which was sent, so the card is read again from SELECT.
+		for (boolean first : new boolean[] { true, false }) {
+			EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000)
+					.withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+			EmulatedMts7Card card = pristine.copy();
+			EmulatedMts7Card forOneAtATime = pristine.copy();
+			Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(card), true));
+
+			Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), 1, first).createCard(messages, select(card));
+			Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3)).createCard(Mts7Exchange.withExtendedLength(forOneAtATime, true), null);
+
+			assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
+			// the SELECT of the test, and the one which reads it again
+			assertEquals(2, names(card.getCommands()).stream().filter("SELECT"::equals).count());
+			assertVerified(exchanges);
+		}
 	}
 
 	@Test
