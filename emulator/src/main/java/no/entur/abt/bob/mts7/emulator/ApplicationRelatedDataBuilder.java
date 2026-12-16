@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream;
  * Builds the TLV coded application-related data (6E) of a card (MTS7 section 4.1.1), which the card returns to GET DATA, and inside the File Management Data
  * (64) to select application. A data object is there only if it is given, and they come in the order in which a card has them: the application identifier
  * (4F), the signature counter (93 in 7A), the lifecycle status (8A) and the extended length information (7F66). Another card has the lifecycle status last
- * ({@linkplain #withLifecycleStatusLast()}).
+ * ({@linkplain #withLifecycleStatusLast()}), and another right after the application identifier ({@linkplain #withLifecycleStatusFirst()}).
  * <p>
  * The values need not be valid, for example an application identifier of another length than 16 bytes, but the data is always well-formed. For data which
  * is not, write out the bytes.
@@ -19,6 +19,7 @@ public class ApplicationRelatedDataBuilder {
 	private Integer lifecycleStatus;
 	private Integer maximumCommandApduLength;
 	private Integer maximumResponseApduLength;
+	private boolean lifecycleStatusFirst;
 	private boolean lifecycleStatusLast;
 
 	/**
@@ -73,13 +74,28 @@ public class ApplicationRelatedDataBuilder {
 	}
 
 	/**
-	 * The lifecycle status after the extended length information, as a card of Fidesmo has it, and not before it.
+	 * The lifecycle status after the extended length information, as a card of Fidesmo has it, and not before it. This is instead of
+	 * {@linkplain #withLifecycleStatusFirst()}.
 	 *
 	 * @return this builder
 	 */
 
 	public ApplicationRelatedDataBuilder withLifecycleStatusLast() {
+		this.lifecycleStatusFirst = false;
 		this.lifecycleStatusLast = true;
+		return this;
+	}
+
+	/**
+	 * The lifecycle status right after the application identifier, before the signature counter, as the Norway prototype 1 card has it. This is instead of
+	 * {@linkplain #withLifecycleStatusLast()}.
+	 *
+	 * @return this builder
+	 */
+
+	public ApplicationRelatedDataBuilder withLifecycleStatusFirst() {
+		this.lifecycleStatusLast = false;
+		this.lifecycleStatusFirst = true;
 		return this;
 	}
 
@@ -92,11 +108,14 @@ public class ApplicationRelatedDataBuilder {
 		if (applicationIdentifier != null) {
 			write(value, EmulatedMts7CardResources.tlv(0x4F, applicationIdentifier));
 		}
+		if (lifecycleStatusFirst) {
+			writeLifecycleStatus(value);
+		}
 		if (signatureCounter != null) {
 			byte[] counter = { (byte) (signatureCounter >>> 16), (byte) (signatureCounter >>> 8), (byte) (int) signatureCounter };
 			write(value, EmulatedMts7CardResources.tlv(0x7A, EmulatedMts7CardResources.tlv(0x93, counter)));
 		}
-		if (!lifecycleStatusLast) {
+		if (!lifecycleStatusFirst && !lifecycleStatusLast) {
 			writeLifecycleStatus(value);
 		}
 		if (maximumCommandApduLength != null) {

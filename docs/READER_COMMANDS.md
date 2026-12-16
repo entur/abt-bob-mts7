@@ -27,7 +27,7 @@ Extended length is optional, for the card (MTS7 3.1.4) and for the reader: on An
 
 Otherwise a short Le takes as many round trips as an extended Le, or fewer:
 
-- A card which says that its responses are at most 256 bytes, as a Fidesmo card does, rejects an extended Le with `67 00`, which costs a round trip.
+- A card which says that its responses are at most 256 bytes, as a Fidesmo or a Norway prototype 1 card does, rejects an extended Le with `67 00`, which costs a round trip.
 - A card which says that they are at most 258 bytes, as the card of Samtrafiken does, accepts an extended Le, but returns no more to it than to a short Le: the rest comes with response chaining, as for a short Le.
 - A reader which does not support extended length may fail to get a long response, which is not the card's fault.
 
@@ -41,10 +41,11 @@ A card which says that it supports extended length, but rejects the extended Le 
 | --- | --- | --- | --- |
 | Samtrafiken | `7F66 08` `02 02 0105` `02 02 0102` | 261 bytes | 258 bytes |
 | Fidesmo | `7F66 08` `02 02 0100` `02 02 0100` | 256 bytes | 256 bytes |
+| Norway prototype 1 | `7F66 08` `02 02 0100` `02 02 0100` | 256 bytes | 256 bytes |
 
 The lengths of the card of Samtrafiken are those of the longest command and response APDU with short lengths: a header of 4 bytes, Lc, 255 bytes of data and Le make 261, and 256 bytes of data and the status word make 258. [OpenSC](https://git.golem.linux.it/giomba/opensc/commit/2909ba28a98c24f79bf0db987c52cc05ae943332) reads `7F66` the same way. A value which is empty, or too long for an int, is as if the card did not say it.
 
-A card is expected to have one `7F66`, and neither card on a reader had more. Of a card which has more, in its application-related data or in more than one of those, the reader and the backend both take each length from the first which has it: the reader when it decides on the Le, and the backend (`Mts7CardEnricher`) for the lengths which it reports, so that the two agree on what the card said.
+A card is expected to have one `7F66`, and none of the cards above had more. Of a card which has more, in its application-related data or in more than one of those, the reader and the backend both take each length from the first which has it: the reader when it decides on the Le, and the backend (`Mts7CardEnricher`) for the lengths which it reports, so that the two agree on what the card said.
 
 ## The read
 

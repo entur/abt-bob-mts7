@@ -91,7 +91,9 @@ public class EmulatedMts7CardResources {
 		private boolean remainingLength = true;
 		private Integer maximumCommandApduLength;
 		private Integer maximumResponseApduLength;
+		private boolean lifecycleStatusFirst;
 		private boolean lifecycleStatusLast;
+		private boolean leAssumed;
 		private boolean indefiniteLengthMaps;
 
 		Builder(EmulatedMts7CardIssuer issuer) {
@@ -420,6 +422,23 @@ public class EmulatedMts7CardResources {
 		}
 
 		/**
+		 * A command without Le (ISO/IEC 7816-4 case 1 and 3, which a reader is not to send) expects no data in the response, and the default card returns
+		 * none of the MTB to it, and says how many bytes are left (61xx, such as 61 F2 for an MTB of 242 bytes, or 61 00 for a card which does not say, see
+		 * {@linkplain #withRemainingLength(boolean)}). A card on a reader answered such a command as one with an Le of 00: it returned as much
+		 * of the MTB as it does to that, at most the maximum response length, and at most 256 bytes to a command in short length, and said how many bytes are
+		 * left. It returned as much of the other responses (they are whole) as to any Le. A command with an Le is answered as before, so this is not
+		 * {@linkplain #withLeIgnored(boolean)}.
+		 *
+		 * @param leAssumed true if the card answers a command without Le as one with an Le of 00
+		 * @return this builder
+		 */
+
+		public Builder withLeAssumed(boolean leAssumed) {
+			this.leAssumed = leAssumed;
+			return this;
+		}
+
+		/**
 		 * A card which answers as a card of Samtrafiken on a reader did (one card, with an EC key, ATR 3B 89 80 01 80 57 00 00 17 5F 96 B6 1D AA, in December
 		 * 2026), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
 		 * <ul>
@@ -430,8 +449,8 @@ public class EmulatedMts7CardResources {
 		 * </ul>
 		 * In the rest it is as the default card: it says how many bytes of the MTB are left (61xx), and its application-related data has the lifecycle
 		 * status 00 before the extended length information, as the card on the reader did, and its certificate is encoded as by default. It sets these too,
-		 * which {@linkplain #asFidesmoCard()} sets otherwise, so whichever of the two comes last counts. Call it first, because it sets these options even
-		 * when they were set before it.
+		 * which {@linkplain #asFidesmoCard()} and {@linkplain #asNorwayPrototype1Card()} set otherwise, so whichever of them comes last counts. Call it first,
+		 * because it sets these options even when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card, and from the same card on a reader (see
 		 * {@linkplain EmulatedMts7Card}). The key pair, the certificate and the serial are still those of the emulated card.
@@ -448,7 +467,9 @@ public class EmulatedMts7CardResources {
 			// the extended length information says what the card does: 261 and 258 bytes
 			this.maximumCommandApduLength = null;
 			this.maximumResponseApduLength = null;
+			this.lifecycleStatusFirst = false;
 			this.lifecycleStatusLast = false;
+			this.leAssumed = false;
 			this.arrayLengthEncoding = CborArrayLengthEncoding.ONE_BYTE;
 			this.indefiniteLengthMaps = false;
 			return this;
@@ -485,12 +506,31 @@ public class EmulatedMts7CardResources {
 
 		/**
 		 * @param lifecycleStatusLast whether the lifecycle status (8A) comes after the extended length information (7F66) in the application-related data,
-		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()})
+		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()}). If it is, it is not
+		 *                            first (see {@linkplain #withLifecycleStatusFirst(boolean)})
 		 * @return this builder
 		 */
 
 		public Builder withLifecycleStatusLast(boolean lifecycleStatusLast) {
 			this.lifecycleStatusLast = lifecycleStatusLast;
+			if (lifecycleStatusLast) {
+				this.lifecycleStatusFirst = false;
+			}
+			return this;
+		}
+
+		/**
+		 * @param lifecycleStatusFirst whether the lifecycle status (8A) comes right after the application identifier (4F) in the application-related data,
+		 *                             before the signature counter (7A), and not after it (see
+		 *                             {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusFirst()}). If it is, it is not last
+		 * @return this builder
+		 */
+
+		public Builder withLifecycleStatusFirst(boolean lifecycleStatusFirst) {
+			this.lifecycleStatusFirst = lifecycleStatusFirst;
+			if (lifecycleStatusFirst) {
+				this.lifecycleStatusLast = false;
+			}
 			return this;
 		}
 
@@ -526,8 +566,8 @@ public class EmulatedMts7CardResources {
 		 * <li>Its certificate has an Issuer Signed Ticket Bundle of indefinite length ({@linkplain #withArrayLengthEncoding(CborArrayLengthEncoding)}), and
 		 * maps of indefinite length in its signed elements ({@linkplain #withIndefiniteLengthMaps(boolean)}).</li>
 		 * </ul>
-		 * It sets what {@linkplain #asSamtrafikenCard()} sets, too, so whichever of the two comes last counts. Call it first, because it sets these options
-		 * even when they were set before it.
+		 * It sets what {@linkplain #asSamtrafikenCard()} and {@linkplain #asNorwayPrototype1Card()} set, too, so whichever of them comes last counts. Call it first,
+		 * because it sets these options even when they were set before it.
 		 * <p>
 		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
 		 * reader answered some of it otherwise: SELECT of a longer start of the application identifier, up to the whole of it, selected the application, and
@@ -546,9 +586,71 @@ public class EmulatedMts7CardResources {
 			this.lifecycleStatus = 0x05;
 			this.maximumCommandApduLength = 256;
 			this.maximumResponseApduLength = 256;
+			this.lifecycleStatusFirst = false;
 			this.lifecycleStatusLast = true;
+			this.leAssumed = false;
 			this.arrayLengthEncoding = CborArrayLengthEncoding.INDEFINITE_LENGTH;
 			this.indefiniteLengthMaps = true;
+			return this;
+		}
+
+		/**
+		 * A card which answers as the Norway prototype 1 card on a reader did (a card with an EC key, ATR 3B 85 80 01 80 73 C8 21 10 0E, which is listed as an NXP
+		 * JCOP4 platform, in December 2026: as it was first issued, and a day later as it was issued again, with another serial and MTB. The two answered
+		 * the same to all that they were tried with, the commands of a reader and what a reader is not to send, below, except where the answer depends on
+		 * the length of the MTB), where the default card is as MTS7 and ISO/IEC 7816-4 have it:
+		 * <ul>
+		 * <li>It does not support extended length: a command in extended length is answered with 6700, also SELECT before the application is selected, as
+		 * {@linkplain #withExtendedLength(boolean)} of false. So it returns at most 256 bytes of data in a response, and the rest with response chaining, as
+		 * {@linkplain #withMaximumResponseLength(int)} of 256. The MTB of the card as it was issued again is 242 bytes, which come in one response.
+		 * The MTB of the card as it was first issued was 259 bytes, with a not-before date: 256 and 61 03, and the 3 which were left to GET RESPONSE.</li>
+		 * <li>It returns no more of the MTB than Le asks for, as the default card does, and says how many bytes are left (61xx, or FF if more than that
+		 * are). To a command without Le it returns as much as to an Le of 00, as {@linkplain #withLeAssumed(boolean)}.</li>
+		 * <li>Its application-related data says that it has no lifecycle information (lifecycle status 00, which is the default) right after the
+		 * application identifier, and before the signature counter ({@linkplain #withLifecycleStatusFirst(boolean)}), and that a command and a response
+		 * are at most 256 bytes ({@linkplain #withExtendedLengthInformation(int, int)}), as the card of Fidesmo says. Both 256 seem to count bytes of
+		 * data, and not the whole APDU, as for that card: a response of 256 bytes of data is 258 bytes with its status word.</li>
+		 * <li>Its certificate is encoded as by default: an array and maps of definite length, with neither a not-before date (nbf) nor an expiry (exp),
+		 * as by default. The card as it was first issued had a not-before date ({@linkplain #withNotBefore(String)}), which makes the MTB 21 bytes longer.</li>
+		 * </ul>
+		 * It sets what {@linkplain #asSamtrafikenCard()} and {@linkplain #asFidesmoCard()} set, too, so whichever of them comes last counts. Call it first,
+		 * because it sets these options even when they were set before it.
+		 * <p>
+		 * What the card answers to what a reader is not to send is the same for every emulated card (see {@linkplain EmulatedMts7Card}). The card on the
+		 * reader answered some of it otherwise:
+		 * <ul>
+		 * <li>Before the application was selected, SELECT of a start of a name which is shorter than the provider (A0, A0 00 00) selected the Issuer Security
+		 * Domain of the platform (6F 10 84 08 A0 00 00 01 51 00 00 00 A5 04 9F 65 01 FF), after which GET DATA of the application-related data was answered
+		 * with 6A88. A longer start, up to the whole of the application identifier, selected the application, and a name which is longer than that was
+		 * answered with 6A82, not with 6700.</li>
+		 * <li>Once the application was selected, SELECT of another name, or of a short start of a name, was answered with 6D00, and what was selected still
+		 * was. So was SELECT with P1 00. SELECT without a name was answered with 9000, and after it GET DATA of the application-related data was answered
+		 * with 6A88. A command of the class 80 was answered as one of the class 00. GET DATA of another tag (such as 5A) was answered with 6A88, where the
+		 * emulated card returns its MTB. GET RESPONSE with nothing left was answered with 6883, and with P1 or P2 which is not 00 with 6B00.</li>
+		 * <li>INTERNAL AUTHENTICATE with a challenge which is not 32 bytes was answered with 6985 (the emulated card answers 6700), and with P1 or P2 which is
+		 * not 00 with 6B00 (the emulated card signs). Each of them counted as a signature in the signature counter, which a rejection by the emulated card
+		 * does not.</li>
+		 * <li>It cut the application-related data and the signature at Le as well, with 61xx and GET RESPONSE for the rest, where the emulated card returns
+		 * them whole, whatever Le is. SELECT was returned whole by that card too.</li>
+		 * </ul>
+		 * The key pair, the serial, and what the certificate says (the issuer, the key identifier and so on) are still those of the emulated card.
+		 *
+		 * @return this builder
+		 */
+
+		public Builder asNorwayPrototype1Card() {
+			this.extendedLength = false;
+			this.maximumResponseLength = 256;
+			this.leIgnored = false;
+			this.remainingLength = true;
+			this.lifecycleStatus = 0x00;
+			this.maximumCommandApduLength = 256;
+			this.maximumResponseApduLength = 256;
+			this.lifecycleStatusFirst = true;
+			this.lifecycleStatusLast = false;
+			this.leAssumed = true;
+			this.arrayLengthEncoding = CborArrayLengthEncoding.ONE_BYTE;
+			this.indefiniteLengthMaps = false;
 			return this;
 		}
 
@@ -660,7 +762,9 @@ public class EmulatedMts7CardResources {
 	private final boolean remainingLength;
 	private final Integer maximumCommandApduLength;
 	private final Integer maximumResponseApduLength;
+	private final boolean lifecycleStatusFirst;
 	private final boolean lifecycleStatusLast;
+	private final boolean leAssumed;
 	private final byte[] applicationIdentifier;
 	private final int participantId;
 	private final long serial;
@@ -679,7 +783,9 @@ public class EmulatedMts7CardResources {
 		this.remainingLength = builder.remainingLength;
 		this.maximumCommandApduLength = builder.maximumCommandApduLength;
 		this.maximumResponseApduLength = builder.maximumResponseApduLength;
+		this.lifecycleStatusFirst = builder.lifecycleStatusFirst;
 		this.lifecycleStatusLast = builder.lifecycleStatusLast;
+		this.leAssumed = builder.leAssumed;
 		this.signatureCounter = builder.signatureCounter;
 		this.lifecycleStatus = builder.lifecycleStatus;
 		this.participantId = builder.participantId;
@@ -711,6 +817,9 @@ public class EmulatedMts7CardResources {
 						getMaximumResponseApduLength());
 		if (lifecycleStatus != null) {
 			builder.withLifecycleStatus(lifecycleStatus);
+		}
+		if (lifecycleStatusFirst) {
+			builder.withLifecycleStatusFirst();
 		}
 		if (lifecycleStatusLast) {
 			builder.withLifecycleStatusLast();
@@ -818,6 +927,14 @@ public class EmulatedMts7CardResources {
 
 	public boolean isLeIgnored() {
 		return leIgnored;
+	}
+
+	/**
+	 * @return whether the card answers a command without Le as one with an Le of 00 (see {@linkplain Builder#withLeAssumed(boolean)})
+	 */
+
+	public boolean isLeAssumed() {
+		return leAssumed;
 	}
 
 	/**

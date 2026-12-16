@@ -15,6 +15,7 @@ import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
 import no.entur.abt.bob.mts7.test.record.CardRecordingFactory;
+import no.entur.abt.bob.mts7.test.record.RecordedResponses;
 
 /**
  * The reader asks for the MTB with an extended Le only if both the reader and the card say that they support extended length: the card in the extended length
@@ -27,6 +28,11 @@ public class ExtendedLengthInformationTest {
 	private static final byte[] FIDESMO = hexStringToByteArray(
 			"64296E274F10A00000078101010024000114A55E1EBC7A05930300001A7F660802020100020201008A01059000");
 
+	// the select application response of the Norway prototype 1 card, which says that its responses are at most 256 bytes too, with its lifecycle status (8A)
+	// right after the application identifier
+	private static final byte[] NORWAY_PROTOTYPE_1 = hexStringToByteArray(
+			"64296E274F10A0000007810101004700F165B70E6CB38A01007A0593030000017F660802020100020201009000");
+
 	private static final Mts7Exchange EXTENDED_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, true);
 
 	private static final Mts7Exchange SHORT_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, false);
@@ -36,6 +42,8 @@ public class ExtendedLengthInformationTest {
 	@Test
 	public void testRecordedCards() throws Exception {
 		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(FIDESMO));
+		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(NORWAY_PROTOTYPE_1));
+		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-71-00F165B70E6CB3.json")));
 		assertEquals(258, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-10-0000175F96B61D.json")));
 		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-36-000114C5C31EBB.json")));
 	}
@@ -125,7 +133,7 @@ public class ExtendedLengthInformationTest {
 	@Test
 	public void testIncompleteResponses() throws Exception {
 		// whatever is left of the response, the length is either there or not, and reading it fails no read
-		for (byte[] complete : new byte[][] { FIDESMO, success(EmulatedMts7CardResources.tlv(0x64, applicationRelatedData(1024))) }) {
+		for (byte[] complete : new byte[][] { FIDESMO, NORWAY_PROTOTYPE_1, success(EmulatedMts7CardResources.tlv(0x64, applicationRelatedData(1024))) }) {
 			int expected = Mts7ApduExchangesFactory.getMaximumResponseApduLength(complete);
 			for (int length = 0; length < complete.length - 2; length++) {
 				byte[] incomplete = success(Arrays.copyOf(complete, length));
@@ -143,6 +151,7 @@ public class ExtendedLengthInformationTest {
 		assertTrue(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, success(applicationRelatedData(1024))));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(SHORT_LENGTH, success(applicationRelatedData(1024))));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, FIDESMO));
+		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, NORWAY_PROTOTYPE_1));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, null));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, hexStringToByteArray("9000")));
 
@@ -190,8 +199,9 @@ public class ExtendedLengthInformationTest {
 		return success(EmulatedMts7CardResources.tlv(0x64, EmulatedMts7CardResources.tlv(0x6E, extendedLengthInformation)));
 	}
 
+	// the whole response, also if the card returned it in parts (61xx and GET RESPONSE)
 	private static byte[] getSelectApplicationResponse(String recordingPath) throws Exception {
-		return new CardRecordingFactory().read(recordingPath).getTransceiveInvocations().get(0).getResponse();
+		return RecordedResponses.completeExchanges(new CardRecordingFactory().read(recordingPath)).get(0).getResponse();
 	}
 
 	private static byte[] success(byte[] data) {

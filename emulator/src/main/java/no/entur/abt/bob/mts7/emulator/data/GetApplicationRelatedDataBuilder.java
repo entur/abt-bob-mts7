@@ -160,7 +160,7 @@ public class GetApplicationRelatedDataBuilder {
 	public GetApplicationRelatedData build() {
 		GetApplicationRelatedData chosen = choice.get();
 		if (partLength != null) {
-			chosen = new InPartsGetApplicationRelatedData(chosen, partLength);
+			chosen = new InPartsGetApplicationRelatedData(chosen, partLength, resources.isLeAssumed());
 		}
 		return chosen;
 	}

@@ -66,7 +66,7 @@ public class Mts7ApduExchangesFactory {
 	// number. For example:
 	//
 	// 7F66 08 02 02 0105 02 02 0102 the card of Samtrafiken: 261 and 258, the longest command and response APDU with short lengths
-	// 7F66 08 02 02 0100 02 02 0100 a Fidesmo card: 256 and 256
+	// 7F66 08 02 02 0100 02 02 0100 a Fidesmo card, and a Norway prototype 1 card: 256 and 256
 	//
 	// Only a card which says that a response APDU can be longer than 258 bytes can return more data to an extended Le than to a short Le, so only such a
 	// card gets an extended Le, and only if the reader supports extended length too.

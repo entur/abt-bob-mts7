@@ -8,6 +8,7 @@ import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.test.nfc.Card;
 import no.entur.abt.bob.mts7.test.record.CardRecording;
+import no.entur.abt.bob.mts7.test.record.RecordedResponses;
 import no.entur.abt.bob.mts7.test.record.TransceiveInvocation;
 
 /**
@@ -71,7 +72,8 @@ public class SimulatedCard implements Card {
 	}
 
 	/**
-	 * Constructor with the responses to SELECT and INTERNAL AUTHENTICATE from a recording, i.e. its first and last command.
+	 * Constructor with the responses to SELECT and INTERNAL AUTHENTICATE from a recording, i.e. to its first and last command. A response which the card
+	 * returned in parts, with 61xx and GET RESPONSE, is the whole response (see {@linkplain RecordedResponses}).
 	 *
 	 * @param recording             recording of a card
 	 * @param extendedLength        whether extended length APDUs are supported
@@ -80,12 +82,11 @@ public class SimulatedCard implements Card {
 	 */
 
 	public SimulatedCard(CardRecording recording, boolean extendedLength, int maximumResponseLength, byte[] mtb) {
-		this(recording.getTransceiveInvocations().get(0).getResponse(), extendedLength, maximumResponseLength, mtb, getLastResponse(recording));
+		this(RecordedResponses.completeExchanges(recording), extendedLength, maximumResponseLength, mtb);
 	}
 
-	private static byte[] getLastResponse(CardRecording recording) {
-		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
-		return invocations.get(invocations.size() - 1).getResponse();
+	private SimulatedCard(List<TransceiveInvocation> exchanges, boolean extendedLength, int maximumResponseLength, byte[] mtb) {
+		this(exchanges.get(0).getResponse(), extendedLength, maximumResponseLength, mtb, exchanges.get(exchanges.size() - 1).getResponse());
 	}
 
 	@Override

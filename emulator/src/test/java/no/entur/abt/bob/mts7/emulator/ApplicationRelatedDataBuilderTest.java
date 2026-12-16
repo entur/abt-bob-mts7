@@ -58,6 +58,46 @@ public class ApplicationRelatedDataBuilderTest {
 	}
 
 	@Test
+	public void testApplicationRelatedDataOfTheNorwayPrototype1Card() {
+		// the lifecycle status right after the application identifier, as the Norway prototype 1 card on a reader had it
+		byte[] data = new ApplicationRelatedDataBuilder()
+				.withApplicationIdentifier(ByteArrayHexStringConverter.hexStringToByteArray("A0000007810101004700F165B70E6CB3"))
+				.withSignatureCounter(1)
+				.withLifecycleStatus(0x00)
+				.withExtendedLengthInformation(0x0100, 0x0100)
+				.withLifecycleStatusFirst()
+				.build();
+
+		assertThat(ByteArrayHexStringConverter.toHexString(data)).isEqualTo("6E274F10A0000007810101004700F165B70E6CB38A01007A0593030000017F66080202010002020100");
+	}
+
+	@Test
+	public void testLifecycleStatusFirstWithoutApplicationIdentifier() {
+		byte[] data = new ApplicationRelatedDataBuilder()
+				.withLifecycleStatus(0x05)
+				.withSignatureCounter(0x1A)
+				.withLifecycleStatusFirst()
+				.build();
+
+		assertThat(ByteArrayHexStringConverter.toHexString(data)).isEqualTo("6E0A8A01057A05930300001A");
+	}
+
+	@Test
+	public void testLifecycleStatusFirstAndLastTheLastOfThemCounts() {
+		// it is in one place only: where it was put last
+		ApplicationRelatedDataBuilder builder = new ApplicationRelatedDataBuilder()
+				.withSignatureCounter(0x1A)
+				.withLifecycleStatus(0x05)
+				.withExtendedLengthInformation(0x0100, 0x0100);
+
+		String first = ByteArrayHexStringConverter.toHexString(builder.withLifecycleStatusLast().withLifecycleStatusFirst().build());
+		String last = ByteArrayHexStringConverter.toHexString(builder.withLifecycleStatusFirst().withLifecycleStatusLast().build());
+
+		assertThat(first).isEqualTo("6E158A01057A05930300001A7F66080202010002020100");
+		assertThat(last).isEqualTo("6E157A05930300001A7F660802020100020201008A0105");
+	}
+
+	@Test
 	public void testLifecycleStatusLastWithoutExtendedLengthInformation() {
 		byte[] data = new ApplicationRelatedDataBuilder()
 				.withLifecycleStatus(0x05)

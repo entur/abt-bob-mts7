@@ -18,4 +18,15 @@ public class InPartsInternalAuthenticate extends InPartsCommandHandler implement
 	public InPartsInternalAuthenticate(CardCommandHandler handler, int partLength) {
 		super(handler, partLength);
 	}
+
+	/**
+	 * @param handler    what the card does
+	 * @param partLength the maximum number of bytes of data in each response
+	 * @param leAssumed  whether the card returns a part of up to <code>partLength</code> bytes to a GET RESPONSE without Le, as for an Le of 00 (see
+	 *                   {@linkplain no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources.Builder#withLeAssumed(boolean)})
+	 */
+
+	public InPartsInternalAuthenticate(CardCommandHandler handler, int partLength, boolean leAssumed) {
+		super(handler, partLength, true, false, leAssumed);
+	}
 }

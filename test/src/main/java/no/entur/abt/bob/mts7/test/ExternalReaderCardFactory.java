@@ -68,6 +68,20 @@ public class ExternalReaderCardFactory {
 		// NOOP
 	}
 
+	/**
+	 * Connect with the card on a reader. javax.smartcardio sends GET RESPONSE itself when the card answers 61xx (it does by default, for T=0 and for T=1), and
+	 * returns the parts as one response, so what comes back is the whole response of the card. For the responses as the card sent them, see
+	 * {@linkplain #createRecordingCard(long)}.
+	 * <p>
+	 * If {@linkplain #createRecordingCard(long)} was called first in the same JVM, javax.smartcardio does not send GET RESPONSE here either, and the responses
+	 * come as the card sent them: the JDK reads the setting once, when it first opens a channel to a card, and it holds for every card after that. Use a JVM of
+	 * its own (such as a fork of its own in a test) for a recording.
+	 *
+	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @return the card
+	 * @throws CardException if there is no reader, or no card on it
+	 */
+
 	@SuppressWarnings("restriction")
 	public ExternalReaderCard createCard(long timeout) throws CardException {
 		CardTerminal cardTerminal = createCardReader(timeout);
@@ -81,6 +95,28 @@ public class ExternalReaderCardFactory {
 		System.out.println(ByteArrayHexStringConverter.toHexString(atr.getHistoricalBytes()));
 
 		return new ExternalReaderCard(card.getBasicChannel(), card);
+	}
+
+	/**
+	 * Connect with the card on a reader, for a recording: the commands go to the card as they are, and the responses come back as the card sent them.
+	 * javax.smartcardio is told not to send GET RESPONSE itself when the card answers 61xx, so that a recording has the response chaining of the card, and a
+	 * reader which is tested with it has to ask for the rest of a response itself. The same setting also stops javax.smartcardio from sending a command again
+	 * itself when the card answers 6Cxx (the Le which it asks for), so a recording has the command which the card rejected, and then the reader's own command
+	 * with the new Le (see {@linkplain no.entur.abt.bob.mts7.test.record.RecordedResponses}). The two system properties
+	 * (<code>sun.security.smartcardio.t0GetResponse</code> and <code>sun.security.smartcardio.t1GetResponse</code>) are set for the whole JVM, unless the
+	 * caller has set them. The JDK reads them once, when it first opens a channel to a card, so they have no effect if something else in the JVM has used a
+	 * card before, and they cannot be undone: {@linkplain #createCard(long)} returns the responses as the card sent them too after this.
+	 *
+	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @return the card
+	 * @throws CardException if there is no reader, or no card on it
+	 */
+
+	public ExternalReaderCard createRecordingCard(long timeout) throws CardException {
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t0GetResponse", "false");
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t1GetResponse", "false");
+
+		return createCard(timeout);
 	}
 
 }
