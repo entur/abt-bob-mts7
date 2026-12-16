@@ -103,7 +103,7 @@ public class SimulatedCardTest {
 		add(recording, "00A4040006A0000007810100", "AABB6102");
 		add(recording, "00C0000000", "CCDD9000");
 		add(recording, "00CC7F2100", "0102039000");
-		add(recording, "0088000020" + "00".repeat(32) + "00", "1122336103");
+		add(recording, "0088000020" + "00".repeat(32) + "00", "1122336102");
 		add(recording, "00C0000000", "44559000");
 
 		SimulatedCard card = new SimulatedCard(recording, false, 256, new byte[] { 0x01, 0x02, 0x03 });
@@ -112,6 +112,21 @@ public class SimulatedCardTest {
 				.isEqualTo(ByteArrayHexStringConverter.hexStringToByteArray("AABBCCDD9000"));
 		assertThat(card.transceive(ByteArrayHexStringConverter.hexStringToByteArray("0088000020" + "00".repeat(32) + "00")))
 				.isEqualTo(ByteArrayHexStringConverter.hexStringToByteArray("112233" + "4455" + "9000"));
+	}
+
+	@Test
+	public void testRecordingWithSelectWhichTheCardAskedToBeSentAgainWithAnotherLe() throws Exception {
+		// the card rejected the first SELECT with the Le which it asks for (6C04), and answered the one which the reader sent again with it
+		CardRecording recording = new CardRecording();
+		add(recording, "00A4040006A0000007810100", "6C04");
+		add(recording, "00A4040006A0000007810104", "AABBCCDD9000");
+		add(recording, "00CC7F2100", "0102039000");
+		add(recording, "0088000020" + "00".repeat(32) + "00", "11229000");
+
+		SimulatedCard card = new SimulatedCard(recording, false, 256, new byte[] { 0x01, 0x02, 0x03 });
+
+		assertThat(card.transceive(ByteArrayHexStringConverter.hexStringToByteArray("00A4040006A0000007810100")))
+				.isEqualTo(ByteArrayHexStringConverter.hexStringToByteArray("AABBCCDD9000"));
 	}
 
 	private static void add(CardRecording recording, String command, String response) {

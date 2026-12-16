@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 public class RecordedResponsesTest {
 
 	private static final String SELECT = "00A4040006A0000007810100";
+	private static final String SELECT_LE_04 = "00A4040006A0000007810104";
 	private static final String GET_NEXT_DATA = "00CC7F2100";
 	private static final String GET_NEXT_DATA_EXTENDED = "00CC7F21000000";
 	private static final String GET_RESPONSE = "00C0000000";
@@ -23,14 +24,17 @@ public class RecordedResponsesTest {
 		for (int i = 0; i < commandsAndResponses.length; i += 2) {
 			TransceiveInvocation invocation = new TransceiveInvocation();
 			invocation.setCommand(hexStringToByteArray(commandsAndResponses[i]));
-			invocation.setResponse(hexStringToByteArray(commandsAndResponses[i + 1]));
+			// no response, as when the card was lost
+			invocation.setResponse(commandsAndResponses[i + 1] == null ? null : hexStringToByteArray(commandsAndResponses[i + 1]));
 			recording.add(invocation);
 		}
 		return recording;
 	}
 
 	private static String[] hex(List<TransceiveInvocation> exchanges) {
-		return exchanges.stream().flatMap(e -> java.util.stream.Stream.of(toHexString(e.getCommand()), toHexString(e.getResponse()))).toArray(String[]::new);
+		return exchanges.stream()
+				.flatMap(e -> java.util.stream.Stream.of(toHexString(e.getCommand()), e.getResponse() == null ? null : toHexString(e.getResponse())))
+				.toArray(String[]::new);
 	}
 
 	@Test
@@ -66,11 +70,44 @@ public class RecordedResponsesTest {
 	@Test
 	public void testGetResponseWhichTheCardRejectsEndsTheResponse() {
 		// not for another Le: there is nothing left to get (68 83)
-		CardRecording recording = recording(SELECT, "9000", GET_NEXT_DATA, "010261FF", GET_RESPONSE, "6A88", INTERNAL_AUTHENTICATE, "EEFF9000");
+		CardRecording recording = recording(SELECT, "9000", GET_NEXT_DATA, "010261FF", GET_RESPONSE, "6883", INTERNAL_AUTHENTICATE, "EEFF9000");
 
-		assertThat(hex(RecordedResponses.completeExchanges(recording))).containsExactly(SELECT, "9000", GET_NEXT_DATA, "01026A88", INTERNAL_AUTHENTICATE,
+		assertThat(hex(RecordedResponses.completeExchanges(recording))).containsExactly(SELECT, "9000", GET_NEXT_DATA, "01026883", INTERNAL_AUTHENTICATE,
 				"EEFF9000");
 		assertThatThrownBy(() -> RecordedResponses.mobileTicketBundle(recording)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	public void testCommandWhichTheCardRejectsWithAnotherLeToBeTriedAndWhichIsSentAgainIsNotAnExchange() {
+		// the reader sends SELECT again with the Le which the card asks for (6C04), and the response comes in parts; then GET NEXT DATA again with a short
+		// Le, after the card rejected an extended Le (6700). The card did not execute the commands which it rejected.
+		CardRecording recording = recording(SELECT, "6C04", SELECT_LE_04, "AABB6102", GET_RESPONSE, "CCDD9000", GET_NEXT_DATA_EXTENDED, "6700", GET_NEXT_DATA,
+				"01029000", INTERNAL_AUTHENTICATE, "EEFF9000");
+
+		assertThat(hex(RecordedResponses.completeExchanges(recording))).containsExactly(SELECT_LE_04, "AABBCCDD9000", GET_NEXT_DATA, "01029000",
+				INTERNAL_AUTHENTICATE, "EEFF9000");
+		assertThat(RecordedResponses.mobileTicketBundle(recording)).isEqualTo(hexStringToByteArray("0102"));
+	}
+
+	@Test
+	public void testCommandWhichTheCardRejectsForItsLengthsAndWhichIsNotSentAgainIsAnExchange() {
+		// the reader did not send the commands again: the rejections are the responses to them
+		CardRecording recording = recording(SELECT, "9000", GET_NEXT_DATA_EXTENDED, "6700", INTERNAL_AUTHENTICATE, "6C10");
+
+		assertThat(hex(RecordedResponses.completeExchanges(recording))).containsExactly(SELECT, "9000", GET_NEXT_DATA_EXTENDED, "6700", INTERNAL_AUTHENTICATE,
+				"6C10");
+	}
+
+	@Test
+	public void testCommandWithoutResponseIsAnExchange() {
+		// the card was lost at the second GET NEXT DATA: the MTB is the one before
+		CardRecording recording = recording(SELECT, "9000", GET_NEXT_DATA, "01029000", GET_NEXT_DATA, null);
+
+		assertThat(hex(RecordedResponses.completeExchanges(recording))).containsExactly(SELECT, "9000", GET_NEXT_DATA, "01029000", GET_NEXT_DATA, null);
+		assertThat(RecordedResponses.mobileTicketBundle(recording)).isEqualTo(hexStringToByteArray("0102"));
+
+		assertThatThrownBy(() -> RecordedResponses.mobileTicketBundle(recording(SELECT, "9000", GET_NEXT_DATA, null)))
+				.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test

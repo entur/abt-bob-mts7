@@ -10,8 +10,9 @@ import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
  * 2.1). If the handler returns its response in parts itself, each of its parts is returned in parts. A response which is neither successful nor says that
  * there is more is returned as it is.
  * <p>
- * Each part is at most as long as the Le of the GET RESPONSE which asks for it (Ne), as with any command, unless the card ignores Le. The first part is the
- * response of the handler to the command, which is up to the handler.
+ * Each part is at most as long as the Le of the GET RESPONSE which asks for it (Ne), as with any command, unless the card ignores Le, or assumes one: then a
+ * part is as long as for an Le of 00, to any GET RESPONSE, or to one without Le. The first part is the response of the handler to the command, which is up
+ * to the handler.
  */
 
 public abstract class InPartsCommandHandler implements CardCommandHandler {

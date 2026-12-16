@@ -432,7 +432,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		/**
 		 * A command without Le (ISO/IEC 7816-4 case 1 and 3, which a reader is not to send) expects no data in the response, and the default card returns
-		 * none of the MTB to it, and says that there is more (61 00). A card on a reader answered such a command as one with an Le of 00: it returned as much
+		 * none of the MTB to it, and says how many bytes are left (61xx, such as 61 F2 for an MTB of 242 bytes, or 61 00 for a card which does not say, see
+		 * {@linkplain #withRemainingLength(boolean)}). A card on a reader answered such a command as one with an Le of 00: it returned as much
 		 * of the MTB as it does to that, at most the maximum response length, and at most 256 bytes to a command in short length, and said how many bytes are
 		 * left. It returned as much of the other responses (they are whole) as to any Le. A command with an Le is answered as before, so this is not
 		 * {@linkplain #withLeIgnored(boolean)}.
@@ -501,7 +502,8 @@ public class EmulatedMts7Card implements Card, Mts7Exchange {
 
 		/**
 		 * @param lifecycleStatusLast whether the lifecycle status (8A) comes after the extended length information (7F66) in the application-related data,
-		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()})
+		 *                            and not before it (see {@linkplain ApplicationRelatedDataBuilder#withLifecycleStatusLast()}). If it is, it is not
+		 *                            first (see {@linkplain #withLifecycleStatusFirst(boolean)})
 		 * @return this builder
 		 */
 
