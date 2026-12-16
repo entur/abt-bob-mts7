@@ -57,6 +57,20 @@ Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken, Norw
 
 What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side, where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, so either of the two strategies in the middle takes an extra message for some of them.
 
+## Verified on a real card
+
+`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time. On the Norway prototype 1 card (participant 71, MTB of 242 bytes, ATR `3B 85 80 01 80 73 C8 21 10 0E`), on 2026-12-16, it sent one message of three commands:
+
+| Command | Answer |
+| --- | --- |
+| GET NEXT DATA `00 CC 7F 21 00` | `9000`, 242 bytes |
+| GET RESPONSE `00 C0 00 00 00` (speculative) | `6883`, nothing left |
+| INTERNAL AUTHENTICATE | `9000`, 64 bytes |
+
+So the card does not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE: the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time. With each message taking 100 ms, the bulk read took 220 ms and the read one command at a time (two messages for this card) 310 ms, in one run; the rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
+
+It was not tried on the Samtrafiken and the Fidesmo cards, which were not on the reader. The test reads whichever card is.
+
 ## How the exchanges are the same as when reading one command at a time
 
 The plan is only a guess at what the sequential factory will ask for. The factory itself reads the card: `Mts7BulkApduExchangesFactory` hands it the responses to the planned commands, one at a time, as it asks for the commands (`Pipeline` in the source). So the exchanges, and the exceptions, and who is blamed for what, are those of `Mts7ApduExchangesFactory`, and there is no second copy of those rules. A command which it does not ask for, such as the GET RESPONSE of a card whose MTB came in one response, is left out. `Mts7BulkApduExchangesFactoryTest` reads each card of the table both ways, and compares the exchanges command by command and response by response, and verifies the card from them.

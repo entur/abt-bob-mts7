@@ -81,6 +81,9 @@ public class BulkCardReadingIntegrationTest {
 			assertTrue(bulkCard.isVerifiedPrivateKeyPresent());
 			assertEquals(1, messages[0], "messages");
 
+			// the card returns its MTB once for each SELECT, so the application is selected again, as the platform does
+			byte[] selectAgain = card.transceive(SELECT);
+
 			System.out.println("one command at a time:");
 			int[] commands = new int[1];
 			Mts7Exchange oneAtATime = command -> {
@@ -89,7 +92,7 @@ public class BulkCardReadingIntegrationTest {
 				return card.transceive(command);
 			};
 			start = System.currentTimeMillis();
-			Mts7ApduExchanges sequentialExchanges = new Mts7ApduExchangesFactory().createCard(oneAtATime, select);
+			Mts7ApduExchanges sequentialExchanges = new Mts7ApduExchangesFactory().createCard(oneAtATime, selectAgain);
 			long sequentialMilliseconds = System.currentTimeMillis() - start;
 
 			Mts7Card sequentialCard = new VerifyKeyPairMts7CardFactory().create(sequentialExchanges);
