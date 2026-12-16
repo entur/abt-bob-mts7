@@ -16,6 +16,7 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7BulkApduExchangesFactory;
+import no.entur.abt.bob.mts7.simple.reader.Mts7BulkInternalAuthenticateFirstApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7BulkExchange;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 import no.entur.abt.bob.mts7.test.ExternalReaderCard;
@@ -32,10 +33,10 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
  *
  * The commands go to the card as they are, with the responses as the card sent them (see {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}),
  * so that a speculative GET RESPONSE is seen for what it is. The system property <code>mts7.bulk.messageDelay</code> is how many milliseconds each message
- * takes (default 0). With <code>mts7.bulk.internalAuthenticateFirst=true</code> the bulk read sends INTERNAL AUTHENTICATE before the MTB, which assumes that
- * the card returns its MTB after it has signed: the test fails on the number of messages if it does not, and the card is read the other way (see
- * {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(java.util.Random, int, boolean)}). The card signs twice (the signature counter goes
- * up by two), or by three if it is.
+ * takes (default 0). With <code>mts7.bulk.internalAuthenticateFirst=true</code> the bulk read is that of
+ * {@linkplain Mts7BulkInternalAuthenticateFirstApduExchangesFactory}, which sends INTERNAL AUTHENTICATE before the MTB and assumes that the card returns its
+ * MTB after it has signed: the test fails on the number of messages if it does not, and the card is read the other way. The card signs twice (the signature
+ * counter goes up by two), or by three if it is.
  */
 
 public class BulkCardReadingIntegrationTest {
@@ -80,8 +81,9 @@ public class BulkCardReadingIntegrationTest {
 
 			System.out.println("bulk" + (internalAuthenticateFirst ? ", with INTERNAL AUTHENTICATE first" : "") + ":");
 			long start = System.currentTimeMillis();
-			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory(new SecureRandom(), Mts7BulkApduExchangesFactory.DEFAULT_SPECULATIVE_GET_RESPONSES,
-					internalAuthenticateFirst).createCard(bulk, select);
+			Mts7BulkApduExchangesFactory factory = internalAuthenticateFirst ? new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(new SecureRandom())
+					: new Mts7BulkApduExchangesFactory(new SecureRandom());
+			Mts7ApduExchanges bulkExchanges = factory.createCard(bulk, select);
 			long bulkMilliseconds = System.currentTimeMillis() - start;
 
 			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory().create(bulkExchanges);

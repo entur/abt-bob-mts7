@@ -1,6 +1,6 @@
 # Reading a card in bulk
 
-`Mts7BulkApduExchangesFactory` in `simple-reader` reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send. This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
+`Mts7BulkApduExchangesFactory` in `simple-reader` reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send. `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it, sends INTERNAL AUTHENTICATE first (see [below](#internal-authenticate-first)). This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
 
 ## What a message is
 
@@ -24,7 +24,7 @@ INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00
 
 - **Short length.** The cards seen so far say that their responses are at most 256 or 258 bytes (see [the `7F66` table](READER_COMMANDS.md#the-extended-length-information-7f66)), so an extended Le gets nothing more than a short one, and a card which says 256 rejects it, which costs a message here. The reader still uses an extended Le where `Mts7ApduExchangesFactory` does: if the exchange says that the reader supports extended length and the select application response says that responses can be longer than 258 bytes.
 - **A speculative GET RESPONSE.** The MTBs of the cards seen so far are 232 to 259 bytes, which is on both sides of the 256 bytes of a response to a short Le. A card with an MTB of up to 256 bytes returns it to GET NEXT DATA; a card with more says `61xx`, and the rest comes with GET RESPONSE. Sending one GET RESPONSE after GET NEXT DATA in every message means that one message is enough for both, and for any MTB of up to 512 bytes. The reader only asks for its response if the card said that there was more: the sequential factory never asks for it for a card whose MTB came in one response, so it is not among the exchanges.
-- **INTERNAL AUTHENTICATE last, after the MTB.** As in the sequential read, and `Mts7ApduPayloadsFactory` takes the last exchange to be the authentication. It can also be sent first, which is optimistic (see [INTERNAL AUTHENTICATE first](#internal-authenticate-first)).
+- **INTERNAL AUTHENTICATE last, after the MTB.** As in the sequential read, and `Mts7ApduPayloadsFactory` takes the last exchange to be the authentication. `Mts7BulkInternalAuthenticateFirstApduExchangesFactory` sends it first, which is optimistic (see [INTERNAL AUTHENTICATE first](#internal-authenticate-first)).
 
 ### What each accept list is for
 
@@ -34,7 +34,7 @@ INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00
 
 ### INTERNAL AUTHENTICATE first
 
-`new Mts7BulkApduExchangesFactory(random, speculativeGetResponses, true)` sends INTERNAL AUTHENTICATE before the MTB, right after SELECT and GET DATA `6E`, which it needs:
+`new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(random, speculativeGetResponses)` sends INTERNAL AUTHENTICATE before the MTB, right after SELECT and GET DATA `6E`, which it needs:
 
 ```
 INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00   no accept list
@@ -69,7 +69,7 @@ What it costs, and assumes.
 | GET NEXT DATA is rejected, such as with `6A88` | 1, and the card was not asked to sign | 1, the card signed, and it is read again from SELECT: 2 more messages if the card rejects it again (then the exception), 3 if it returns its MTB this time |
 | The transport does not stop at a status word, and the MTB is in more responses | The card has been sent INTERNAL AUTHENTICATE with more to return, and is read again from SELECT: 6 | 2: nothing was sent which cuts off the MTB |
 
-Each is a test in `Mts7BulkApduExchangesFactoryTest`, with the emulated cards, and a card which does not return its MTB after signing is a wrapper which answers `6A88` to GET NEXT DATA after INTERNAL AUTHENTICATE.
+Each is a test in `Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest`, with the emulated cards, and a card which does not return its MTB after signing is a wrapper which answers `6A88` to GET NEXT DATA after INTERNAL AUTHENTICATE.
 
 ### What it takes
 
@@ -118,7 +118,7 @@ With each message taking 100 ms, in one run each: the Norway prototype 1 card to
 
 The test reads whichever card is on the reader. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
 
-With `-Dmts7.bulk.internalAuthenticateFirst=true` the bulk read sends INTERNAL AUTHENTICATE first. Tried on 2026-12-16 on all three of the cards:
+With `-Dmts7.bulk.internalAuthenticateFirst=true` the bulk read is that of `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which sends INTERNAL AUTHENTICATE first. Tried on 2026-12-16 on all three of the cards:
 
 | Card | Command | Answer |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ The Samtrafiken card often fails to power up the first time it is connected with
 
 ## How the exchanges are the same as when reading one command at a time
 
-The plan is only a guess at what the sequential factory will ask for. The factory itself reads the card: `Mts7BulkApduExchangesFactory` hands it the responses to the planned commands, one at a time, as it asks for the commands (`Pipeline` in the source). So the exchanges, and the exceptions, and who is blamed for what, are those of `Mts7ApduExchangesFactory`, and there is no second copy of those rules. A command which it does not ask for, such as the GET RESPONSE of a card whose MTB came in one response, is left out. `Mts7BulkApduExchangesFactoryTest` reads each card of the table both ways, and compares the exchanges command by command and response by response, and verifies the card from them.
+The plan is only a guess at what the sequential factory will ask for. The factory itself reads the card: `Mts7BulkApduExchangesFactory` (and `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it) hands it the responses to the planned commands, one at a time, as it asks for the commands (`Pipeline` in the source). So the exchanges, and the exceptions, and who is blamed for what, are those of `Mts7ApduExchangesFactory`, and there is no second copy of those rules. A command which it does not ask for, such as the GET RESPONSE of a card whose MTB came in one response, is left out. `Mts7BulkApduExchangesFactoryTest` reads each card of the table both ways, and compares the exchanges command by command and response by response, and verifies the card from them.
 
 ## When the plan does not hold
 
