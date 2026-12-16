@@ -14,6 +14,9 @@ import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
+ * <b>Test code, and not part of the artifact.</b> It is how the idea of sending INTERNAL AUTHENTICATE first was tried, on the emulated cards and on three real
+ * ones (see <code>docs/BULK_READ.md</code>), and what <code>BulkCardReadingIntegrationTest</code> uses with <code>-Dmts7.bulk.internalAuthenticateFirst=true</code>.
+ * <p>
  * Reads a card like {@linkplain Mts7BulkApduExchangesFactory}, and gets the same exchanges, but sends INTERNAL AUTHENTICATE <i>before</i> the MTB (after SELECT
  * and the application-related data, which it needs), where {@linkplain Mts7BulkApduExchangesFactory} sends it last, as it is when the card is read one command at
  * a time. The message is <code>[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]</code>.

@@ -38,8 +38,9 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
  * to a message.
  * <p>
  * INTERNAL AUTHENTICATE is the last command of the message, as it is when the card is read one command at a time. It cuts off what the card has left to
- * return, so the message stops before it while the card says that there is more of the MTB. {@linkplain Mts7BulkInternalAuthenticateFirstApduExchangesFactory}
- * sends it before the MTB instead, which is optimistic, and saves messages and commands in some cases.
+ * return, so the message stops before it while the card says that there is more of the MTB. A subclass can send it before the MTB instead, which is
+ * optimistic, and saves messages and commands in some cases: <code>Mts7BulkInternalAuthenticateFirstApduExchangesFactory</code>, which is in the test code of
+ * this artifact, and not part of it.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
  * readers.

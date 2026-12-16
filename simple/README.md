@@ -30,4 +30,3 @@ Talks to the MTS7 card:
 
  * `Mts7BulkExchange` is the transport: it sends a list of commands in one message, each with the status words which let the next be sent
  * `Mts7BulkApduExchangesFactory` reads a card which does as the cards seen so far do in one message
- * `Mts7BulkInternalAuthenticateFirstApduExchangesFactory` sends internal authenticate before the MTB, which saves messages and commands in some cases, and assumes that the card returns its MTB after it has signed
