@@ -20,6 +20,7 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 	private final int partLength;
 	private final boolean remainingLength;
 	private final boolean leIgnored;
+	private final boolean leAssumed;
 
 	// the rest of a response of the handler, without the status word
 	private byte[] pending;
@@ -44,6 +45,18 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 	 */
 
 	protected InPartsCommandHandler(CardCommandHandler handler, int partLength, boolean remainingLength, boolean leIgnored) {
+		this(handler, partLength, remainingLength, leIgnored, false);
+	}
+
+	/**
+	 * @param handler         what the card does
+	 * @param partLength      the maximum number of bytes of data in each response
+	 * @param remainingLength whether the card says how many bytes are left after a part (61xx), or answers 61 00
+	 * @param leIgnored       whether the card returns a part of up to <code>partLength</code> bytes whatever the Le of GET RESPONSE, as for an Le of 00
+	 * @param leAssumed       whether the card returns a part of up to <code>partLength</code> bytes to a GET RESPONSE without Le, as for an Le of 00
+	 */
+
+	protected InPartsCommandHandler(CardCommandHandler handler, int partLength, boolean remainingLength, boolean leIgnored, boolean leAssumed) {
 		if (partLength < 1) {
 			throw new IllegalArgumentException("Expected parts of at least one byte");
 		}
@@ -51,6 +64,7 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 		this.partLength = partLength;
 		this.remainingLength = remainingLength;
 		this.leIgnored = leIgnored;
+		this.leAssumed = leAssumed;
 	}
 
 	@Override
@@ -82,12 +96,12 @@ public abstract class InPartsCommandHandler implements CardCommandHandler {
 
 	/**
 	 * @param command GET RESPONSE
-	 * @return how many bytes it asks for: its Ne, or as for an Le of 00 if the card ignores Le
+	 * @return how many bytes it asks for: its Ne, or as for an Le of 00 if the card ignores Le, or assumes it for a command which has none
 	 */
 
 	private int getNe(byte[] command) {
 		CommandAPDU apdu = new CommandAPDU(command);
-		if (leIgnored) {
+		if (leIgnored || (leAssumed && apdu.getNe() == 0)) {
 			return apdu.isExtendedLength() ? 65536 : 256;
 		}
 		return apdu.getNe();

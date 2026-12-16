@@ -68,8 +68,23 @@ public class ExternalReaderCardFactory {
 		// NOOP
 	}
 
+	/**
+	 * Connect with the card on a reader. The commands go to the card as they are, and the responses come back as the card sent them: javax.smartcardio is
+	 * told not to send GET RESPONSE itself when the card answers 61xx (it does by default, for T=0 and for T=1, and returns the parts as one response), so
+	 * that a recording has the response chaining of the card, and a reader which is tested with it has to ask for the rest of a response itself. The two
+	 * system properties are left as they are if the caller has set them. The JDK reads them once, when it first opens a channel to a card, so they have no
+	 * effect if something else in the JVM has used a card before.
+	 *
+	 * @param timeout how long to wait for a reader, and for a card on it, in milliseconds
+	 * @return the card
+	 * @throws CardException if there is no reader, or no card on it
+	 */
+
 	@SuppressWarnings("restriction")
 	public ExternalReaderCard createCard(long timeout) throws CardException {
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t0GetResponse", "false");
+		System.getProperties().putIfAbsent("sun.security.smartcardio.t1GetResponse", "false");
+
 		CardTerminal cardTerminal = createCardReader(timeout);
 
 		// Connect with the card

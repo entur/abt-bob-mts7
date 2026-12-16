@@ -27,6 +27,11 @@ public class ExtendedLengthInformationTest {
 	private static final byte[] FIDESMO = hexStringToByteArray(
 			"64296E274F10A00000078101010024000114A55E1EBC7A05930300001A7F660802020100020201008A01059000");
 
+	// the select application response of an Entur card, which says that its responses are at most 256 bytes too, with its lifecycle status (8A) right after
+	// the application identifier
+	private static final byte[] ENTUR = hexStringToByteArray(
+			"64296E274F10A0000007810101004700F165B70E6CB38A01007A0593030000017F660802020100020201009000");
+
 	private static final Mts7Exchange EXTENDED_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, true);
 
 	private static final Mts7Exchange SHORT_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, false);
@@ -36,6 +41,8 @@ public class ExtendedLengthInformationTest {
 	@Test
 	public void testRecordedCards() throws Exception {
 		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(FIDESMO));
+		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(ENTUR));
+		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-71-00F165B70E6CB3.json")));
 		assertEquals(258, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-10-0000175F96B61D.json")));
 		assertEquals(256, Mts7ApduExchangesFactory.getMaximumResponseApduLength(getSelectApplicationResponse("/recordings/participant-36-000114C5C31EBB.json")));
 	}
@@ -125,7 +132,7 @@ public class ExtendedLengthInformationTest {
 	@Test
 	public void testIncompleteResponses() throws Exception {
 		// whatever is left of the response, the length is either there or not, and reading it fails no read
-		for (byte[] complete : new byte[][] { FIDESMO, success(EmulatedMts7CardResources.tlv(0x64, applicationRelatedData(1024))) }) {
+		for (byte[] complete : new byte[][] { FIDESMO, ENTUR, success(EmulatedMts7CardResources.tlv(0x64, applicationRelatedData(1024))) }) {
 			int expected = Mts7ApduExchangesFactory.getMaximumResponseApduLength(complete);
 			for (int length = 0; length < complete.length - 2; length++) {
 				byte[] incomplete = success(Arrays.copyOf(complete, length));
@@ -143,6 +150,7 @@ public class ExtendedLengthInformationTest {
 		assertTrue(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, success(applicationRelatedData(1024))));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(SHORT_LENGTH, success(applicationRelatedData(1024))));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, FIDESMO));
+		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, ENTUR));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, null));
 		assertFalse(Mts7ApduExchangesFactory.useExtendedLength(EXTENDED_LENGTH, hexStringToByteArray("9000")));
 

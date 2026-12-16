@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.api.pm.model.MtbJwkPublic;
 import no.entur.abt.bob.mts7.api.LifecycleStatus;
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
@@ -1210,6 +1211,91 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
 				.withKeyPair(rsaCardKeyPair)
 				.asFidesmoCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasLongestResponseOf(258);
+	}
+
+	// a card which answers as the card of Entur on a reader did
+
+	@Test
+	public void testEnturCard() throws Exception {
+		// the MTB is shorter than 256 bytes here, and comes in one response
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asEnturCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasResponsesWithinLengths();
+	}
+
+	@Test
+	public void testEnturCardIsReadWithoutExtendedLength() throws Exception {
+		// the reader supports extended length, but the card says that its responses are at most 256 bytes, so there is no round trip with an extended Le
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asEnturCard()
+				.build();
+
+		card.read();
+
+		for (byte[] command : card.getCommands()) {
+			assertFalse(new CommandAPDU(command).isExtendedLength(), "Extended length: " + ByteArrayHexStringConverter.toHexString(command));
+		}
+	}
+
+	@Test
+	public void testEnturCardOnTheBackend() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asEnturCard()
+				.build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.build();
+
+		Mts7Card verified = factory.create(card.read());
+
+		assertThat(verified).isVerified();
+		assertEquals(256, verified.getMaximumCommandApduLength());
+		assertEquals(256, verified.getMaximumResponseApduLength());
+	}
+
+	@Test
+	public void testEnturCardWithAProcessor() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.asEnturCard()
+				.build();
+		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
+				.withParticipantPublicKeys(keys)
+				.withExecutor(verifiers.getExecutor())
+				.build();
+
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
+
+		assertThat(verified).isVerified();
+	}
+
+	@Test
+	public void testEnturCardWithALongerMobileTicketBundle() throws Exception {
+		// An MTB which does not fit in one response: 256 bytes and 61xx with the bytes which are left, and the rest to GET RESPONSE. That is 258 bytes,
+		// more than the 256 of the extended length information of the card, which seems to count bytes of data, so the responses are not within lengths
+		// as they are read here.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withNotBefore("20230616T110236Z")
+				.withExpires("20301231T235959Z")
+				.asEnturCard()
+				.build();
+
+		assertThat(card).isVerifiedByAll(verifiers);
+		assertThat(card).hasLongestResponseOf(258);
+	}
+
+	@Test
+	public void testEnturCardWithAnRsaKey() throws Exception {
+		// the MTB in parts of 256 bytes and 61xx, and the rest to GET RESPONSE, and the signature of 256 bytes and 90 00
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer)
+				.withKeyPair(rsaCardKeyPair)
+				.asEnturCard()
 				.build();
 
 		assertThat(card).isVerifiedByAll(verifiers);

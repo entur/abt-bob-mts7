@@ -97,6 +97,11 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	// says that its responses are at most 256 bytes, rejects an extended Le with 6700, and returns the MTB (232 bytes) in a single response to a short Le
 	private static CardRecording participant36;
 
+	// says that its responses are at most 256 bytes, rejects an extended Le with 6700, and returns the MTB (242 bytes, without a not-before date) in a single
+	// response to a short Le. The recording has the responses as the card sent them (as the JDK does not ask for the rest of a response itself, see
+	// ExternalReaderCardFactory).
+	private static CardRecording participant71;
+
 	// the issuers of the emulated cards: one which signs with ES256, and one which signs with RS256, which makes for a long MTB
 	private static EmulatedMts7CardIssuer issuer;
 	private static EmulatedMts7CardIssuer rsaIssuer;
@@ -113,6 +118,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		participant10 = factory.read("/recordings/participant-10-0000175F96B61D.json");
 		participant36 = factory.read("/recordings/participant-36-000114C5C31EBB.json");
+		participant71 = factory.read("/recordings/participant-71-00F165B70E6CB3.json");
 	}
 
 	private static byte[] getResponse(CardRecording recording, int index) {
@@ -163,11 +169,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	 */
 
 	private void assertRecordedCardRead(CardRecording recording, boolean extendedLength, byte[]... expectedCommands) throws Exception {
-		List<TransceiveInvocation> invocations = recording.getTransceiveInvocations();
-
-		// the response to the last get next data, without the status bytes
-		byte[] getNextDataResponse = invocations.get(invocations.size() - 2).getResponse();
-		byte[] mtb = Arrays.copyOf(getNextDataResponse, getNextDataResponse.length - 2);
+		byte[] mtb = RecordedMobileTicketBundle.of(recording);
 
 		SimulatedCard card = new SimulatedCard(recording, extendedLength, 256, mtb);
 		Mts7ApduExchanges exchanges = read(Mts7Exchange.withExtendedLength(new DefaultMts7Card(card), true),
@@ -200,6 +202,18 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// The card says that its responses are at most 256 bytes, so a short Le, which the MTB fits in. An extended Le would be rejected, and cost a round
 		// trip.
 		assertRecordedCardRead(participant36, false, GET_NEXT_DATA_SHORT_LENGTH);
+	}
+
+	@Test
+	public void testParticipant71Card() throws Exception {
+		// The card says that its responses are at most 256 bytes, so a short Le, which the MTB fits in: 242 bytes, and no GET RESPONSE. (With a not-before
+		// date, as the card had when it was first issued, it was 259 bytes: 256 and 61 03, and the 3 which were left to GET RESPONSE.) An extended Le would
+		// be rejected, and cost a round trip.
+		assertEquals(3, participant71.getTransceiveInvocations().size());
+		assertEquals(242 + 2, getResponse(participant71, 1).length);
+		assertEquals(242, RecordedMobileTicketBundle.of(participant71).length);
+
+		assertRecordedCardRead(participant71, false, GET_NEXT_DATA_SHORT_LENGTH);
 	}
 
 	// The other cards are emulated cards, which say what they do by name. Each is read with the plain reader, and with the reader which gives a processor
