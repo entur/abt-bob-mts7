@@ -208,6 +208,11 @@ public class Mts7BulkApduExchangesFactory {
 	 * INTERNAL AUTHENTICATE, which cuts off what the card has left to return, is not sent while there is more. A command which the card does not answer so, or a
 	 * GET NEXT DATA which it rejects, stops the message: the card is not asked to sign when the read is bound to fail, and it is not sent a command which it was
 	 * not meant to be sent.
+	 * <p>
+	 * But for one case, which is not solved: an accept list is the same whatever the card answered before it, so a card which says that there is more of the
+	 * MTB (61xx), and then answers GET RESPONSE with one of the statuses which a card with nothing left answers, is asked to sign, and the read fails. No card
+	 * seen so far does so. Stopping the message there would take a message more for every card whose MTB is in one response, and telling the two apart takes
+	 * an instruction which is only sent after 61xx, which {@linkplain Mts7BulkExchange} does not have.
 	 *
 	 * @param plan                 the commands so far
 	 * @param extendedLength       true if the MTB is asked for with an extended Le

@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
@@ -122,6 +123,25 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 		assertArrayEquals(new byte[] { 0x6A, (byte) 0x88 }, e.getResponse());
 		assertEquals(1, messages.messages.size());
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "GET NEXT DATA", "GET NEXT DATA");
+	}
+
+	@Test
+	public void testCardWhichSaysThatThereIsMoreAndThenHasNothingLeftIsAskedToSign() throws Exception {
+		// not solved: an accept list is the same whatever the card answered before, so 6883 to the GET RESPONSE lets the message go on, as for a card whose
+		// MTB was in one response. The card signs, and the read fails as when it is read one command at a time.
+		EmulatedMts7Card card = samtrafiken().build();
+		Messages messages = new Messages(Mts7BulkExchange.over(command -> {
+			if ((command[1] & 0xFF) == 0xC0) {
+				// not sent to the card
+				return new byte[] { 0x68, (byte) 0x83 };
+			}
+			return card.transceive(command);
+		}));
+
+		assertThrows(Mts7Exception.class, () -> new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, select(card)));
+
+		assertEquals(1, messages.messages.size());
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
 	}
 
 	@Test

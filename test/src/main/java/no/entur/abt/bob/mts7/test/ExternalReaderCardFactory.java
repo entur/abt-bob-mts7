@@ -18,6 +18,9 @@ public class ExternalReaderCardFactory {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(ExternalReaderCardFactory.class);
 
+	// how long to wait before the connection with a card is tried again, in milliseconds
+	private static final long CONNECT_INTERVAL = 1000;
+
 	@SuppressWarnings("restriction")
 	public CardTerminal createCardReader(long timeout) throws CardException {
 		TerminalFactory factory = TerminalFactory.getDefault();
@@ -78,7 +81,8 @@ public class ExternalReaderCardFactory {
 	 * its own (such as a fork of its own in a test) for a recording.
 	 * <p>
 	 * A card on a reader may not power up the first time it is asked to (<code>pcscd</code> logs "Card absent or mute", and the connection fails with
-	 * <code>SCARD_E_PROTO_MISMATCH</code> or <code>SCARD_E_NO_SMARTCARD</code>), so the connection is tried again, once a second, until the timeout is up.
+	 * <code>SCARD_E_PROTO_MISMATCH</code> or <code>SCARD_E_NO_SMARTCARD</code>), so the connection is tried again, once a second, as long as that is before
+	 * the timeout is up.
 	 *
 	 * @param timeout how long to wait for a reader, and for a card on it which powers up, in milliseconds
 	 * @return the card
@@ -107,12 +111,13 @@ public class ExternalReaderCardFactory {
 			try {
 				return cardTerminal.connect("*");
 			} catch (CardException e) {
-				if (System.currentTimeMillis() >= deadline) {
+				// the next try would not be before the deadline
+				if (deadline - System.currentTimeMillis() <= CONNECT_INTERVAL) {
 					throw e;
 				}
 				LOGGER.info("Could not connect with the card, trying again: {}", e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
 				try {
-					Thread.sleep(1000);
+					Thread.sleep(CONNECT_INTERVAL);
 				} catch (InterruptedException interrupted) {
 					Thread.currentThread().interrupt();
 					throw e;
