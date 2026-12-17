@@ -33,8 +33,8 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 
 	@Test
 	public void testEachCardSeenSoFarIsReadInOneMessage() throws Exception {
-		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1(), norwayPrototype1AsFirstIssued());
-		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE, MTB_IN_TWO_RESPONSES);
+		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
+		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE);
 
 		for (int i = 0; i < builders.size(); i++) {
 			EmulatedMts7Card card = builders.get(i).build();

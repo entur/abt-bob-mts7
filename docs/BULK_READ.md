@@ -80,13 +80,12 @@ Each is a test in `Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest`, w
 | Samtrafiken (participant 10) | 258 bytes: 256 and `61 02`, then 2 | GET NEXT DATA, GET RESPONSE, INTERNAL AUTHENTICATE: 3 messages | 1 message |
 | Fidesmo (participant 36) | 232 bytes | GET NEXT DATA, INTERNAL AUTHENTICATE: 2 messages | 1 message |
 | Norway prototype 1 (participant 71) | 242 bytes | 2 messages | 1 message |
-| Norway prototype 1, as it was first issued | 259 bytes: 256 and `61 03`, then 3 | 3 messages | 1 message |
 
 If SELECT has not been done, one command at a time takes one message more, and bulk still one. The card is sent one command more than it is asked for if its MTB is in one response (the GET RESPONSE, which it answers with an error), which is a command on the card side and not a message.
 
 ### What else was weighed
 
-Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken, Norway prototype 1 as first issued), and for one whose MTB is up to 256 (Fidesmo, Norway prototype 1):
+Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken), and for one whose MTB is up to 256 (Fidesmo, Norway prototype 1):
 
 | Strategy | Over 256 | Up to 256 | |
 | --- | --- | --- | --- |

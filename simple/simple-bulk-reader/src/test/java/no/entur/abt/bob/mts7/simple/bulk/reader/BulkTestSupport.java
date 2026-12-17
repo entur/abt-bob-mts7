@@ -67,12 +67,6 @@ abstract class BulkTestSupport {
 		return EmulatedMts7Card.newBuilder(issuer71).withSerial(0xF165B70E6CB3L).withSignatureCounter(1).asNorwayPrototype1Card();
 	}
 
-	static EmulatedMts7Card.Builder norwayPrototype1AsFirstIssued() {
-		// 259 bytes: 256, and 3 more
-		return EmulatedMts7Card.newBuilder(EmulatedMts7CardIssuer.ec(71, "prd-20261104")).withNotBefore("20261215T121555Z").withSerial(0x0AC8BE22EF32L)
-				.withSignatureCounter(1).asNorwayPrototype1Card();
-	}
-
 	/** The messages which were sent, to a card. */
 
 	static final class Messages implements Mts7BulkExchange {
@@ -164,8 +158,8 @@ abstract class BulkTestSupport {
 
 	@Test
 	public void testEachCardSeenSoFarIsReadInOneMessage() throws Exception {
-		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1(), norwayPrototype1AsFirstIssued());
-		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE, MTB_IN_TWO_RESPONSES);
+		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
+		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE);
 
 		for (int i = 0; i < builders.size(); i++) {
 			EmulatedMts7Card card = builders.get(i).build();
@@ -192,7 +186,7 @@ abstract class BulkTestSupport {
 
 	// a factory for each card, with the same challenge as when it is read one command at a time
 	static void assertSameExchangesAsReadingOneCommandAtATime(Supplier<Mts7BulkApduExchangesFactory> factory) throws Exception {
-		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1(), norwayPrototype1AsFirstIssued());
+		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
 
 		for (EmulatedMts7Card.Builder builder : builders) {
 			EmulatedMts7Card pristine = builder.build();

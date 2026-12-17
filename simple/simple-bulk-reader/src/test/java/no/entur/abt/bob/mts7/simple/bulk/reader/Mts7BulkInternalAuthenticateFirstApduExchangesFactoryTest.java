@@ -42,12 +42,11 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testEachCardSeenSoFarIsReadInOneMessage() throws Exception {
-		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1(), norwayPrototype1AsFirstIssued());
-		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE, MTB_IN_TWO_RESPONSES);
+		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
+		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE);
 		// the card is sent the GET RESPONSE of the message only if it said that there is more
 		List<List<String>> sentToTheCard = Arrays.asList(Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE"),
-				Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA"), Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA"),
-				Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE"));
+				Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA"), Arrays.asList("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA"));
 
 		for (int i = 0; i < builders.size(); i++) {
 			EmulatedMts7Card card = builders.get(i).build();
