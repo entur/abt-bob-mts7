@@ -1,8 +1,9 @@
 package no.entur.abt.bob.mts7.core;
 
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLength;
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.commandMustBeAccepted;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLengthCommand;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLeResponse;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLengthResponse;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -273,7 +274,7 @@ public class Mts7ApduPayloadsFactory {
 				return false;
 			}
 			byte[] response = exchanges.get(index - 1).getResponse();
-			if (response.length != 2 || (response[0] & 0xFF) != 0x6C) {
+			if (!isWrongLeResponse(response)) {
 				return false;
 			}
 			int asked = (response[1] & 0xFF) == 0 ? 256 : response[1] & 0xFF;
@@ -423,7 +424,7 @@ public class Mts7ApduPayloadsFactory {
 	 * <li>The card asks for an exact Le (6Cxx), gets it, and rejects that too (6Cxx again, or 6700). It contradicts itself, so there is nothing more the reader
 	 * could have sent.</li>
 	 * <li>The card rejects a short Le of 00 with 6700. That is the last length a reader can send the command with (see
-	 * {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
+	 * {@linkplain Mts7CommandLengths#commandMustBeAccepted(byte[])}), so a card which says 61xx and then rejects GET RESPONSE with it, or rejects the command itself with it, cannot
 	 * be read at all.</li>
 	 * </ul>
 	 * Only the last exchange of the chain is looked at for this, as what came before it was followed up by the reader. A card can also just stop responding, or
@@ -436,7 +437,7 @@ public class Mts7ApduPayloadsFactory {
 	 * @throws UnexpectedCardResponseException if the card still says that there is more after {@value #MAXIMUM_GET_RESPONSE_COMMANDS} GET RESPONSE commands
 	 *                                         (where one sent again after 6700 or 6Cxx counts once), asks for other lengths although it was sent the Le which it
 	 *                                         asked for, or rejects the last command with wrong length (6700) although there are no other lengths to send it with
-	 *                                         (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}) (a problem on the card side)
+	 *                                         (see {@linkplain Mts7CommandLengths#commandMustBeAccepted(byte[])}) (a problem on the card side)
 	 */
 
 	protected static InsufficientCardCommandsException checkChain(Chain chain) throws MalformedCardCommandException, UnexpectedCardResponseException {
@@ -505,7 +506,7 @@ public class Mts7ApduPayloadsFactory {
 				if (!isLengthRejection(exchange.getCommand(), exchange.getResponse()) || !isSameCommand(exchange.getCommand(), last.getCommand())) {
 					break;
 				}
-				if (isWrongLength(exchange.getResponse()) && mustBeAccepted(exchange.getCommand())) {
+				if (isWrongLengthResponse(exchange.getResponse()) && commandMustBeAccepted(exchange.getCommand())) {
 					noOtherLengths = true;
 					break;
 				}
@@ -536,7 +537,7 @@ public class Mts7ApduPayloadsFactory {
 	 * Whether the card rejected the lengths of a command: wrong Le, with the exact length in SW2 (6Cxx, ISO/IEC 7816-4 section 5.6), or wrong length (6700).
 	 * These are checking errors, so the card did not execute the command, and a reader may send it again with other lengths. If it does, and the card then
 	 * responds, the rejection is not held against anyone. If the rejection is the last of it, who is to blame depends on whether the card had to accept the
-	 * lengths (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])}), which {@linkplain #checkChain(Chain, boolean)} decides.
+	 * lengths (see {@linkplain Mts7CommandLengths#commandMustBeAccepted(byte[])}), which {@linkplain #checkChain(Chain, boolean)} decides.
 	 * <p>
 	 * Select application in extended length is rejected with other status words too. Extended length is optional (MTS7 section 3.1.4), and whether a card
 	 * supports it is not known before its application is selected, so a card need not make anything of such a command: it may not find the application
@@ -552,10 +553,10 @@ public class Mts7ApduPayloadsFactory {
 		if (response.length != 2) {
 			return false;
 		}
-		if ((response[0] & 0xFF) == 0x6C || isWrongLength(response)) {
+		if (isWrongLeResponse(response) || isWrongLengthResponse(response)) {
 			return true;
 		}
-		return isError(response) && command.length >= 4 && isSelectApplication(command) && isExtendedLength(command);
+		return isError(response) && command.length >= 4 && isSelectApplication(command) && isExtendedLengthCommand(command);
 	}
 
 	/**

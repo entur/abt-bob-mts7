@@ -1,5 +1,8 @@
 package no.entur.abt.bob.mts7.test.record;
 
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLeResponse;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLengthResponse;
+
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -159,7 +162,6 @@ public final class RecordedResponses {
 
 	// the command was not accepted with its Le: wrong length (6700, i.e. an extended Le), or the Le which the card asks for (6Cxx)
 	private static boolean isLengthRejection(byte[] response) {
-		int sw1 = response[response.length - 2] & 0xFF;
-		return response.length == 2 && ((sw1 == 0x67 && response[1] == 0x00) || sw1 == 0x6C);
+		return isWrongLengthResponse(response) || isWrongLeResponse(response);
 	}
 }
