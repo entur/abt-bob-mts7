@@ -1,6 +1,6 @@
 # The commands which the reader sends
 
-`Mts7ApduExchangesFactory` in `simple-reader`, and `ProcessorMts7ApduExchangesFactory` in `reader`, which sends the same commands, read a card with four commands, and with GET RESPONSE for the parts of a response. This is which commands they send, with which Le, and what they do with the answers. For who is to blame when a card or a reader goes wrong, see [Who is to blame](WHO_IS_TO_BLAME.md#command-by-command).
+`Mts7ApduExchangesFactory` in `simple-reader`, and `ProcessorMts7ApduExchangesFactory` in `reader`, which sends the same commands, read a card with four commands, and with GET RESPONSE for the parts of a response. This is which commands they send, with which Le, and what they do with the answers. For who is to blame when a card or a reader goes wrong, see [Who is to blame](WHO_IS_TO_BLAME.md#command-by-command). To read the card in as few messages as possible over a transport where each message takes a while, see [reading a card in bulk](BULK_READ.md).
 
 ## Le
 
