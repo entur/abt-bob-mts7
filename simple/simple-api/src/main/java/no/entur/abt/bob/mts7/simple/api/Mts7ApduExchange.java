@@ -35,4 +35,9 @@ public class Mts7ApduExchange {
 	public void writeResponsePayload(ByteArrayOutputStream out) {
 		out.write(response, 0, response.length - 2);
 	}
+
+	public void writeResponse(ByteArrayOutputStream out) {
+		out.write(response, 0, response.length);
+	}
+
 }

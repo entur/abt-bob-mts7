@@ -1,8 +1,9 @@
 package no.entur.abt.bob.mts7.simple.reader;
 
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLength;
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLength;
-import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.mustBeAccepted;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.commandMustBeAccepted;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isExtendedLengthCommand;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLeResponse;
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLengthResponse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -16,6 +17,7 @@ import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths;
+import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.tlv.parser.LenientTlvPullParser;
 
@@ -175,7 +177,7 @@ public class Mts7ApduExchangesFactory {
 		byte[] getNextData = GET_NEXT_DATA_COMMAND.clone();
 		byte[] getNextDataResponse = transceive(card, getNextData);
 
-		if (isWrongLength(getNextDataResponse)) {
+		if (isWrongLengthResponse(getNextDataResponse)) {
 			// The card does not support extended length. Wrong length is a checking error, so the command was not executed (ISO 7816-4 section 5.6) and the
 			// current MTB is still the first; try again with short length, also for GET RESPONSE.
 			return transceiveAll(card, GET_NEXT_DATA_SHORT_LENGTH_COMMAND.clone(), null, GET_RESPONSE_SHORT_LENGTH_COMMAND);
@@ -215,7 +217,7 @@ public class Mts7ApduExchangesFactory {
 			// File Management Data, if the card returns it, possibly in parts (MTS7 section 2.1)
 			return transceiveAll(card, selectApplication, selectApplicationResponse, GET_RESPONSE_SHORT_LENGTH_COMMAND);
 		} catch (UnexpectedCardResponseException e) {
-			if ((e.getCommand()[1] & 0xFF) == 0xC0 && isWrongLength(e.getResponse())) {
+			if ((e.getCommand()[1] & 0xFF) == 0xC0 && isWrongLengthResponse(e.getResponse())) {
 				// The card has selected the application (61xx), but rejects GET RESPONSE with every length. Only the application-related data is needed
 				// from the response, so the card gets to return it to GET DATA, and is to blame if it does not.
 				return null;
@@ -284,47 +286,47 @@ public class Mts7ApduExchangesFactory {
 
 	protected static byte[] transceiveAll(Mts7Exchange card, byte[] command, byte[] response, byte[] getResponseCommand)
 			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException, InsufficientCardCommandsException {
-		byte[][] exchange = transceiveWithLengths(card, command, response);
-		command = exchange[0];
-		response = exchange[1];
-		if (!isContinue(response)) {
-			checkSuccess(command, response);
-			return response;
+		Mts7ApduExchange exchange = transceiveWithLengths(card, command, response);
+		if (!isContinue(exchange.getResponse())) {
+			// all of the response in one
+			checkSuccess(exchange.getCommand(), exchange.getResponse());
+			return exchange.getResponse();
 		}
 
-		ByteArrayOutputStream bout = new ByteArrayOutputStream();
+		// GET RESPONSE as each part is asked for: with short length once the card has rejected an extended one
+		byte[] nextGetResponse = getResponseCommand;
+
+		ByteArrayOutputStream bout = new ByteArrayOutputStream(SHORT_LENGTH_RESPONSE_APDU_LENGTH * 2);
 		int count = 0;
 		do {
-			// save payload only
-			bout.write(response, 0, response.length - 2);
+			exchange.writeResponsePayload(bout);
 
 			if (count++ >= MAX_GET_RESPONSE_COMMANDS) {
 				// still more data
-				throw new UnexpectedCardResponseException(command, response);
+				throw new UnexpectedCardResponseException(exchange.getCommand(), exchange.getResponse());
 			}
 
 			// a copy for each GET RESPONSE, as each is recorded
-			byte[] getResponse = getResponseCommand.clone();
+			byte[] getResponse = nextGetResponse.clone();
 			byte[] getResponseResponse = transceive(card, getResponse);
-			if (isWrongLength(getResponseResponse) && isExtendedLength(getResponse)) {
+			if (isWrongLengthResponse(getResponseResponse) && isExtendedLengthCommand(getResponse)) {
 				// the card does not support an extended Le for GET RESPONSE (MTS7 section 3.1.4): short length for this part and the rest, rather than an
 				// extended Le which the card rejects for each part. Not the Le which the card asks for (6Cxx), which is for one part only.
-				getResponseCommand = withNe(getResponseCommand, 256);
+				nextGetResponse = withNe(nextGetResponse, 256);
 			}
 			exchange = transceiveWithLengths(card, getResponse, getResponseResponse);
-			command = exchange[0];
-			response = exchange[1];
-		} while (isContinue(response));
+		} while (isContinue(exchange.getResponse()));
 
-		checkSuccess(command, response);
-		// i.e. including status code
-		bout.write(response, 0, response.length);
+		checkSuccess(exchange.getCommand(), exchange.getResponse());
+		// the last part with its status word, after the payloads of the parts before it
+		exchange.writeResponse(bout);
 		return bout.toByteArray();
 	}
 
 	/**
-	 * Send a command, and send it again with other lengths for as long as the card asks for that: with a short Le if the card rejects an extended one, and with
-	 * the exact Le if the card says which (6Cxx). A card which then rejects the Le which it asked for is to blame.
+	 * Send a command, and send it again with other lengths if the card asks for that: first with short lengths if the card rejects an extended length with
+	 * wrong length (6700), as it need not support it (MTS7 section 3.1.4), and then with the exact Le if the card says which (6Cxx, ISO/IEC 7816-4 section
+	 * 5.6). A card which then rejects the Le which it asked for is to blame.
 	 *
 	 * @param card     the card
 	 * @param command  the command
@@ -336,26 +338,25 @@ public class Mts7ApduExchangesFactory {
 	 *                                         side)
 	 */
 
-	protected static byte[][] transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
+	protected static Mts7ApduExchange transceiveWithLengths(Mts7Exchange card, byte[] command, byte[] response)
 			throws IOException, MalformedCardResponseException, UnexpectedCardResponseException {
-		if (response == null) {
-			response = transceive(card, command);
+		byte[] lastCommand = command;
+		byte[] lastResponse = response != null ? response : transceive(card, command);
+		if (isWrongLengthResponse(lastResponse) && isExtendedLengthCommand(lastCommand)) {
+			// short lengths, with a short Le of 00 for all of the response
+			lastCommand = withNe(lastCommand, 256);
+			lastResponse = transceive(card, lastCommand);
 		}
-		// at most twice: from an extended to a short length, and then with the exact Le
-		for (int i = 0; i < 2; i++) {
-			byte[] again = getCommandAgain(command, response);
-			if (again == null) {
-				break;
-			}
-			boolean asked = (response[0] & 0xFF) == 0x6C;
-			command = again;
-			response = transceive(card, command);
-			if (asked && response.length == 2 && ((response[0] & 0xFF) == 0x6C || isWrongLength(response))) {
-				// the card got the Le which it asked for
-				throw new UnexpectedCardResponseException(command, response);
+		if (isWrongLeResponse(lastResponse)) {
+			// the exact Le, where 00 is 256
+			lastCommand = withNe(lastCommand, lastResponse[1] == 0 ? 256 : lastResponse[1] & 0xFF);
+			lastResponse = transceive(card, lastCommand);
+			if (isWrongLeResponse(lastResponse) || isWrongLengthResponse(lastResponse)) {
+				// the card rejected the Le which it asked for
+				throw new UnexpectedCardResponseException(lastCommand, lastResponse);
 			}
 		}
-		return new byte[][] { command, response };
+		return new Mts7ApduExchange(lastCommand, lastResponse);
 	}
 
 	/**
@@ -364,7 +365,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param command  the command
 	 * @param response the complete response to it
 	 * @throws UnexpectedCardResponseException   if not (a problem on the card side). That goes for wrong length (6700) too, if there are no other lengths to
-	 *                                           send the command with (see {@linkplain Mts7CommandLengths#mustBeAccepted(byte[])})
+	 *                                           send the command with (see {@linkplain Mts7CommandLengths#commandMustBeAccepted(byte[])})
 	 * @throws InsufficientCardCommandsException if the card rejected the lengths of a command which it need not accept (6700), and there are other lengths to
 	 *                                           send it with (a problem with the reader)
 	 */
@@ -373,33 +374,10 @@ public class Mts7ApduExchangesFactory {
 		if (isSuccess(response)) {
 			return;
 		}
-		if (isWrongLength(response) && !mustBeAccepted(command)) {
+		if (isWrongLengthResponse(response) && !commandMustBeAccepted(command)) {
 			throw new InsufficientCardCommandsException("Command rejected with wrong length (6700), and not sent again with other lengths", command, response);
 		}
 		throw new UnexpectedCardResponseException(command, response);
-	}
-
-	/**
-	 * The command to send again, if the card asks for another Le: the exact Le (6Cxx, ISO/IEC 7816-4 section 5.6), or a short Le if the card rejects an
-	 * extended length with wrong length (6700), as it need not support it (MTS7 section 3.1.4).
-	 *
-	 * @param command  the command
-	 * @param response the response to it
-	 * @return the command with another Le, or null if the card does not ask for it
-	 */
-
-	protected static byte[] getCommandAgain(byte[] command, byte[] response) {
-		if (response.length != 2) {
-			return null;
-		}
-		if ((response[0] & 0xFF) == 0x6C) {
-			// 00 is 256
-			return withNe(command, response[1] == 0 ? 256 : response[1] & 0xFF);
-		}
-		if (isWrongLength(response) && isExtendedLength(command)) {
-			return withNe(command, 256);
-		}
-		return null;
 	}
 
 	protected static byte[] withNe(byte[] command, int ne) {
@@ -454,8 +432,16 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected static boolean useExtendedLength(Mts7Exchange card, byte[] applicationRelatedData) {
-		return card.isExtendedLengthSupported() && applicationRelatedData != null
-				&& getMaximumResponseApduLength(applicationRelatedData) > SHORT_LENGTH_RESPONSE_APDU_LENGTH;
+		if (!card.isExtendedLengthSupported()) {
+			// the reader does not support extended length
+			return false;
+		}
+		if (applicationRelatedData == null) {
+			// the card has not said whether it supports extended length
+			return false;
+		}
+		// only a card which returns longer responses than to a short Le gets more to an extended Le
+		return getMaximumResponseApduLength(applicationRelatedData) > SHORT_LENGTH_RESPONSE_APDU_LENGTH;
 	}
 
 	/**
@@ -499,12 +485,17 @@ public class Mts7ApduExchangesFactory {
 				return -1;
 			}
 			LenientTlvPullParser extendedLengthInformation = applicationRelatedData.parseTagLengthValuePayload();
-			// the maximum length of a command APDU, and then of a response APDU
-			if (extendedLengthInformation.skipTo(INTEGER) && extendedLengthInformation.skipTo(INTEGER)) {
-				int length = extendedLengthInformation.getPayloadAsUnsignedInt();
-				if (length != -1) {
-					return length;
-				}
+			if (!extendedLengthInformation.skipTo(INTEGER)) {
+				// not even the maximum length of a command APDU, which comes first
+				continue;
+			}
+			if (!extendedLengthInformation.skipTo(INTEGER)) {
+				// not the maximum length of a response APDU, which comes second
+				continue;
+			}
+			int length = extendedLengthInformation.getPayloadAsUnsignedInt();
+			if (length != -1) {
+				return length;
 			}
 		} while (true);
 	}
