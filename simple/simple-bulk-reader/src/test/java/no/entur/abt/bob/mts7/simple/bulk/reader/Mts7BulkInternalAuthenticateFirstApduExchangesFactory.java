@@ -1,10 +1,5 @@
 package no.entur.abt.bob.mts7.simple.bulk.reader;
 
-import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA;
-import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_NEXT_DATA_SHORT_LENGTH;
-import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE;
-import static no.entur.abt.bob.mts7.simple.bulk.reader.Sequential.GET_RESPONSE_SHORT_LENGTH;
-
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.List;
@@ -12,6 +7,7 @@ import java.util.Random;
 
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
+import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 
 /**
  * <b>Test code, and not part of the artifact.</b> It is how the idea of sending INTERNAL AUTHENTICATE first was tried, on the emulated cards and on three real
@@ -88,14 +84,11 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 
 	@Override
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		byte[] getNextDataCommand = extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH;
-		byte[] getResponseCommand = extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH;
-
-		Planned getNextData = new Planned(getNextDataCommand, false, speculativeGetResponses == 0 ? SUCCESS : MORE);
+		Planned getNextData = new Planned(Mts7ReaderCommands.getNextData(extendedLength), false, speculativeGetResponses == 0 ? SUCCESS : MORE);
 		plan.add(getNextData);
 		for (int i = 0; i < speculativeGetResponses; i++) {
 			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(getResponseCommand, true, last ? new String[0] : MORE));
+			plan.add(new Planned(Mts7ReaderCommands.getResponse(extendedLength), true, last ? new String[0] : MORE));
 		}
 		Planned internalAuthenticateCommand = new Planned(internalAuthenticate, false);
 		// the sequential factory asks for it last, and gets the response which was sent with the first message
