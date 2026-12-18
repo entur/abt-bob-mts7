@@ -123,8 +123,13 @@ public class Mts7BulkApduExchangesFactory {
 	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
 		byte[] internalAuthenticate = new ReadFactory(random, null).createInternalAuthenticateCommand();
 
-		List<Planned> plan = isComplete(selectApplicationResponse) ? plan(bulkExchange, selectApplicationResponse, internalAuthenticate)
-				: Collections.<Planned>emptyList();
+		List<Planned> plan;
+		if (isComplete(selectApplicationResponse)) {
+			plan = plan(bulkExchange, selectApplicationResponse, internalAuthenticate);
+		} else {
+			// nothing planned: each command is sent on its own
+			plan = Collections.emptyList();
+		}
 		Pipeline pipeline = newPipeline(bulkExchange, plan);
 		try {
 			return new ReadFactory(random, internalAuthenticate).createCard(pipeline, selectApplicationResponse);
@@ -158,9 +163,14 @@ public class Mts7BulkApduExchangesFactory {
 		return new Mts7ApduExchangesFactory(random).createCard(new Pipeline(bulkExchange, Collections.<Planned>emptyList(), SUCCESS_OR_MORE, 0), null);
 	}
 
-	// SELECT is to be sent (no response), or has been, and was answered with success: its response is complete, and the read can be planned
+	// whether the select application response is complete, so that the read can be planned
 	private static boolean isComplete(byte[] selectApplicationResponse) {
-		return selectApplicationResponse == null || Sequential.isSuccessful(selectApplicationResponse);
+		if (selectApplicationResponse == null) {
+			// SELECT is to be sent, as the first command of the plan
+			return true;
+		}
+		// SELECT has been sent: complete if it was answered with success, and not to be continued (61xx) or an error
+		return Sequential.isSuccessful(selectApplicationResponse);
 	}
 
 	/**
@@ -220,11 +230,14 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		plan.add(new Planned(extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH, false,
-				speculativeGetResponses == 0 ? SUCCESS : SUCCESS_OR_MORE));
+		byte[] getNextDataCommand = extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH;
+		byte[] getResponseCommand = extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH;
+
+		// that there is more of the MTB lets the first speculative GET RESPONSE be sent, if there is one
+		plan.add(new Planned(getNextDataCommand, false, speculativeGetResponses == 0 ? SUCCESS : SUCCESS_OR_MORE));
 		for (int i = 0; i < speculativeGetResponses; i++) {
 			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH, true, last ? NOTHING_LEFT : NOTHING_LEFT_OR_MORE));
+			plan.add(new Planned(getResponseCommand, true, last ? NOTHING_LEFT : NOTHING_LEFT_OR_MORE));
 		}
 		plan.add(new Planned(internalAuthenticate, false));
 	}
@@ -298,12 +311,8 @@ public class Mts7BulkApduExchangesFactory {
 
 		@Override
 		public byte[] transceive(byte[] command) throws IOException {
-			// a speculative command which the sequential factory does not ask for is skipped: if it was sent, the card said that it had nothing to return
-			int index = next;
-			while (index < plan.size() && !plan.get(index).isFor(command) && plan.get(index).speculative) {
-				index++;
-			}
-			if (index < plan.size() && plan.get(index).isFor(command)) {
+			int index = indexOfPlanned(command);
+			if (index != -1) {
 				Planned planned = plan.get(index);
 				while (!planned.sent) {
 					// at least one more command is sent each time: at the least, the first of the message
@@ -320,6 +329,22 @@ public class Mts7BulkApduExchangesFactory {
 				}
 			}
 			return sendResuming(command);
+		}
+
+		// The planned command which the sequential factory asks for, or -1 if it is not the next which is planned. A speculative command which it does not ask
+		// for is skipped: if it was sent, the card said that it had nothing to return.
+		private int indexOfPlanned(byte[] command) {
+			for (int i = next; i < plan.size(); i++) {
+				Planned planned = plan.get(i);
+				if (planned.isFor(command)) {
+					return i;
+				}
+				if (!planned.speculative) {
+					// not skipped, so the command is not the next which is planned
+					return -1;
+				}
+			}
+			return -1;
 		}
 
 		// The commands from the planned one which have not been sent, in the order in which they are sent: in the order in which the sequential factory asks for
@@ -363,7 +388,16 @@ public class Mts7BulkApduExchangesFactory {
 				}
 			}
 			List<Planned> rest = unsentFrom(next);
-			String[] accept = rest.isEmpty() ? new String[0] : (rest.get(0).speculative ? acceptBeforeGetResponse : SUCCESS);
+			String[] accept;
+			if (rest.isEmpty()) {
+				// nothing comes after it
+				accept = new String[0];
+			} else if (rest.get(0).speculative) {
+				// a speculative GET RESPONSE comes after it
+				accept = acceptBeforeGetResponse;
+			} else {
+				accept = SUCCESS;
+			}
 			List<Mts7BulkInstruction> instructions = new ArrayList<>(rest.size() + 1);
 			instructions.add(Mts7BulkInstruction.of(command, accept));
 			for (Planned planned : rest) {

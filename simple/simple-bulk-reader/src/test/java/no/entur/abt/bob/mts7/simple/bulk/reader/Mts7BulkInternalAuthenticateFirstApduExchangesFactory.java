@@ -88,12 +88,14 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 
 	@Override
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		Planned getNextData = new Planned(extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH, false,
-				speculativeGetResponses == 0 ? SUCCESS : MORE);
+		byte[] getNextDataCommand = extendedLength ? GET_NEXT_DATA : GET_NEXT_DATA_SHORT_LENGTH;
+		byte[] getResponseCommand = extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH;
+
+		Planned getNextData = new Planned(getNextDataCommand, false, speculativeGetResponses == 0 ? SUCCESS : MORE);
 		plan.add(getNextData);
 		for (int i = 0; i < speculativeGetResponses; i++) {
 			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(extendedLength ? GET_RESPONSE : GET_RESPONSE_SHORT_LENGTH, true, last ? new String[0] : MORE));
+			plan.add(new Planned(getResponseCommand, true, last ? new String[0] : MORE));
 		}
 		Planned internalAuthenticateCommand = new Planned(internalAuthenticate, false);
 		// the sequential factory asks for it last, and gets the response which was sent with the first message
