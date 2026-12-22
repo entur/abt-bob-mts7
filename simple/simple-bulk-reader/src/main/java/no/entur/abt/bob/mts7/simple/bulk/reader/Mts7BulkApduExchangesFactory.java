@@ -292,6 +292,8 @@ public class Mts7BulkApduExchangesFactory {
 		private final int appendedGetResponses;
 		// the first planned command which the sequential factory may ask for
 		private int next = 0;
+		// whether the last response which the sequential factory got says that there is more
+		private boolean more = false;
 
 		Pipeline(Mts7BulkExchange bulkExchange, List<Planned> plan, String[] acceptBeforeGetResponse, int appendedGetResponses) {
 			this.bulkExchange = bulkExchange;
@@ -320,6 +322,7 @@ public class Mts7BulkApduExchangesFactory {
 					sendFrom(index);
 				}
 				next = index + 1;
+				more = isMore(planned.response);
 				return planned.response != null ? planned.response.clone() : null;
 			}
 
@@ -329,11 +332,17 @@ public class Mts7BulkApduExchangesFactory {
 					throw new PlanDivergedException();
 				}
 			}
-			return sendResuming(command);
+			byte[] response = sendResuming(command);
+			more = isMore(response);
+			return response;
+		}
+
+		private static boolean isMore(byte[] response) {
+			return response != null && response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x61;
 		}
 
 		// The planned command which the sequential factory asks for, or -1 if it is not the next which is planned. A speculative command which it does not ask
-		// for is skipped: if it was sent, the card said that it had nothing to return.
+		// for is skipped, unless the card had something to return when it was sent.
 		private int indexOfPlanned(byte[] command) {
 			for (int i = next; i < plan.size(); i++) {
 				Planned planned = plan.get(i);
@@ -342,6 +351,10 @@ public class Mts7BulkApduExchangesFactory {
 				}
 				if (!planned.speculative) {
 					// not skipped, so the command is not the next which is planned
+					return -1;
+				}
+				if (planned.sent && more) {
+					// the card returned the next part of the response to it, which would be lost
 					return -1;
 				}
 			}

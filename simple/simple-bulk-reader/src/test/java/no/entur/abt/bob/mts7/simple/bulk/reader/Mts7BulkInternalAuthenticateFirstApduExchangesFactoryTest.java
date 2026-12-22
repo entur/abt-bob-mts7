@@ -492,6 +492,19 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 	}
 
 	@Test
+	public void testCardWhichAsksForAnLeOf256InGetResponseDoesNotLoseAPartOfTheMtb() throws Exception {
+		// 6C 00 to an extended Le: the factory sends that GET RESPONSE again with an Le of 256, which is that of every short one, and goes on with an
+		// extended Le. The short ones which are sent with it get the next parts of the MTB, which the factory does not ask for: they are not to be left out as
+		// if the card had nothing left when it was sent them.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer71).withExtendedLengthInformation(1000, 1000)
+				.withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
+		Mts7Exchange asking = command -> name(command).equals("GET RESPONSE (extended)") ? new byte[] { 0x6C, 0x00 } : card.transceive(command);
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(asking), true));
+
+		assertVerified(new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(new Random(3), 2).createCard(messages, select(card)));
+	}
+
+	@Test
 	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsNotReadAgain() throws Exception {
 		// the message which is rejected, one with the short GET NEXT DATA, and two with two GET RESPONSE commands each
 		assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(factory(), 4);
