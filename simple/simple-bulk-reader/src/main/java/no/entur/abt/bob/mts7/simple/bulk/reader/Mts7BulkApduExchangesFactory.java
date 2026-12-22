@@ -229,7 +229,7 @@ public class Mts7BulkApduExchangesFactory {
 		private byte[] response;
 
 		Planned(byte[] command, boolean speculative) {
-			this.command = command.clone();
+			this.command = command;
 			this.speculative = speculative;
 		}
 
@@ -390,7 +390,7 @@ public class Mts7BulkApduExchangesFactory {
 			return ordered;
 		}
 
-		// the commands, in one message
+		// the commands, in one message, as copies: the transport can change what it is given
 		private void send(List<Planned> message) throws IOException {
 			List<byte[]> commands = new ArrayList<>(message.size());
 			for (Planned planned : message) {

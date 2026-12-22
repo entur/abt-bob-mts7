@@ -178,4 +178,38 @@ public class CommandCopyTest {
 		assertThat(ByteArrayHexStringConverter.toHexString(card.getCommands().get(0))).isEqualTo("00A4040006A0000007810100");
 	}
 
+	@Test
+	public void testChangedGetDataIsNotSentInTheNextRead() throws Exception {
+		// a card whose select application response does not have the application-related data
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withSelectApplication(select -> select.empty()).build();
+
+		assertSentAgainInTheNextRead(card, "00CA006E00");
+	}
+
+	@Test
+	public void testChangedGetNextDataAfterARejectedExtendedLeIsNotSentInTheNextRead() throws Exception {
+		// a card which says that it returns longer responses, and rejects an extended Le: GET NEXT DATA is sent again with a short Le
+		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).withExtendedLength(false).withExtendedLengthInformation(1000, 1000).build();
+
+		assertSentAgainInTheNextRead(card, "00CC7F21000000", "00CC7F2100");
+	}
+
+	private static void assertSentAgainInTheNextRead(EmulatedMts7Card pristine, String... expected) throws Exception {
+		EmulatedMts7Card first = pristine.copy();
+		EmulatedMts7Card second = pristine.copy();
+
+		for (Mts7ApduExchange exchange : first.read().getExchanges()) {
+			Arrays.fill(exchange.getCommand(), (byte) 0xFF);
+		}
+		second.read();
+
+		List<String> commands = new ArrayList<>();
+		for (byte[] command : second.getCommands()) {
+			commands.add(ByteArrayHexStringConverter.toHexString(command));
+		}
+		assertThat(commands).containsSubsequence(expected);
+	}
+
 }

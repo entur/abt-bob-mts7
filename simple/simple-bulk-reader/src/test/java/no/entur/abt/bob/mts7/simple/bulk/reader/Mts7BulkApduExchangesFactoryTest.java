@@ -604,6 +604,29 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 	}
 
 	@Test
+	public void testTransportWhichChangesTheCommandsWhichItIsGiven() throws Exception {
+		// they are copies, so it changes neither the exchanges nor what is sent in the next read
+		EmulatedMts7Card pristine = samtrafiken().build();
+		EmulatedMts7Card first = pristine.copy();
+		EmulatedMts7Card second = pristine.copy();
+		Mts7BulkExchange changing = commands -> {
+			List<byte[]> sent = new ArrayList<>();
+			for (byte[] command : commands) {
+				sent.add(command.clone());
+				Arrays.fill(command, (byte) 0xFF);
+			}
+			return Mts7BulkExchange.over(first).transceive(sent);
+		};
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(changing, null);
+
+		assertThat(names(exchanges)).containsExactlyElementsOf(withSelect(MTB_IN_TWO_RESPONSES));
+		assertVerified(exchanges);
+		assertVerified(new Mts7BulkApduExchangesFactory(new Random(3)).createCard(Mts7BulkExchange.over(second), null));
+		assertThat(names(second.getCommands())).containsExactlyElementsOf(withSelect(MTB_IN_TWO_RESPONSES));
+	}
+
+	@Test
 	public void testTransportWhichCannotReachTheCardIsAnIOException() throws Exception {
 		EmulatedMts7Card card = norwayPrototype1().build();
 		byte[] select = select(card);

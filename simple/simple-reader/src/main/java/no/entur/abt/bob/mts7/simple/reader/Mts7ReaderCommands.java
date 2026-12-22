@@ -5,8 +5,8 @@ package no.entur.abt.bob.mts7.simple.reader;
  * simple-bulk-reader. INTERNAL AUTHENTICATE is not here, as it has a new challenge for each read (see
  * {@linkplain Mts7ApduExchangesFactory#createInternalAuthenticateCommand()}).
  * <p>
- * Each command is a new copy, as a command is handed to others once it is sent: the card which is read, and whoever gets the exchanges or an exception with it.
- * A change to one of them is then not a change to what is sent from then on.
+ * The arrays are not copies, and are not to be changed: that would change what is sent from then on, in every read. So send a clone of a command, as one which
+ * is sent is handed to others: the card which is read, and whoever gets the exchanges or an exception with it.
  */
 
 public final class Mts7ReaderCommands {
@@ -28,42 +28,42 @@ public final class Mts7ReaderCommands {
 	}
 
 	/**
-	 * @return SELECT of the application by its identifier, with a short Le of 00 for its File Management Data (a new copy)
+	 * @return SELECT of the application by its identifier, with a short Le of 00 for its File Management Data
 	 */
 
 	public static byte[] selectApplication() {
-		return SELECT_APPLICATION.clone();
+		return SELECT_APPLICATION;
 	}
 
 	/**
-	 * @return GET DATA of the application-related data (6E), with a short Le of 00 (a new copy)
+	 * @return GET DATA of the application-related data (6E), with a short Le of 00
 	 */
 
 	public static byte[] getApplicationRelatedData() {
-		return GET_APPLICATION_RELATED_DATA.clone();
+		return GET_APPLICATION_RELATED_DATA;
 	}
 
 	/**
 	 * @param extendedLength true for an extended Le of 0000, false for a short Le of 00
-	 * @return GET NEXT DATA of the MTB (7F21) (a new copy)
+	 * @return GET NEXT DATA of the MTB (7F21)
 	 */
 
 	public static byte[] getNextData(boolean extendedLength) {
 		if (extendedLength) {
-			return GET_NEXT_DATA_EXTENDED_LENGTH.clone();
+			return GET_NEXT_DATA_EXTENDED_LENGTH;
 		}
-		return GET_NEXT_DATA_SHORT_LENGTH.clone();
+		return GET_NEXT_DATA_SHORT_LENGTH;
 	}
 
 	/**
 	 * @param extendedLength true for an extended Le of 0000, false for a short Le of 00
-	 * @return GET RESPONSE (a new copy)
+	 * @return GET RESPONSE
 	 */
 
 	public static byte[] getResponse(boolean extendedLength) {
 		if (extendedLength) {
-			return GET_RESPONSE_EXTENDED_LENGTH.clone();
+			return GET_RESPONSE_EXTENDED_LENGTH;
 		}
-		return GET_RESPONSE_SHORT_LENGTH.clone();
+		return GET_RESPONSE_SHORT_LENGTH;
 	}
 }
