@@ -27,17 +27,21 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * any MTB which is at most 512 bytes (two responses of 256 bytes), where reading one command at a time takes as many messages as there are commands. See
  * <code>docs/BULK_READ.md</code> for why, and what it assumes of the cards.
  * <p>
+ * It is for cards which are nearly all of the same kind, so that what they answer is known beforehand. The message is made for those, and has nothing which is
+ * only there for the sake of the others: a card which does not do as expected is read too, but it may take more messages than when it is read one command at
+ * a time, and sign twice.
+ * <p>
  * The responses are then handed to the sequential factory, one by one, as the card is read: it asks for the commands as it would of the card itself, and
  * decides what the responses mean, so a card is blamed as it is when it is read command by command. A command which it does not ask for, such as the GET
  * RESPONSE of a card whose MTB came in one response, is left out of the exchanges. A command which it asks for which was not planned, such as a GET RESPONSE
- * for a longer response, or a command which is sent again with the Le which the card asked for, is sent in a message of its own, as the sequential factory
- * does. If the card has been sent commands by then which come after that, it is not known what state it is in, and it is read again from SELECT, one command
- * to a message.
+ * for a longer response, or a command which is sent again with the Le which the card asked for, is sent in the next message, with what is left of the plan
+ * after it. If the card has been sent commands by then which come after that, it is not known what state it is in, and it is read again from SELECT, one
+ * command to a message.
  * <p>
  * INTERNAL AUTHENTICATE is the last command of the message, as it is when the card is read one command at a time. It cuts off what the card has left to
- * return, so the message stops before it while the card says that there is more of the MTB. A subclass can send it before the MTB instead, which is
- * optimistic, and saves messages and commands in some cases: <code>Mts7BulkInternalAuthenticateFirstApduExchangesFactory</code>, which is in the test code of
- * this artifact, and not part of it.
+ * return, so the message stops before it while the card says that there is more of the MTB. Sending it before the MTB instead is optimistic, and saves
+ * messages and commands in some cases. That is only tried in the test code of this artifact, by
+ * <code>Mts7BulkInternalAuthenticateFirstApduExchangesFactory</code>, and the methods which it overrides are not part of the API.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
  * readers.
@@ -67,9 +71,10 @@ public class Mts7BulkApduExchangesFactory {
 	 * @param random                  where the challenge of each read comes from. As for {@linkplain Mts7ApduExchangesFactory#Mts7ApduExchangesFactory(Random)}, this
 	 *                                is to be a {@linkplain SecureRandom}, or for tests only
 	 * @param speculativeGetResponses the number of GET RESPONSE commands to send right after GET NEXT DATA, whether the card says that there is more of the MTB
-	 *                                or not. Zero sends none, so a card whose MTB does not fit in one response takes one more message. Each is a command
-	 *                                which the card answers with an error if there is nothing left to return, which it does not mind (see
-	 *                                <code>docs/BULK_READ.md</code>)
+	 *                                or not. To be chosen for the cards which are read: zero if their MTB is at most 256 bytes, one if it is at most 512. A
+	 *                                card with a longer MTB takes more messages. Each is a command which the card answers with an error if there is nothing
+	 *                                left to return, which the cards seen so far do not mind (see <code>docs/BULK_READ.md</code>). A card which did not
+	 *                                sign after that could only be read with zero
 	 * @throws IllegalArgumentException if it is negative
 	 */
 
@@ -108,8 +113,10 @@ public class Mts7BulkApduExchangesFactory {
 	 * ends the read.
 	 *
 	 * @param bulkExchange              the card
-	 * @param selectApplicationResponse the response to select application, which has been sent. If it is null, SELECT is the first command of the first message.
-	 *                                  If it is a response to be continued (61xx), the card is read one command to a message
+	 * @param selectApplicationResponse the response to select application, which has been sent, and which the message is planned from. If it is null, SELECT is
+	 *                                  the first command of the message, and the rest is planned for a response as those of the cards seen so far. A card is
+	 *                                  read again, and signs twice, if its response has no application-related data, or says that extended length is useful,
+	 *                                  to a reader which supports it. If it is a response to be continued (61xx), the card is read one command to a message
 	 * @return the exchanges
 	 * @throws IOException   if the card cannot be reached, or the transport answers with more responses than there were instructions, or with none
 	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the

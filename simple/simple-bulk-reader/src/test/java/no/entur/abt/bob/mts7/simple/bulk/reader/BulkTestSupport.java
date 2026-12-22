@@ -14,8 +14,6 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
@@ -28,13 +26,17 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
- * The cards which are known (the emulated ones, which answer as the real ones did), and what is needed to read them in as few messages as possible and compare
- * the exchanges with those which reading them one command at a time gets, for the tests of the bulk factories. See <code>docs/BULK_READ.md</code>.
+ * The cards which are known, and what is needed to read them in as few messages as possible and compare the exchanges with those which reading them one
+ * command at a time gets, for the tests of the bulk factories. The cards are emulated, and answer as the real ones did, but for a GET RESPONSE which they have
+ * nothing left for (see {@linkplain #answeringNothingLeftWith(String, EmulatedMts7Card)}). See <code>docs/BULK_READ.md</code>.
  */
 
 abstract class BulkTestSupport {
 
 	static final byte[] SELECT = hexStringToByteArray("00A4040006A0000007810100");
+
+	// what the emulated cards answer to a GET RESPONSE which they have nothing left for
+	private static final byte[] NOTHING_LEFT = hexStringToByteArray("6F00");
 
 	static EmulatedMts7CardIssuer issuer10;
 
@@ -156,27 +158,6 @@ abstract class BulkTestSupport {
 
 	static final List<String> MTB_IN_TWO_RESPONSES = Arrays.asList("GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 
-	@Test
-	public void testEachCardSeenSoFarIsReadInOneMessage() throws Exception {
-		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
-		List<List<String>> oneAtATime = Arrays.asList(MTB_IN_TWO_RESPONSES, MTB_IN_ONE_RESPONSE, MTB_IN_ONE_RESPONSE);
-
-		for (int i = 0; i < builders.size(); i++) {
-			EmulatedMts7Card card = builders.get(i).build();
-			Messages messages = new Messages(card);
-
-			Mts7ApduExchanges exchanges = read(card, messages);
-
-			assertEquals(1, messages.messages.size(), "messages for card " + i);
-			// the message has a GET RESPONSE for every card, and the card was sent it
-			assertThat(messages.names(0)).as("card " + i).containsExactly("GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
-			assertThat(names(card.getCommands())).as("card " + i).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
-			// and the exchanges have what a card is asked for if it is read one command at a time, which is what it takes messages to read it then
-			assertThat(names(exchanges)).as("card " + i).containsExactlyElementsOf(withSelect(oneAtATime.get(i)));
-			assertVerified(exchanges);
-		}
-	}
-
 	static List<String> withSelect(List<String> commands) {
 		List<String> all = new ArrayList<>();
 		all.add("SELECT");
@@ -211,6 +192,25 @@ abstract class BulkTestSupport {
 				}
 			}
 		}
+	}
+
+	static boolean isNothingLeft(byte[] command, byte[] response) {
+		return (command[1] & 0xFF) == 0xC0 && Arrays.equals(response, NOTHING_LEFT);
+	}
+
+	/**
+	 * A card which answers a GET RESPONSE which it has nothing left for with another status than the emulated card does, which is always 6F00: the real card of
+	 * Fidesmo answered 6D00, and the Norway prototype 1 card 6883.
+	 */
+
+	static Mts7Exchange answeringNothingLeftWith(String statusWord, EmulatedMts7Card card) {
+		return command -> {
+			byte[] response = card.transceive(command);
+			if (isNothingLeft(command, response)) {
+				return hexStringToByteArray(statusWord);
+			}
+			return response;
+		};
 	}
 
 	/** A card which answers the first GET NEXT DATA with the exact Le which it asks for (6C F2: 242 bytes), as ISO/IEC 7816-4 allows. */

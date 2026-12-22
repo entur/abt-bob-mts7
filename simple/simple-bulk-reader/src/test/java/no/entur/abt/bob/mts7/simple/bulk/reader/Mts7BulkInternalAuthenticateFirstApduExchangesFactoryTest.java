@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
@@ -22,8 +21,8 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
- * Reads the cards which are known (the emulated ones, which answer as the real ones did) with INTERNAL AUTHENTICATE before the MTB, in as few messages as
- * possible, and gets the exchanges which reading them one command at a time gets. See <code>docs/BULK_READ.md</code>.
+ * Reads the cards which are known with INTERNAL AUTHENTICATE before the MTB, in as few messages as possible, and gets the exchanges which reading them one
+ * command at a time gets. See <code>docs/BULK_READ.md</code>.
  */
 
 public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends BulkTestSupport {
@@ -327,13 +326,16 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 	@Test
 	public void testFailureBeforeInternalAuthenticateIsNotReadAgain() throws Exception {
 		// SELECT is not answered with success: the message stops, and INTERNAL AUTHENTICATE was not sent, so there is nothing to be read the other way
-		EmulatedMts7Card card = norwayPrototype1().build();
-		Messages messages = new Messages(Mts7BulkExchange.over(command -> new byte[] { 0x6A, (byte) 0x82 }));
+		List<byte[]> commands = new ArrayList<>();
+		Messages messages = new Messages(Mts7BulkExchange.over(command -> {
+			commands.add(command);
+			return new byte[] { 0x6A, (byte) 0x82 };
+		}));
 
 		assertThrows(UnableToSelectApplicationException.class, () -> factory().createCard(messages, null));
 
 		assertEquals(1, messages.messages.size());
-		assertEquals(0, card.getCommands().size());
+		assertThat(names(commands)).containsExactly("SELECT");
 	}
 
 	@Test

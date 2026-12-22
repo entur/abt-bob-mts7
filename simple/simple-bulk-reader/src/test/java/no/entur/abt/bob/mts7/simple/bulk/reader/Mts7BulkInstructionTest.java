@@ -45,7 +45,7 @@ public class Mts7BulkInstructionTest {
 	}
 
 	@Test
-	public void testResponseWithoutStatusWordIsNotAcceptedWhenThereAreNoPatternsToMatch() {
+	public void testResponseWithoutStatusWordIsNotAcceptedWhenThereArePatterns() {
 		Mts7BulkInstruction instruction = Mts7BulkInstruction.of(COMMAND, "9000");
 
 		assertFalse(instruction.isAccepted(null));

@@ -15,7 +15,6 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
@@ -26,8 +25,8 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
- * Reads the cards which are known (the emulated ones, which answer as the real ones did), in as few messages as possible, and gets the exchanges which
- * reading them one command at a time gets. See <code>docs/BULK_READ.md</code>.
+ * Reads the cards which are known, in as few messages as possible, and gets the exchanges which reading them one command at a time gets. See
+ * <code>docs/BULK_READ.md</code>.
  */
 
 public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
@@ -51,6 +50,26 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 			assertThat(names(exchanges)).as("card " + i).containsExactlyElementsOf(withSelect(oneAtATime.get(i)));
 			assertVerified(exchanges);
 		}
+	}
+
+	@Test
+	public void testCardsWhichAnswerAsTheRealOnesWhenNothingIsLeftAreReadInOneMessage() throws Exception {
+		for (int speculativeGetResponses = 1; speculativeGetResponses <= 2; speculativeGetResponses++) {
+			assertReadInOneMessage(fidesmo().build(), "6D00", speculativeGetResponses);
+			assertReadInOneMessage(norwayPrototype1().build(), "6883", speculativeGetResponses);
+		}
+	}
+
+	private static void assertReadInOneMessage(EmulatedMts7Card card, String nothingLeft, int speculativeGetResponses) throws Exception {
+		Messages messages = new Messages(answeringNothingLeftWith(nothingLeft, card));
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), speculativeGetResponses).createCard(messages, select(card));
+
+		assertEquals(1, messages.messages.size(), nothingLeft + " to " + speculativeGetResponses + " GET RESPONSE");
+		// the card was sent all of them, and had nothing left for any of them
+		assertEquals(speculativeGetResponses, names(card.getCommands()).stream().filter("GET RESPONSE"::equals).count());
+		assertThat(names(exchanges)).containsExactlyElementsOf(withSelect(MTB_IN_ONE_RESPONSE));
+		assertVerified(exchanges);
 	}
 
 	@Test
@@ -106,6 +125,59 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 		assertEquals(1, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("GET DATA 6E", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET DATA 6E", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testResponseWhichChangesWhatComesAfterItInTheMessageReadsTheCardAgain() throws Exception {
+		// not solved: what comes after SELECT or GET DATA in the message is planned before the response is known, for one as those of the cards seen so far.
+		// The card has signed when the factory asks for another command than the one which was sent, so it is read again from SELECT, and signs twice.
+
+		// SELECT is not passed in, and the response has no application-related data: the factory asks for GET DATA
+		assertReadAgain(fidesmo().withSelectApplication(select -> select.empty()).build(), false, "SELECT", "GET DATA 6E", "GET NEXT DATA",
+				"INTERNAL AUTHENTICATE");
+		// SELECT is not passed in, and the card says that it returns long responses: the factory asks for GET NEXT DATA with an extended Le
+		assertReadAgain(EmulatedMts7Card.newBuilder(issuer71).build(), false, "SELECT", "GET NEXT DATA (extended)", "INTERNAL AUTHENTICATE");
+		// the same, where it is the response to GET DATA which says so
+		assertReadAgain(EmulatedMts7Card.newBuilder(issuer71).withSelectApplication(select -> select.empty()).build(), true, "SELECT", "GET DATA 6E",
+				"GET NEXT DATA (extended)", "INTERNAL AUTHENTICATE");
+	}
+
+	private static void assertReadAgain(EmulatedMts7Card card, boolean selectApplicationResponsePassedIn, String... oneCommandAtATime) throws Exception {
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(card), true));
+		byte[] select = selectApplicationResponsePassedIn ? select(card) : null;
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, select);
+
+		assertThat(names(exchanges)).containsExactly(oneCommandAtATime);
+		// the message, and one for each command
+		assertEquals(1 + oneCommandAtATime.length, messages.messages.size());
+		assertEquals(2, names(card.getCommands()).stream().filter("INTERNAL AUTHENTICATE"::equals).count());
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testCardWhichDoesNotSignAfterAGetResponseWithNothingLeftIsReadWithoutSpeculativeGetResponses() throws Exception {
+		EmulatedMts7Card card = norwayPrototype1().build();
+		boolean[] nothingLeft = new boolean[1];
+		Mts7Exchange notSigning = command -> {
+			if (nothingLeft[0] && (command[1] & 0xFF) == 0x88) {
+				return new byte[] { 0x69, (byte) 0x85 };
+			}
+			byte[] response = card.transceive(command);
+			nothingLeft[0] = isNothingLeft(command, response);
+			return response;
+		};
+
+		// not solved: it answers as a card which does not sign at all, so it is blamed
+		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
+				() -> new Mts7BulkApduExchangesFactory(new Random(3)).createCard(Mts7BulkExchange.over(notSigning), notSigning.transceive(SELECT)));
+		assertEquals("INTERNAL AUTHENTICATE", name(e.getCommand()));
+
+		Messages messages = new Messages(notSigning);
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3), 0).createCard(messages, notSigning.transceive(SELECT));
+
+		assertEquals(1, messages.messages.size());
 		assertVerified(exchanges);
 	}
 

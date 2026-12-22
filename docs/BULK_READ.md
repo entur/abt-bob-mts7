@@ -1,6 +1,6 @@
 # Reading a card in bulk
 
-`Mts7BulkApduExchangesFactory` in `simple-bulk-reader` (which brings `simple-reader`) reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send. `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it, sends INTERNAL AUTHENTICATE first (see [below](#internal-authenticate-first)). This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
+`Mts7BulkApduExchangesFactory` in `simple-bulk-reader` (which brings `simple-reader`) reads a card like `Mts7ApduExchangesFactory`, and gets the same exchanges, but sends the commands in as few messages as it can. It is for a transport where each message takes a while and what the card does in between is cheap, such as MQTT between a reader which holds the card and a service which decides what to send, and for cards which are nearly all of the same kind (see [the cards are expected to be alike](#the-cards-are-expected-to-be-alike)). `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, which extends it, sends INTERNAL AUTHENTICATE first (see [below](#internal-authenticate-first)). This is which commands go in a message, and why. The commands themselves, and what the reader does with the answers, are in [the commands which the reader sends](READER_COMMANDS.md).
 
 ## What a message is
 
@@ -26,6 +26,14 @@ INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00
 - **A speculative GET RESPONSE.** The MTBs of the cards seen so far are 232 to 259 bytes, which is on both sides of the 256 bytes of a response to a short Le. A card with an MTB of up to 256 bytes returns it to GET NEXT DATA; a card with more says `61xx`, and the rest comes with GET RESPONSE. Sending one GET RESPONSE after GET NEXT DATA in every message means that one message is enough for both, and for any MTB of up to 512 bytes. The reader only asks for its response if the card said that there was more: the sequential factory never asks for it for a card whose MTB came in one response, so it is not among the exchanges.
 - **INTERNAL AUTHENTICATE last, after the MTB.** As in the sequential read, and `Mts7ApduPayloadsFactory` takes the last exchange to be the authentication. It can also be sent first, which is optimistic, and is tried in the test code (see [INTERNAL AUTHENTICATE first](#internal-authenticate-first)).
 
+### The cards are expected to be alike
+
+The plan is a guess at what the card answers. It is assumed that nearly all of the cards which are read in bulk, 99 % of them, are of the same kind, so that what they answer is known beforehand. The plan is made for those, and nothing is sent only for the sake of the others, as that would cost something for every card.
+
+- **A card which does not do as planned is read too**, and gets the same exchanges, or the same exception, as when it is read one command at a time. It may take more messages than that, and sign twice (see [when the plan does not hold](#when-the-plan-does-not-hold), which also has the one exception: a card which does not sign after a GET RESPONSE with nothing left).
+- **The number of speculative GET RESPONSE commands is to be chosen for the cards which are read**: 0 if their MTB is at most 256 bytes, and 1 if it is at most 512. The default is 1, as the cards seen so far are on both sides of 256 bytes.
+- **Pass in the select application response**, as the rest of the message is planned from it. If SELECT is in the message, the rest is planned for a response as those seen so far.
+
 ### What each accept list is for
 
 - GET NEXT DATA is followed by a GET RESPONSE, so it lets the message go on with `61XX` as well as `9000`. Any other status, such as `6A88` because the MTB was returned already, stops the message, so the card is **not asked to sign** when the read is bound to fail.
@@ -34,7 +42,7 @@ INTERNAL AUTHENTICATE 00 88 00 00 20 <challenge> 00
 
 ### INTERNAL AUTHENTICATE first
 
-This is **test code, and not part of the artifact**: `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, a subclass of `Mts7BulkApduExchangesFactory` in the test sources of `simple-bulk-reader`, is how it was tried, on the emulated cards and on three real ones. The base class has the hooks which it overrides.
+This is **test code, and not part of the artifact**: `Mts7BulkInternalAuthenticateFirstApduExchangesFactory`, a subclass of `Mts7BulkApduExchangesFactory` in the test sources of `simple-bulk-reader`, is how it was tried, on the emulated cards and on three real ones. The base class has the methods which it overrides, which are package-private, and not part of the API.
 
 `new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(random, speculativeGetResponses)` sends INTERNAL AUTHENTICATE before the MTB, right after SELECT and GET DATA `6E`, which it needs:
 
@@ -46,7 +54,7 @@ GET RESPONSE          00 C0 00 00 00                  (speculative; accept 61XX 
 
 **The exchanges are not in that order.** The plan is replayed through `Mts7ApduExchangesFactory`, which asks for the commands in its own order, GET NEXT DATA, GET RESPONSE, and INTERNAL AUTHENTICATE last. Each response is kept until it asks for the command, so the exchanges are in that order, and are the same as when the card is read one command at a time. `Mts7ApduPayloadsFactory` has what it needs, and the order on the wire is a thing between the factory and the transport.
 
-What it is for. Nothing which comes after INTERNAL AUTHENTICATE can cut off what the card has left to return, as nothing comes after it which is not the MTB, so what held the message back is gone:
+What it is for. Nothing comes after the MTB, so nothing can cut off what the card has left of it, and what held the message back is gone:
 
 - A GET RESPONSE is sent only if the command before it said that there is more (`61XX`). A card which returns all of its MTB to GET NEXT DATA (Fidesmo, Norway prototype 1) is not sent a GET RESPONSE it answers with an error, which the default sends to every card. The messages are the same: one for each card seen so far.
 - A status of a GET RESPONSE which has not been seen costs no more message. By default INTERNAL AUTHENTICATE is held back by it, and goes in the next.
@@ -57,6 +65,7 @@ What it is for. Nothing which comes after INTERNAL AUTHENTICATE can cut off what
 What it costs, and assumes.
 
 - It **assumes that the card returns its MTB after it has signed**. The default does not: the card is asked to sign last, as when it is read one command at a time. The emulated cards return their MTB after signing, and so do all three of the real cards which it has been tried on (see [below](#verified-on-a-real-card)).
+- It **assumes that the signature comes in one response**, as it does from every card seen so far (64 bytes). GET NEXT DATA comes right after INTERNAL AUTHENTICATE, and cuts off the rest of a signature in parts. If the card answers the GET RESPONSE for the rest with an error, it is read again, but if it answers `9000` with nothing in it, the signature is too short, and a valid card fails the verification. The default reads such a card right, as nothing comes after INTERNAL AUTHENTICATE.
 - The card is asked to sign **before it is known that it returns its MTB**, so a card which does not (GET NEXT DATA rejected, such as with `6A88`) has its signature counter used for nothing. By default the message stops at GET NEXT DATA, and the card is not asked to sign.
 - If the assumption does not hold, or the read fails for another reason after the card has signed, the card is **read again from SELECT, one command to a message, with INTERNAL AUTHENTICATE last**, as when [the plan diverges](#when-the-plan-does-not-hold): a card which does not return its MTB after signing is read, and takes three messages more (and one more signature). If that read fails too, its exception is the one which is thrown, as when the card is read one command at a time, with the first as suppressed. A transport error is not read again.
 
@@ -95,11 +104,11 @@ Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken), and
 | Two speculative GET RESPONSE | 1 | 1 | also covers MTBs of up to 768 bytes, none of which has been seen; one more such command to every card |
 | INTERNAL AUTHENTICATE before the MTB, so that what comes after the MTB cannot do any harm | 1 | 1 | not done by the artifact, and tried in the test code ([INTERNAL AUTHENTICATE first](#internal-authenticate-first)): it assumes that the card returns its MTB after it has signed, and asks it to sign before it is known that it returns it. `Mts7ApduPayloadsFactory` rejects exchanges whose last command is not INTERNAL AUTHENTICATE, so the exchanges are put in the order in which the factory asks for the commands, and not in the one in which they were sent |
 
-What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side, where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, so either of the two strategies in the middle takes an extra message for some of them.
+What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side, where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, so stopping at `61XX` takes an extra message for some of them. Where nearly all of the cards have an MTB of at most 256 bytes, it is the better choice: it takes one message for them too, and saves that command.
 
 ## Verified on a real card
 
-`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on three of the cards, each in one message:
+`BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl simple/simple-bulk-reader -am -Dtest=BulkCardReadingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It was run on 2026-12-16 on three of the cards, each in one message:
 
 | Card | Command | Answer |
 | --- | --- | --- |
@@ -154,11 +163,12 @@ Each of these is a test in `Mts7BulkApduExchangesFactoryTest`, with a card of th
 | An unknown status to the speculative GET RESPONSE | The message stops before INTERNAL AUTHENTICATE, which goes in the next | 2 |
 | GET NEXT DATA is rejected, such as with `6A88` | The message stops, so INTERNAL AUTHENTICATE is not sent, and the read fails with the exception which the sequential read throws | 1 |
 | The card says that there is more (`61XX`), and then answers GET RESPONSE with a status which a card with nothing left answers (`6883`, `6D00` or `6F00`) | The message goes on, as for a card whose MTB was in one response, so the card is asked to sign, and the read fails with the exception which the sequential read throws. **Not solved**: stopping there would take a message more for every card whose MTB is in one response, and telling the two apart takes an instruction which the transport sends only after `61XX`, which `Mts7BulkExchange` does not have. No card seen so far does this | 1 |
-| The select application response is not passed in | SELECT goes first in the message | 1 |
+| The select application response is not passed in | SELECT goes first in the message, and the rest is planned for a response as those seen so far, which has the application-related data, and does not say that extended length is useful | 1 |
 | The select application response has no application-related data | GET DATA `6E` goes first in the message | 1 |
 | SELECT or GET DATA `6E` goes first in the message, and is answered in parts (`61xx`) | The message stops. The next has the GET RESPONSE which the factory asks for, and all of what was planned after it | 2, and one for each part after the second |
 | The select application response which is passed in is in parts (`61xx`) | The card is read one command to a message | one for each command |
-| The select application response has no application-related data, and the response to GET DATA says that extended length is useful, to a reader which supports it | The plan was made for a short Le. The factory asks for another command than the one which was sent, and by then INTERNAL AUTHENTICATE is sent: see the last row. Not a test: no card seen so far does this | 1 and one for each command |
+| SELECT or GET DATA `6E` goes first in the message, and its response changes what comes after it: the one to SELECT has no application-related data, so that GET DATA is needed, or either says that extended length is useful, to a reader which supports it | The factory asks for another command than the one which was sent, and by then INTERNAL AUTHENTICATE is sent: see the last row. **Not solved**: it would take a command or a message more for every card. Passing in the select application response avoids it, if that has the application-related data. No card seen so far does this | 1 and one for each command |
+| The card does not sign after a GET RESPONSE with nothing left | The read fails, and the card is blamed, although it is read one command at a time. **Not solved**: it answers as a card which does not sign at all. It is read with `new Mts7BulkApduExchangesFactory(random, 0)`, which does not send it that GET RESPONSE. No card seen so far does this | 1, and the read fails |
 | The transport does not stop at a status word, so INTERNAL AUTHENTICATE is sent to a card with more of its MTB, and the factory then asks for a GET RESPONSE which was not planned | It is not known which state the card is in. The card is read again, from SELECT, one command to a message, and the signature counter has gone up by one more | 1 and one for each command |
 
 ## What this does not do

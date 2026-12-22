@@ -17,8 +17,8 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * and the application-related data, which it needs), where {@linkplain Mts7BulkApduExchangesFactory} sends it last, as it is when the card is read one command at
  * a time. The message is <code>[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]</code>.
  * <p>
- * This is <b>optimistic</b>: it assumes that the card returns its MTB after it has signed, which the three real cards seen so far do. Nothing which comes after
- * INTERNAL AUTHENTICATE can cut anything off then, which is what held the message back:
+ * This is <b>optimistic</b>: it assumes that the card returns its signature in one response, and its MTB after it has signed, which the three real cards seen
+ * so far do. Nothing comes after the MTB then, so nothing can cut off what the card has left of it, which is what held the message back:
  * <ul>
  * <li>A GET RESPONSE is only sent if the command before it said that there is more (61xx), so a card which returns all of its MTB to GET NEXT DATA is not sent
  * one which it answers with an error, and any number of them cost a card with a short MTB nothing.</li>
@@ -77,9 +77,9 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 	}
 
 	/**
-	 * INTERNAL AUTHENTICATE is before GET NEXT DATA, and it is not for the card to say anything about it. Nothing which comes after it can cut anything off, so a
-	 * GET RESPONSE is sent if the command before it was answered with 61xx, which is all that it is for: not to a card which returned all of its MTB. The last
-	 * GET RESPONSE has no accept list, as nothing comes after it.
+	 * INTERNAL AUTHENTICATE is before GET NEXT DATA, and it is not for the card to say anything about it. Nothing comes after the MTB which can cut it off, so
+	 * a GET RESPONSE is sent if the command before it was answered with 61xx, which is all that it is for: not to a card which returned all of its MTB. The
+	 * last GET RESPONSE has no accept list, as nothing comes after it.
 	 */
 
 	@Override

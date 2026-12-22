@@ -24,16 +24,15 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
  * command at a time, for the same card, and compare:
  *
  * <pre>
- * mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.messageDelay=100
- * mvn test -pl simple/simple-bulk-reader -Dtest=BulkCardReadingIntegrationTest -Dmts7.bulk.internalAuthenticateFirst=true
+ * mvn test -pl simple/simple-bulk-reader -am -Dtest=BulkCardReadingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false
  * </pre>
  *
  * The commands go to the card as they are, with the responses as the card sent them (see {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}),
  * so that a speculative GET RESPONSE is seen for what it is. The system property <code>mts7.bulk.messageDelay</code> is how many milliseconds each message
  * takes (default 0). With <code>mts7.bulk.internalAuthenticateFirst=true</code> the bulk read is that of
  * {@linkplain Mts7BulkInternalAuthenticateFirstApduExchangesFactory}, which sends INTERNAL AUTHENTICATE before the MTB and assumes that the card returns its
- * MTB after it has signed: the test fails on the number of messages if it does not, and the card is read the other way. The card signs twice (the signature
- * counter goes up by two), or by three if it is.
+ * MTB after it has signed: if it does not, the card is read the other way, and the test fails on the number of messages, before it reads the card one command
+ * at a time. The card signs twice either way (the signature counter goes up by two).
  */
 
 public class BulkCardReadingIntegrationTest {
