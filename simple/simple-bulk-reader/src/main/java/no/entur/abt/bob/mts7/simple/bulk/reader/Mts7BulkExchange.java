@@ -1,9 +1,10 @@
 package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
+import no.entur.abt.bob.mts7.api.apdu.ResponseAPDU;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
@@ -11,20 +12,23 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
  * not where the card is), and where what the card does in between is cheap. Compare {@linkplain Mts7Exchange}, which sends one command at a time. See
  * {@linkplain Mts7BulkApduExchangesFactory}, and <code>docs/BULK_READ.md</code> for which commands go in a message.
  * <p>
- * What the side which holds the card does with a message, which is what an implementation of this interface asks for, is this:
- * <ol>
- * <li>Send the commands to the card in the order they are in, each when the card has responded to the one before it, as they are (no GET RESPONSE of its own,
- * no change to the Le).</li>
- * <li>After each response, if the instruction has patterns of accepted status words (see {@linkplain Mts7BulkInstruction#isAccepted(byte[])}) and the
- * status word of the response matches none of them, <b>stop</b>: do not send the instructions after it. An instruction without patterns never stops.</li>
- * <li>Answer with the responses to the commands which were sent, in order, each as the card sent it (with the status word). The last is the one which
- * stopped the message, if one did. So there is at least one response, and no more than there are instructions.</li>
- * </ol>
- * If the card cannot be reached, or the message cannot be delivered, it is an {@linkplain IOException}, and there is no answer.
+ * The side which holds the card sends it the commands in the order they are in, as they are (no GET RESPONSE of its own, no change to the Le), each when the
+ * card has responded to the one before it. The first is always sent. Whether another is sent is up to the last response of the card, as it is when a card is
+ * read one command at a time:
+ * <ul>
+ * <li>A GET RESPONSE (INS <code>C0</code>) asks for the rest of a response. It is sent if the card said that there is more (<code>61xx</code>), and is
+ * otherwise <b>left out</b>.</li>
+ * <li>Any other command is sent if the card has done what it was asked, and returned all of the response (<code>9000</code>). Otherwise the message
+ * <b>ends</b>: neither that command nor those after it are sent.</li>
+ * </ul>
+ * It answers with one response for each command, as the card sent it (with the status word), or <code>null</code> for a command which was not sent. The reader
+ * then sends what is still to be sent in the next message. If the card cannot be reached, or the message cannot be delivered, it is an
+ * {@linkplain IOException}, and there is no answer.
  * <p>
- * The patterns are a safeguard, and a way to save time: a reader which gets a message answered with fewer responses than it sent instructions in sends the
- * rest in the next, if it is still to be sent. A transport which cannot stop at a status word and sends all of the commands is not wrong, but it may send a
- * command which was not to be sent, and the reader then has to read the card again.
+ * A side which cannot hold a command back, and sends all of them, is not wrong, as the reader checks each response itself. But the card is then sent a GET
+ * RESPONSE when it has nothing left to return, and if it is sent a command too early, the reader has to read it again. A side which can end the message at
+ * the first response which is not success, but not leave out a command, does as it should if a GET RESPONSE is only ever the first command of a message, as
+ * with zero in {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(java.util.Random, int)}.
  */
 
 @FunctionalInterface
@@ -42,16 +46,37 @@ public interface Mts7BulkExchange {
 		return new Mts7BulkExchange() {
 
 			@Override
-			public List<byte[]> transceive(List<Mts7BulkInstruction> instructions) throws IOException {
-				List<byte[]> responses = new ArrayList<>(instructions.size());
-				for (Mts7BulkInstruction instruction : instructions) {
-					byte[] response = card.transceive(instruction.getCommand());
-					responses.add(response);
-					if (!instruction.isAccepted(response)) {
+			public List<byte[]> transceive(List<byte[]> commands) throws IOException {
+				// null for each command which is not sent
+				byte[][] responses = new byte[commands.size()][];
+				byte[] last = card.transceive(commands.get(0));
+				responses[0] = last;
+				for (int i = 1; i < responses.length; i++) {
+					byte[] command = commands.get(i);
+					if (isGetResponse(command)) {
+						if (!isMore(last)) {
+							// there is nothing left to return
+							continue;
+						}
+					} else if (!isSuccess(last)) {
 						break;
 					}
+					last = card.transceive(command);
+					responses[i] = last;
 				}
-				return responses;
+				return Arrays.asList(responses);
+			}
+
+			private boolean isGetResponse(byte[] command) {
+				return (command[1] & 0xFF) == 0xC0;
+			}
+
+			private boolean isMore(byte[] response) {
+				return response != null && response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x61;
+			}
+
+			private boolean isSuccess(byte[] response) {
+				return response != null && ResponseAPDU.isSuccess(response);
 			}
 
 			@Override
@@ -74,8 +99,8 @@ public interface Mts7BulkExchange {
 		return new Mts7BulkExchange() {
 
 			@Override
-			public List<byte[]> transceive(List<Mts7BulkInstruction> instructions) throws IOException {
-				return exchange.transceive(instructions);
+			public List<byte[]> transceive(List<byte[]> commands) throws IOException {
+				return exchange.transceive(commands);
 			}
 
 			@Override
@@ -88,12 +113,12 @@ public interface Mts7BulkExchange {
 	/**
 	 * Send a message to the card: one round trip to the side which holds it.
 	 *
-	 * @param instructions the commands to send, at least one
-	 * @return the responses as the card sent them, with their status words, to as many of the commands as were sent (see the interface comment)
+	 * @param commands the command APDUs, at least one, in the order in which they are to be sent (see the interface comment for which of them are)
+	 * @return a response for each of the commands, in the same order: as the card sent it, with its status word, or null if the command was not sent
 	 * @throws IOException if the card cannot be reached, or the message could not be sent or answered
 	 */
 
-	List<byte[]> transceive(List<Mts7BulkInstruction> instructions) throws IOException;
+	List<byte[]> transceive(List<byte[]> commands) throws IOException;
 
 	/**
 	 * Whether the reader supports extended length (see {@linkplain Mts7Exchange#isExtendedLengthSupported()}).

@@ -20,6 +20,7 @@ import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
+import no.entur.abt.bob.mts7.emulator.StatusWords;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
@@ -28,15 +29,12 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 /**
  * The cards which are known, and what is needed to read them in as few messages as possible and compare the exchanges with those which reading them one
  * command at a time gets, for the tests of the bulk factories. The cards are emulated, and answer as the real ones did, but for a GET RESPONSE which they have
- * nothing left for (see {@linkplain #answeringNothingLeftWith(String, EmulatedMts7Card)}). See <code>docs/BULK_READ.md</code>.
+ * nothing left for (see {@linkplain #answeringNothingLeftWith(byte[], EmulatedMts7Card)}). See <code>docs/BULK_READ.md</code>.
  */
 
 abstract class BulkTestSupport {
 
 	static final byte[] SELECT = hexStringToByteArray("00A4040006A0000007810100");
-
-	// what the emulated cards answer to a GET RESPONSE which they have nothing left for
-	private static final byte[] NOTHING_LEFT = hexStringToByteArray("6F00");
 
 	static EmulatedMts7CardIssuer issuer10;
 
@@ -74,7 +72,7 @@ abstract class BulkTestSupport {
 	static final class Messages implements Mts7BulkExchange {
 
 		final Mts7BulkExchange delegate;
-		final List<List<Mts7BulkInstruction>> messages = new ArrayList<>();
+		final List<List<byte[]>> messages = new ArrayList<>();
 
 		Messages(Mts7BulkExchange delegate) {
 			this.delegate = delegate;
@@ -85,9 +83,9 @@ abstract class BulkTestSupport {
 		}
 
 		@Override
-		public List<byte[]> transceive(List<Mts7BulkInstruction> instructions) throws IOException {
-			messages.add(new ArrayList<>(instructions));
-			return delegate.transceive(instructions);
+		public List<byte[]> transceive(List<byte[]> commands) throws IOException {
+			messages.add(new ArrayList<>(commands));
+			return delegate.transceive(commands);
 		}
 
 		@Override
@@ -96,12 +94,20 @@ abstract class BulkTestSupport {
 		}
 
 		List<String> names(int message) {
-			List<String> names = new ArrayList<>();
-			for (Mts7BulkInstruction instruction : messages.get(message)) {
-				names.add(name(instruction.getCommand()));
-			}
-			return names;
+			return BulkTestSupport.names(messages.get(message));
 		}
+	}
+
+	/** A side which holds the card and cannot hold a command back: it sends all of each message, whatever the card answers. */
+
+	static Mts7BulkExchange sendingEverything(Mts7Exchange card) {
+		return commands -> {
+			List<byte[]> responses = new ArrayList<>();
+			for (byte[] command : commands) {
+				responses.add(card.transceive(command));
+			}
+			return responses;
+		};
 	}
 
 	static String name(byte[] command) {
@@ -194,20 +200,21 @@ abstract class BulkTestSupport {
 		}
 	}
 
+	// what the emulated cards answer to a GET RESPONSE which they have nothing left for
 	static boolean isNothingLeft(byte[] command, byte[] response) {
-		return (command[1] & 0xFF) == 0xC0 && Arrays.equals(response, NOTHING_LEFT);
+		return (command[1] & 0xFF) == 0xC0 && Arrays.equals(response, StatusWords.NO_PRECISE_DIAGNOSIS);
 	}
 
 	/**
-	 * A card which answers a GET RESPONSE which it has nothing left for with another status than the emulated card does, which is always 6F00, as the real card
-	 * of Samtrafiken: that of Fidesmo answered 6D00, and the Norway prototype 1 card 6883.
+	 * A card which answers a GET RESPONSE which it has nothing left for with another status word than the emulated card does, which is always 6F00, as the real
+	 * card of Samtrafiken: that of Fidesmo answered 6D00, and the Norway prototype 1 card 6883.
 	 */
 
-	static Mts7Exchange answeringNothingLeftWith(String statusWord, EmulatedMts7Card card) {
+	static Mts7Exchange answeringNothingLeftWith(byte[] statusWord, EmulatedMts7Card card) {
 		return command -> {
 			byte[] response = card.transceive(command);
 			if (isNothingLeft(command, response)) {
-				return hexStringToByteArray(statusWord);
+				return statusWord.clone();
 			}
 			return response;
 		};
@@ -231,9 +238,9 @@ abstract class BulkTestSupport {
 		return command -> (command[1] & 0xFF) == 0xC0 && command.length == 7 ? new byte[] { 0x67, 0x00 } : card.transceive(command);
 	}
 
-	// The card says that it returns long responses, and rejects an extended Le for both commands. The factory goes on with a short Le for both, so the GET
-	// RESPONSE which was planned with an extended one is not sent after the short GET NEXT DATA: if it was, whatever the card answered to it, the factory would
-	// ask for a short one after a command which was sent, and the card would be read again from SELECT.
+	// The card says that it returns long responses, and rejects an extended Le for both commands. The factory goes on with a short Le for both, and so does the
+	// message: if the GET RESPONSE which was planned with an extended one was sent after the short GET NEXT DATA, the factory would ask for a short one after
+	// a command which was sent, and the card would be read again from SELECT.
 	static void assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(Mts7BulkApduExchangesFactory factory, int expectedMessages)
 			throws Exception {
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000)

@@ -28,5 +28,5 @@ Talks to the MTS7 card:
 ## Bulk reader
 `simple-bulk-reader` reads the card like the reader, and gets the same exchanges, but sends several commands in one message (see [reading a card in bulk](../docs/BULK_READ.md)). For a transport where each message takes a while, such as MQTT to a reader which holds the card, and for cards which are nearly all of the same kind, as the message is made for what those answer.
 
- * `Mts7BulkExchange` is the transport: it sends a list of commands in one message, each with the status words which let the next be sent
+ * `Mts7BulkExchange` is the transport: it sends a list of commands in one message, where a GET RESPONSE is for a card which says that there is more, and is otherwise left out
  * `Mts7BulkApduExchangesFactory` reads a card which does as the cards seen so far do in one message

@@ -7,7 +7,6 @@ import java.util.Random;
 
 import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
-import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 
 /**
  * <b>Test code, and not part of the artifact.</b> It is how the idea of sending INTERNAL AUTHENTICATE first was tried, on the emulated cards and on three real
@@ -18,18 +17,9 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * a time. The message is <code>[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]</code>.
  * <p>
  * This is <b>optimistic</b>: it assumes that the card returns its signature in one response, and its MTB after it has signed, which the three real cards seen
- * so far do. Nothing comes after the MTB then, so nothing can cut off what the card has left of it, which is what held the message back:
- * <ul>
- * <li>A GET RESPONSE is only sent if the command before it said that there is more (61xx), so a card which returns all of its MTB to GET NEXT DATA is not sent
- * one which it answers with an error, and any number of them cost a card with a short MTB nothing.</li>
- * <li>A status of a GET RESPONSE which has not been seen costs no message, as it does not keep INTERNAL AUTHENTICATE from being sent.</li>
- * <li>An MTB in more responses than there are GET RESPONSE commands takes one message with only GET RESPONSE commands for each of the responses which the
- * first message did not cover: the one which the factory asks for, and as many more as there are in the first message, each sent only if the one before it
- * said that there is more. So each message covers <i>n</i> + 1 responses, and an MTB in <i>r</i> responses takes ⌈<i>r</i> / (<i>n</i> + 1)⌉ messages. Not for a
- * GET RESPONSE with the Le which the card asked for (6Cxx), which is for that part only.</li>
- * </ul>
- * The messages are the same as those of {@linkplain Mts7BulkApduExchangesFactory} for every card seen so far (one), so this saves card commands and messages in
- * the cases above, not in the common one.
+ * so far do. Nothing comes after the MTB then, so nothing can cut off what the card has left of it, also if the side which holds the card cannot hold a command
+ * back (see {@linkplain Mts7BulkExchange}). An MTB in more responses than there are GET RESPONSE commands is then read with one signature, where
+ * {@linkplain Mts7BulkApduExchangesFactory} has to read the card again. With a side which does hold it back, the two take the same number of messages.
  * <p>
  * It costs a signature if the assumption does not hold: the card is asked to sign before it is known that it returns its MTB. If it does not, the read fails
  * with GET NEXT DATA rejected, or fails for another reason after the card has signed, and the card is read again from SELECT, one command to a message, with
@@ -48,10 +38,8 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 
 	/**
 	 * @param random                  where the challenge of each read comes from (see {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(Random, int)})
-	 * @param speculativeGetResponses the number of GET RESPONSE commands to send right after GET NEXT DATA, as the first message (see
-	 *                                {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(Random, int)}). They are only sent while the card says
-	 *                                that there is more of the MTB (each is sent if the one before it was answered with 61xx), so more of them cost the card
-	 *                                nothing if the MTB is short
+	 * @param speculativeGetResponses the number of GET RESPONSE commands to have in the message after GET NEXT DATA (see
+	 *                                {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(Random, int)})
 	 * @throws IllegalArgumentException if the number of GET RESPONSE commands is negative
 	 */
 
@@ -77,34 +65,15 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7B
 	}
 
 	/**
-	 * INTERNAL AUTHENTICATE is before GET NEXT DATA, and it is not for the card to say anything about it. Nothing comes after the MTB which can cut it off, so
-	 * a GET RESPONSE is sent if the command before it was answered with 61xx, which is all that it is for: not to a card which returned all of its MTB. The
-	 * last GET RESPONSE has no accept list, as nothing comes after it.
+	 * The same commands, with INTERNAL AUTHENTICATE sent before GET NEXT DATA. It is last in the plan, as the sequential factory asks for it last, and then
+	 * gets the response which came first.
 	 */
 
 	@Override
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		Planned getNextData = new Planned(Mts7ReaderCommands.getNextData(extendedLength), false, speculativeGetResponses == 0 ? SUCCESS : MORE);
-		plan.add(getNextData);
-		for (int i = 0; i < speculativeGetResponses; i++) {
-			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(Mts7ReaderCommands.getResponse(extendedLength), true, last ? new String[0] : MORE));
-		}
-		Planned internalAuthenticateCommand = new Planned(internalAuthenticate, false);
-		// the sequential factory asks for it last, and gets the response which was sent with the first message
-		internalAuthenticateCommand.sentBefore(getNextData);
-		plan.add(internalAuthenticateCommand);
-	}
-
-	/**
-	 * A GET RESPONSE command which was not planned, which is for an MTB in more responses than were planned, is sent with as many more as there are in the
-	 * first message, and only if the one before it says that there is more. A command which was not planned and is followed by a GET RESPONSE lets it be
-	 * sent only if there is more. Nothing is appended to an empty plan, where each command is sent on its own.
-	 */
-
-	@Override
-	Pipeline newPipeline(Mts7BulkExchange bulkExchange, List<Planned> plan) {
-		return new Pipeline(bulkExchange, plan, MORE, plan.isEmpty() ? 0 : speculativeGetResponses);
+		int getNextData = plan.size();
+		super.addReadCommands(plan, extendedLength, internalAuthenticate);
+		plan.get(plan.size() - 1).sentBefore(plan.get(getNextData));
 	}
 
 	/**

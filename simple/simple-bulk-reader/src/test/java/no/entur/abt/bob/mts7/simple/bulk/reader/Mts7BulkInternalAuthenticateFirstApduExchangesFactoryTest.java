@@ -69,15 +69,12 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 		factory().createCard(messages, select(card));
 
-		List<Mts7BulkInstruction> message = messages.messages.get(0);
+		List<byte[]> message = messages.messages.get(0);
 		assertEquals(3, message.size());
-		// the challenge of the read, and no check of the status word: nothing is held back for it
-		assertThat(message.get(0).getCommand()).startsWith(hexStringToByteArray("0088000020")).hasSize(5 + 32 + 1);
-		assertThat(message.get(0).getAccept()).isEmpty();
-		// the GET RESPONSE is for a card which says that there is more: nothing else lets the message go on
-		assertEquals(Mts7BulkInstruction.of(hexStringToByteArray("00CC7F2100"), "61XX"), message.get(1));
-		// the last, and there is nothing to be sent after it
-		assertEquals(Mts7BulkInstruction.of(hexStringToByteArray("00C0000000")), message.get(2));
+		// with the challenge of the read
+		assertThat(message.get(0)).startsWith(hexStringToByteArray("0088000020")).hasSize(5 + 32 + 1);
+		assertThat(message.get(1)).isEqualTo(hexStringToByteArray("00CC7F2100"));
+		assertThat(message.get(2)).isEqualTo(hexStringToByteArray("00C0000000"));
 	}
 
 	@Test
@@ -87,34 +84,10 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 		Mts7ApduExchanges exchanges = new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(new Random(3), 3).createCard(messages, select(card));
 
-		List<Mts7BulkInstruction> message = messages.messages.get(0);
-		assertEquals(5, message.size());
-		// only 61xx goes on, not the statuses which a card has been seen to answer with when there is nothing left, nor 9000, which is the end of the MTB
-		for (int i = 1; i < 4; i++) {
-			assertThat(message.get(i).getAccept()).as("accept of " + i).containsExactly("61XX");
-		}
-		assertThat(message.get(4).getAccept()).isEmpty();
+		assertEquals(1, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
 		// the card is sent the first GET RESPONSE, which returns the rest of its MTB, and no more
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
-		assertVerified(exchanges);
-	}
-
-	@Test
-	public void testGetResponseIsNotSentToACardWhichReturnedAllOfItsMtb() throws Exception {
-		// as testStatusOfGetResponseWhichIsNotKnownTakesAnotherMessage, where the GET RESPONSE has to be sent to such a card for INTERNAL AUTHENTICATE to be
-		EmulatedMts7Card card = norwayPrototype1().build();
-		Mts7Exchange failing = command -> {
-			if ((command[1] & 0xFF) == 0xC0) {
-				throw new AssertionError("The card is not to be sent GET RESPONSE");
-			}
-			return card.transceive(command);
-		};
-		Messages messages = new Messages(Mts7BulkExchange.over(failing));
-
-		Mts7ApduExchanges exchanges = factory().createCard(messages, select(card));
-
-		assertEquals(1, messages.messages.size());
-		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 	}
 
@@ -152,7 +125,6 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
 		// the GET RESPONSE which was not planned, and one more in case the card says that there is more, which it did not
 		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE");
-		assertThat(messages.messages.get(1).get(0).getAccept()).containsExactly("61XX");
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
@@ -196,7 +168,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		assertEquals(2, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
 		assertThat(messages.names(1)).containsExactly("GET NEXT DATA", "GET RESPONSE");
-		assertThat(messages.messages.get(1).get(0).getCommand()).isEqualTo(hexStringToByteArray("00CC7F21F2"));
+		assertThat(messages.messages.get(1).get(0)).isEqualTo(hexStringToByteArray("00CC7F21F2"));
 		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
@@ -204,7 +176,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testCardWhichRejectsExtendedLengthTakesTwoMessages() throws Exception {
-		// as testCardWhichRejectsExtendedLengthAfterSayingThatItSupportsIt, but INTERNAL AUTHENTICATE has been sent, so GET NEXT DATA is alone in the second
+		// as testCardWhichRejectsExtendedLengthAfterSayingThatItSupportsIt, but INTERNAL AUTHENTICATE has been sent, so it is not in the second
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000).build();
 		EmulatedMts7Card card = pristine.copy();
 		EmulatedMts7Card forOneAtATime = pristine.copy();
@@ -215,44 +187,31 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 		assertEquals(2, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA (extended)", "GET RESPONSE (extended)");
-		assertThat(messages.names(1)).containsExactly("GET NEXT DATA");
+		assertThat(messages.names(1)).containsExactly("GET NEXT DATA", "GET RESPONSE");
 		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
 		assertVerified(exchanges);
 	}
 
 	@Test
-	public void testTransportWhichDoesNotStopDoesNoHarmForAnMtbInMoreResponses() throws Exception {
+	public void testTransportWhichSendsEverythingDoesNoHarmForAnMtbInMoreResponses() throws Exception {
 		// the card is sent all of the messages, but nothing in them cuts off what the card has left to return, so there is nothing to read again
 		EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
-		Messages messages = new Messages((Mts7BulkExchange) instructions -> {
-			List<byte[]> responses = new ArrayList<>();
-			for (Mts7BulkInstruction instruction : instructions) {
-				responses.add(card.transceive(instruction.getCommand()));
-			}
-			return responses;
-		});
+		Messages messages = new Messages(sendingEverything(card));
 
 		Mts7ApduExchanges exchanges = factory().createCard(messages, select(card));
 
 		assertEquals(2, messages.messages.size());
-		// and the GET RESPONSE which was added to the second message, which the card is sent as the transport does not stop, and answers with an error
+		// and the GET RESPONSE which was added to the second message, which the card has nothing left for, and answers with an error
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "GET RESPONSE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 	}
 
 	@Test
-	public void testTransportWhichDoesNotStopAfterACommandWhichTheFactoryAsksAgainReadsTheCardAgain() throws Exception {
+	public void testTransportWhichSendsEverythingAfterACommandWhichTheFactoryAsksAgainReadsTheCardAgain() throws Exception {
 		// GET NEXT DATA is answered with 6C F2, and the transport sends the GET RESPONSE after it: the factory asks for GET NEXT DATA again, which comes before it
 		EmulatedMts7Card card = norwayPrototype1().build();
-		Mts7Exchange asking = askingForTheExactLe(card);
-		Messages messages = new Messages((Mts7BulkExchange) instructions -> {
-			List<byte[]> responses = new ArrayList<>();
-			for (Mts7BulkInstruction instruction : instructions) {
-				responses.add(asking.transceive(instruction.getCommand()));
-			}
-			return responses;
-		});
+		Messages messages = new Messages(sendingEverything(askingForTheExactLe(card)));
 
 		Mts7ApduExchanges exchanges = factory().createCard(messages, select(card));
 
@@ -293,7 +252,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		Mts7ApduExchanges exchanges = factory().createCard(messages, select);
 		Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3)).createCard(forOneAtATime, null);
 
-		// the message stops at the GET NEXT DATA which was rejected, and the card is read from SELECT, one command to a message, with INTERNAL AUTHENTICATE last
+		// the message ends at the GET NEXT DATA which was rejected, and the card is read from SELECT, one command to a message, with INTERNAL AUTHENTICATE last
 		assertEquals(1 + 3, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
 		assertThat(names(card.getCommands())).containsExactly("SELECT", "INTERNAL AUTHENTICATE", "SELECT", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
@@ -325,7 +284,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testFailureBeforeInternalAuthenticateIsNotReadAgain() throws Exception {
-		// SELECT is not answered with success: the message stops, and INTERNAL AUTHENTICATE was not sent, so there is nothing to be read the other way
+		// SELECT is not answered with success: the message ends, and INTERNAL AUTHENTICATE was not sent, so there is nothing to be read the other way
 		List<byte[]> commands = new ArrayList<>();
 		Messages messages = new Messages(Mts7BulkExchange.over(command -> {
 			commands.add(command);
@@ -352,8 +311,8 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testSelectApplicationInManyPartsIsNotCutOffByInternalAuthenticate() throws Exception {
-		// SELECT is in the message, and is answered in more parts than the GET RESPONSE commands of the next message are for: the last of them lets INTERNAL
-		// AUTHENTICATE be sent only if the card has returned all of the response
+		// SELECT is in the message, and is answered in more parts than the GET RESPONSE commands of the next message are for: INTERNAL AUTHENTICATE is not sent
+		// until the card has returned all of the response
 		EmulatedMts7Card card = norwayPrototype1().withSelectApplication(select -> select.inParts(10)).build();
 		Messages messages = new Messages(card);
 
@@ -386,10 +345,10 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 				"INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 
-		// one more message than that by default, where each GET RESPONSE which was not planned is sent with INTERNAL AUTHENTICATE, which has to wait for the end
+		// as many as by default
 		Messages defaultMessages = new Messages(cardForDefault);
 		read(cardForDefault, defaultMessages);
-		assertEquals(4, defaultMessages.messages.size());
+		assertEquals(3, defaultMessages.messages.size());
 	}
 
 	@Test
@@ -410,10 +369,10 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		assertThat(names(exchanges)).hasSize(1 + 1 + 8 + 1);
 		assertVerified(exchanges);
 
-		// by default, each of the GET RESPONSE commands which are not planned is a message of its own
+		// as many as by default
 		Messages defaultMessages = new Messages(cardForDefault);
 		new Mts7BulkApduExchangesFactory(new Random(3), 4).createCard(defaultMessages, select(cardForDefault));
-		assertEquals(5, defaultMessages.messages.size());
+		assertEquals(2, defaultMessages.messages.size());
 	}
 
 	@Test
@@ -437,7 +396,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA", "GET RESPONSE");
 		// with the Le which the card asked for, and nothing after it
 		assertThat(messages.names(1)).containsExactly("GET RESPONSE");
-		assertThat(messages.messages.get(1).get(0).getCommand()).isEqualTo(hexStringToByteArray("00C0000064"));
+		assertThat(messages.messages.get(1).get(0)).isEqualTo(hexStringToByteArray("00C0000064"));
 		assertThat(messages.names(2)).containsExactly("GET RESPONSE", "GET RESPONSE");
 		assertVerified(exchanges);
 	}
@@ -462,15 +421,15 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 		// short, as the factory goes on, and one more for each which was not planned
 		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET RESPONSE");
 		assertThat(messages.names(2)).containsExactly("GET RESPONSE", "GET RESPONSE");
-		assertThat(messages.messages.get(1).get(1).getCommand()).isEqualTo(hexStringToByteArray("00C0000000"));
+		assertThat(messages.messages.get(1).get(1)).isEqualTo(hexStringToByteArray("00C0000000"));
 		assertVerified(exchanges);
 	}
 
 	@Test
 	public void testCardWhichRejectsAnExtendedGetResponseDoesNotGetTheOtherPlannedOnesAgain() throws Exception {
 		// four GET RESPONSE commands are planned, with an extended Le, and the card rejects the first: the three which are left are for an Le which the factory
-		// has left, so they are not sent. The second message has the short one which the factory asks for, and four more, of which the card is sent three, as
-		// the message stops when it says that it has returned everything
+		// has left, so they are not sent. The second message has the short one which the factory asks for, and four more, of which the card is sent three, as it
+		// has returned everything by then
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
 		EmulatedMts7Card card = pristine.copy();
 		EmulatedMts7Card forOneAtATime = pristine.copy();
@@ -506,7 +465,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsNotReadAgain() throws Exception {
-		// the message which is rejected, one with the short GET NEXT DATA, and two with two GET RESPONSE commands each
+		// the message which is rejected, one for GET NEXT DATA and the first GET RESPONSE, and one for each two of the three which are left
 		assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(factory(), 4);
 	}
 

@@ -22,7 +22,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * {@linkplain Mts7BulkExchange}), for a transport where each message takes a while.
  * <p>
  * The commands which the sequential factory would send to a card which does as the cards seen so far do, are sent in one message: GET NEXT DATA for the MTB,
- * <i>a GET RESPONSE which is only needed if the card says that there is more of the MTB</i>, and INTERNAL AUTHENTICATE. The application is already selected,
+ * a GET RESPONSE <i>which the card is only sent if it says that there is more of the MTB</i>, and INTERNAL AUTHENTICATE. The application is already selected,
  * so its response is passed in (and not sent again); the application-related data is in it for all the cards seen so far. That is one message for a card of
  * any MTB which is at most 512 bytes (two responses of 256 bytes), where reading one command at a time takes as many messages as there are commands. See
  * <code>docs/BULK_READ.md</code> for why, and what it assumes of the cards.
@@ -39,8 +39,8 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * command to a message.
  * <p>
  * INTERNAL AUTHENTICATE is the last command of the message, as it is when the card is read one command at a time. It cuts off what the card has left to
- * return, so the message stops before it while the card says that there is more of the MTB. Sending it before the MTB instead is optimistic, and saves
- * messages and commands in some cases. That is only tried in the test code of this artifact, by
+ * return, so the message ends before it while the card says that there is more of the MTB. Sending it before the MTB instead is optimistic, and only saves
+ * messages if the side which holds the card cannot hold a command back. That is only tried in the test code of this artifact, by
  * <code>Mts7BulkInternalAuthenticateFirstApduExchangesFactory</code>, and the methods which it overrides are not part of the API.
  * <p>
  * Instances are thread safe (as long as the {@linkplain Random} is, which {@linkplain SecureRandom} is), so a single instance can be shared by all card
@@ -49,17 +49,9 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 
 public class Mts7BulkApduExchangesFactory {
 
-	// What the cards seen so far answered to GET RESPONSE when they had nothing left to return (see docs/BULK_READ.md); not 61xx, which is that there is more
-	// 6883: the Norway prototype 1 card, 6D00: the card of Fidesmo, 6F00: the card of Samtrafiken
-	private static final String[] NOTHING_LEFT = { "9000", "6883", "6D00", "6F00" };
-	private static final String[] NOTHING_LEFT_OR_MORE = { "9000", "61XX", "6883", "6D00", "6F00" };
-	static final String[] SUCCESS_OR_MORE = { "9000", "61XX" };
-	static final String[] MORE = { "61XX" };
-	static final String[] SUCCESS = { "9000" };
-
 	/**
-	 * The number of GET RESPONSE commands which are sent right after the first GET NEXT DATA, in case the card says that there is more of the MTB. The MTB of
-	 * all the cards seen so far is 232 to 259 bytes, and some foreign cards will have a bigger one: one is enough for any MTB of up to 512 bytes.
+	 * The number of GET RESPONSE commands which are in the message after GET NEXT DATA, in case the card says that there is more of the MTB. The MTB of all
+	 * the cards seen so far is 232 to 259 bytes, and some foreign cards will have a bigger one: one is enough for any MTB of up to 512 bytes.
 	 */
 
 	public static final int DEFAULT_SPECULATIVE_GET_RESPONSES = 1;
@@ -70,11 +62,11 @@ public class Mts7BulkApduExchangesFactory {
 	/**
 	 * @param random                  where the challenge of each read comes from. As for {@linkplain Mts7ApduExchangesFactory#Mts7ApduExchangesFactory(Random)}, this
 	 *                                is to be a {@linkplain SecureRandom}, or for tests only
-	 * @param speculativeGetResponses the number of GET RESPONSE commands to send right after GET NEXT DATA, whether the card says that there is more of the MTB
-	 *                                or not. Zero is enough for an MTB of up to 256 bytes, one for 512, and so on, and a card with a bigger MTB takes one
-	 *                                more message for each 256 bytes. Each is a command which the card answers with an error if there is nothing left to
-	 *                                return, which the cards seen so far do not mind (see <code>docs/BULK_READ.md</code>). A card which did not sign
-	 *                                after that could only be read with zero
+	 * @param speculativeGetResponses the number of GET RESPONSE commands to have in the message after GET NEXT DATA, in case the card says that there is more
+	 *                                of the MTB. Zero is enough for an MTB of up to 256 bytes, one for 512, and so on, and a card with a bigger MTB takes
+	 *                                more messages. The card is only sent those which it has something to return to, so more of them only make the message
+	 *                                longer. If the side which holds the card cannot hold a command back (see {@linkplain Mts7BulkExchange}), it is sent
+	 *                                all of them, and answers with an error, which the cards seen so far do not mind (see <code>docs/BULK_READ.md</code>)
 	 * @throws IllegalArgumentException if it is negative
 	 */
 
@@ -109,8 +101,8 @@ public class Mts7BulkApduExchangesFactory {
 	 * same card (apart from the challenge and the signature). The MTB is asked for with a short Le, unless the exchange says that the reader supports extended
 	 * length, and the select application response which is passed in says that the card returns longer responses.
 	 * <p>
-	 * A read of a card which does as the cards seen so far do takes one message, and no more than that is sent to it after the INTERNAL AUTHENTICATE which
-	 * ends the read.
+	 * A read of a card which does as the cards seen so far do takes one message, and the card is sent the commands which it is sent when it is read one command
+	 * at a time, and no others.
 	 *
 	 * @param bulkExchange              the card
 	 * @param selectApplicationResponse the response to select application, which has been sent, and which the message is planned from. If it is null, SELECT is
@@ -118,7 +110,7 @@ public class Mts7BulkApduExchangesFactory {
 	 *                                  read again, and signs twice, if its response has no application-related data. If it is a response to be continued
 	 *                                  (61xx), the card is read one command to a message
 	 * @return the exchanges
-	 * @throws IOException   if the card cannot be reached, or the transport answers with more responses than there were instructions, or with none
+	 * @throws IOException   if the card cannot be reached, or the transport does not answer with one response for each command
 	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the
 	 *                       card side), or the response could not be retrieved ({@linkplain no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception}, a problem
 	 *                       with the reader)
@@ -127,15 +119,14 @@ public class Mts7BulkApduExchangesFactory {
 	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
 		byte[] internalAuthenticate = new ReadFactory(random, null, false).createInternalAuthenticateCommand();
 
-		List<Planned> plan;
+		Pipeline pipeline;
 		if (isComplete(selectApplicationResponse)) {
-			plan = plan(bulkExchange, selectApplicationResponse, internalAuthenticate);
+			pipeline = new Pipeline(bulkExchange, plan(bulkExchange, selectApplicationResponse, internalAuthenticate), speculativeGetResponses);
 		} else {
 			// nothing planned: each command is sent on its own
-			plan = Collections.emptyList();
+			pipeline = oneCommandAtATime(bulkExchange);
 		}
-		boolean shortLengthPlanned = isPlanned(plan, Mts7ReaderCommands.getNextData(false));
-		Pipeline pipeline = newPipeline(bulkExchange, plan);
+		boolean shortLengthPlanned = pipeline.isPlanned(Mts7ReaderCommands.getNextData(false));
 		try {
 			return new ReadFactory(random, internalAuthenticate, shortLengthPlanned).createCard(pipeline, selectApplicationResponse);
 		} catch (PlanDivergedException e) {
@@ -165,7 +156,11 @@ public class Mts7BulkApduExchangesFactory {
 
 	// from SELECT, and with INTERNAL AUTHENTICATE last
 	final Mts7ApduExchanges readOneCommandAtATime(Mts7BulkExchange bulkExchange) throws IOException, Mts7Exception {
-		return new Mts7ApduExchangesFactory(random).createCard(new Pipeline(bulkExchange, Collections.<Planned>emptyList(), SUCCESS_OR_MORE, 0), null);
+		return new Mts7ApduExchangesFactory(random).createCard(oneCommandAtATime(bulkExchange), null);
+	}
+
+	private static Pipeline oneCommandAtATime(Mts7BulkExchange bulkExchange) {
+		return new Pipeline(bulkExchange, Collections.<Planned>emptyList(), 0);
 	}
 
 	// whether the select application response is complete, so that the read can be planned
@@ -178,18 +173,9 @@ public class Mts7BulkApduExchangesFactory {
 		return ResponseAPDU.isSuccess(selectApplicationResponse);
 	}
 
-	private static boolean isPlanned(List<Planned> plan, byte[] command) {
-		for (Planned planned : plan) {
-			if (planned.isFor(command)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	/**
-	 * The commands which the sequential factory sends to a card which does as the cards seen so far do, with the GET RESPONSE which it sends if the card says
-	 * that there is more of the MTB. A command which is not needed if the card does as expected is <i>speculative</i>.
+	 * The commands which the sequential factory sends to a card which does as the cards seen so far do, with the GET RESPONSE commands which it sends if the
+	 * card says that there is more of the MTB, which are <i>speculative</i>.
 	 */
 
 	private List<Planned> plan(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse, byte[] internalAuthenticate) {
@@ -197,11 +183,11 @@ public class Mts7BulkApduExchangesFactory {
 
 		byte[] applicationRelatedData = selectApplicationResponse;
 		if (selectApplicationResponse == null) {
-			plan.add(new Planned(Mts7ReaderCommands.selectApplication(), false, SUCCESS));
+			plan.add(new Planned(Mts7ReaderCommands.selectApplication(), false));
 			// not known, but there for all the cards seen so far
 			applicationRelatedData = null;
 		} else if (!Mts7ApduExchangesFactory.hasApplicationRelatedData(selectApplicationResponse)) {
-			plan.add(new Planned(Mts7ReaderCommands.getApplicationRelatedData(), false, SUCCESS));
+			plan.add(new Planned(Mts7ReaderCommands.getApplicationRelatedData(), false));
 			// what it says about the length is not known until it is sent
 			applicationRelatedData = null;
 		}
@@ -213,30 +199,11 @@ public class Mts7BulkApduExchangesFactory {
 	}
 
 	/**
-	 * What the pipeline is sent, and what it does when the factory asks for a command which was not planned.
-	 *
-	 * @param bulkExchange the card
-	 * @param plan         the commands which were planned (none if each command is to be sent on its own)
-	 * @return the pipeline
-	 */
-
-	Pipeline newPipeline(Mts7BulkExchange bulkExchange, List<Planned> plan) {
-		return new Pipeline(bulkExchange, plan, SUCCESS_OR_MORE, 0);
-	}
-
-	/**
 	 * Add the commands which read the MTB and sign, after those which SELECT and get the application-related data, in the order in which the sequential
-	 * factory asks for them: GET NEXT DATA, the speculative GET RESPONSE commands, and INTERNAL AUTHENTICATE.
+	 * factory asks for them: GET NEXT DATA, the GET RESPONSE commands for the rest of the MTB, and INTERNAL AUTHENTICATE.
 	 * <p>
-	 * Each command lets the next be sent only if the card has returned all of what the next is not for: that there is more of the MTB is for a GET RESPONSE, so
-	 * INTERNAL AUTHENTICATE, which cuts off what the card has left to return, is not sent while there is more. A command which the card does not answer so, or a
-	 * GET NEXT DATA which it rejects, stops the message: the card is not asked to sign when the read is bound to fail, and it is not sent a command which it was
-	 * not meant to be sent.
-	 * <p>
-	 * But for one case, which is not solved: an accept list is the same whatever the card answered before it, so a card which says that there is more of the
-	 * MTB (61xx), and then answers GET RESPONSE with one of the statuses which a card with nothing left answers, is asked to sign, and the read fails. No card
-	 * seen so far does so. Stopping the message there would take a message more for every card whose MTB is in one response, and telling the two apart takes
-	 * an instruction which is only sent after 61xx, which {@linkplain Mts7BulkExchange} does not have.
+	 * INTERNAL AUTHENTICATE cuts off what the card has left to return. It is not sent while there is more of the MTB, nor if the card did not return it (see
+	 * {@linkplain Mts7BulkExchange}), so the card is not asked to sign when the read is bound to fail.
 	 *
 	 * @param plan                 the commands so far
 	 * @param extendedLength       true if the MTB is asked for with an extended Le
@@ -244,11 +211,9 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	void addReadCommands(List<Planned> plan, boolean extendedLength, byte[] internalAuthenticate) {
-		// that there is more of the MTB lets the first speculative GET RESPONSE be sent, if there is one
-		plan.add(new Planned(Mts7ReaderCommands.getNextData(extendedLength), false, speculativeGetResponses == 0 ? SUCCESS : SUCCESS_OR_MORE));
+		plan.add(new Planned(Mts7ReaderCommands.getNextData(extendedLength), false));
 		for (int i = 0; i < speculativeGetResponses; i++) {
-			boolean last = i == speculativeGetResponses - 1;
-			plan.add(new Planned(Mts7ReaderCommands.getResponse(extendedLength), true, last ? NOTHING_LEFT : NOTHING_LEFT_OR_MORE));
+			plan.add(new Planned(Mts7ReaderCommands.getResponse(extendedLength), true));
 		}
 		plan.add(new Planned(internalAuthenticate, false));
 	}
@@ -256,17 +221,16 @@ public class Mts7BulkApduExchangesFactory {
 	static final class Planned {
 
 		private final byte[] command;
+		// a GET RESPONSE, which the sequential factory asks for if the card says that there is more
 		private final boolean speculative;
-		private final Mts7BulkInstruction instruction;
 		// if it is sent before the command which the sequential factory asks for before it: the one which it is sent before
 		private Planned sentBefore;
-		private boolean sent;
+		// null if it has not been sent
 		private byte[] response;
 
-		Planned(byte[] command, boolean speculative, String... accept) {
+		Planned(byte[] command, boolean speculative) {
 			this.command = command.clone();
 			this.speculative = speculative;
-			this.instruction = Mts7BulkInstruction.of(command, accept);
 		}
 
 		// it is sent before the other, which the sequential factory asks for before it
@@ -295,27 +259,30 @@ public class Mts7BulkApduExchangesFactory {
 
 		private final Mts7BulkExchange bulkExchange;
 		private final List<Planned> plan;
-		// what lets a command which was not planned be followed by a speculative GET RESPONSE: only that there is more, if nothing is held back by it
-		private final String[] acceptBeforeGetResponse;
-		// the number of speculative GET RESPONSE commands which are sent with a GET RESPONSE which was not planned, which is for a response in more parts than
-		// were planned, and only if nothing which comes after them can cut off what the card has left to return (zero if it can)
-		private final int appendedGetResponses;
-		// the first planned command which the sequential factory may ask for
+		// the number of GET RESPONSE commands which are sent with one which was not planned, in case the card says that there is still more
+		private final int speculativeGetResponses;
+		// the first planned command which the sequential factory may ask for: the one before it is what it asked for last
 		private int next = 0;
-		// whether the last response which the sequential factory got says that there is more
-		private boolean more = false;
 
-		Pipeline(Mts7BulkExchange bulkExchange, List<Planned> plan, String[] acceptBeforeGetResponse, int appendedGetResponses) {
+		Pipeline(Mts7BulkExchange bulkExchange, List<Planned> plan, int speculativeGetResponses) {
 			this.bulkExchange = bulkExchange;
-			this.plan = plan;
-			this.acceptBeforeGetResponse = acceptBeforeGetResponse;
-			this.appendedGetResponses = appendedGetResponses;
+			this.plan = new ArrayList<>(plan);
+			this.speculativeGetResponses = speculativeGetResponses;
+		}
+
+		boolean isPlanned(byte[] command) {
+			for (Planned planned : plan) {
+				if (planned.isFor(command)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		// true if a command was sent before the one which the sequential factory asks for before it (see Planned.sentBefore)
 		boolean hasSentEarly() {
 			for (Planned planned : plan) {
-				if (planned.isSentEarly() && planned.sent) {
+				if (planned.isSentEarly() && planned.response != null) {
 					return true;
 				}
 			}
@@ -325,50 +292,83 @@ public class Mts7BulkApduExchangesFactory {
 		@Override
 		public byte[] transceive(byte[] command) throws IOException {
 			int index = indexOfPlanned(command);
-			if (index != -1) {
-				Planned planned = plan.get(index);
-				while (!planned.sent) {
-					// at least one more command is sent each time: at the least, the first of the message
-					sendFrom(index);
-				}
-				next = index + 1;
-				more = isMore(planned.response);
-				return planned.response != null ? planned.response.clone() : null;
+			if (index == -1) {
+				addToPlan(command);
+				index = next;
 			}
-
-			// a command which was sent early is not one which comes after the one which was asked for
-			for (int i = next; i < plan.size(); i++) {
-				if (plan.get(i).sent && !plan.get(i).isSentEarly()) {
+			Planned planned = plan.get(index);
+			while (planned.response == null) {
+				if (isAnySentAfter(index)) {
 					throw new PlanDivergedException();
 				}
+				// at least one more command is sent each time: at the least, the first of the message
+				List<Planned> message = unsentFrom(index);
+				send(message);
+				if (message.get(0).response == null) {
+					// the response is missing, as the first is always sent: the sequential factory blames the reader for that
+					return null;
+				}
 			}
-			byte[] response = sendResuming(command);
-			more = isMore(response);
-			return response;
+			next = index + 1;
+			return planned.response;
+		}
+
+		// what the sequential factory got last, or null if it has not asked for anything
+		private byte[] lastResponse() {
+			return next > 0 ? plan.get(next - 1).response : null;
 		}
 
 		private static boolean isMore(byte[] response) {
 			return response != null && response.length >= 2 && (response[response.length - 2] & 0xFF) == 0x61;
 		}
 
-		// The planned command which the sequential factory asks for, or -1 if it is not the next which is planned. A speculative command which it does not ask
-		// for is skipped, unless the card had something to return when it was sent.
+		// the planned command which the sequential factory asks for, or -1 if it is not the next which is planned (a speculative one which it does not ask for
+		// is skipped)
 		private int indexOfPlanned(byte[] command) {
 			for (int i = next; i < plan.size(); i++) {
-				Planned planned = plan.get(i);
-				if (planned.isFor(command)) {
+				if (plan.get(i).isFor(command)) {
 					return i;
 				}
-				if (!planned.speculative) {
-					// not skipped, so the command is not the next which is planned
-					return -1;
-				}
-				if (planned.sent && more) {
-					// the card returned the next part of the response to it, which would be lost
+				if (!plan.get(i).speculative) {
 					return -1;
 				}
 			}
 			return -1;
+		}
+
+		// The command was not planned, so the read goes on from here: it is next, with what is planned after it, which the sequential factory asks for next if
+		// the card does as expected
+		private void addToPlan(byte[] command) {
+			byte[] lastResponse = lastResponse();
+			if (isMore(lastResponse)) {
+				// a GET RESPONSE, for a response in more parts than were planned
+				addGetResponses(command);
+			} else if (lastResponse != null && isWrongLengthResponse(lastResponse)) {
+				// the card rejected an extended Le, and the sequential factory goes on with a short one, also for GET RESPONSE
+				while (next < plan.size() && plan.get(next).speculative) {
+					plan.remove(next);
+				}
+				addGetResponses(Mts7ReaderCommands.getResponse(false));
+			}
+			plan.add(next, new Planned(command, false));
+		}
+
+		// as many as there are after GET NEXT DATA, in case the card says that there is more
+		private void addGetResponses(byte[] getResponse) {
+			for (int i = 0; i < speculativeGetResponses; i++) {
+				plan.add(next, new Planned(getResponse, true));
+			}
+		}
+
+		// true if the card was sent a command which comes after the planned one, so that it is not known what state it is in. One which was sent early does not
+		// count, as it was meant to be sent before
+		private boolean isAnySentAfter(int index) {
+			for (int i = index + 1; i < plan.size(); i++) {
+				if (plan.get(i).response != null && !plan.get(i).isSentEarly()) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		// The commands from the planned one which have not been sent, in the order in which they are sent: in the order in which the sequential factory asks for
@@ -376,7 +376,7 @@ public class Mts7BulkApduExchangesFactory {
 		private List<Planned> unsentFrom(int index) {
 			List<Planned> unsent = new ArrayList<>();
 			for (int i = index; i < plan.size(); i++) {
-				if (!plan.get(i).sent) {
+				if (plan.get(i).response == null) {
 					unsent.add(plan.get(i));
 				}
 			}
@@ -390,76 +390,19 @@ public class Mts7BulkApduExchangesFactory {
 			return ordered;
 		}
 
-		// Not planned, and nothing after it is sent: the read goes on from here, so it is sent with what is planned after it, which the sequential factory asks
-		// for next if the card does as expected (there is none if what was asked for last was the last). What comes after it is only sent if the card has
-		// returned all of what it is not for: INTERNAL AUTHENTICATE only after the whole response, and a GET RESPONSE after a response which may be in parts.
-		private byte[] sendResuming(byte[] command) throws IOException {
-			if (next > 0 && isWrongLengthResponse(plan.get(next - 1).response)) {
-				// The card rejected an extended Le, and the sequential factory goes on with a short one, also for GET RESPONSE: the planned ones which are
-				// next have an extended Le, so they are not sent
-				while (next < plan.size() && plan.get(next).isFor(Mts7ReaderCommands.getResponse(true))) {
-					plan.remove(next);
-				}
+		// the commands, in one message
+		private void send(List<Planned> message) throws IOException {
+			List<byte[]> commands = new ArrayList<>(message.size());
+			for (Planned planned : message) {
+				commands.add(planned.command.clone());
 			}
-			if (isGetResponse(command)) {
-				// The response is in more parts than were planned, and the sequential factory goes on asking for the same GET RESPONSE for as long as the
-				// card says that there is more: the next are sent with this one, each if the one before it said that there is more, as the ones which were
-				// planned. What is planned after the response comes after the last of them, so it is only sent if the response is complete.
-				for (int i = 0; i < appendedGetResponses; i++) {
-					boolean last = i == appendedGetResponses - 1;
-					plan.add(next + i, new Planned(command, true, last ? SUCCESS : MORE));
-				}
+			List<byte[]> responses = bulkExchange.transceive(commands);
+			if (responses == null || responses.size() != message.size()) {
+				throw new IOException("Expected " + message.size() + " responses, one for each command of the message, got "
+						+ (responses == null ? "none" : String.valueOf(responses.size())));
 			}
-			List<Planned> rest = unsentFrom(next);
-			String[] accept;
-			if (rest.isEmpty()) {
-				// nothing comes after it
-				accept = new String[0];
-			} else if (rest.get(0).speculative) {
-				// a speculative GET RESPONSE comes after it
-				accept = acceptBeforeGetResponse;
-			} else {
-				accept = SUCCESS;
-			}
-			List<Mts7BulkInstruction> instructions = new ArrayList<>(rest.size() + 1);
-			instructions.add(Mts7BulkInstruction.of(command, accept));
-			for (Planned planned : rest) {
-				instructions.add(planned.instruction);
-			}
-			List<byte[]> answer = bulkExchange.transceive(instructions);
-			checkAnswer(answer, instructions.size());
-			for (int i = 1; i < answer.size(); i++) {
-				rest.get(i - 1).response = answer.get(i);
-				rest.get(i - 1).sent = true;
-			}
-			return answer.get(0);
-		}
-
-		// the GET RESPONSE which the sequential factory sends for each part of a response, with the Le which it starts with or the short one which it goes on with
-		// if the card rejects the extended one. Not one with the Le which a card asked for (6Cxx), which is for that part only
-		private static boolean isGetResponse(byte[] command) {
-			return Arrays.equals(command, Mts7ReaderCommands.getResponse(true)) || Arrays.equals(command, Mts7ReaderCommands.getResponse(false));
-		}
-
-		// the commands from the planned one, in one message
-		private void sendFrom(int index) throws IOException {
-			List<Planned> ordered = unsentFrom(index);
-			List<Mts7BulkInstruction> instructions = new ArrayList<>(ordered.size());
-			for (Planned planned : ordered) {
-				instructions.add(planned.instruction);
-			}
-			List<byte[]> answer = bulkExchange.transceive(instructions);
-			checkAnswer(answer, instructions.size());
-			for (int i = 0; i < answer.size(); i++) {
-				ordered.get(i).response = answer.get(i);
-				ordered.get(i).sent = true;
-			}
-		}
-
-		private static void checkAnswer(List<byte[]> answer, int instructions) throws IOException {
-			if (answer == null || answer.isEmpty() || answer.size() > instructions) {
-				throw new IOException("Expected 1 to " + instructions + " responses to a message with " + instructions + " commands, got "
-						+ (answer == null ? "none" : String.valueOf(answer.size())));
+			for (int i = 0; i < responses.size(); i++) {
+				message.get(i).response = responses.get(i);
 			}
 		}
 
