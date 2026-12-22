@@ -1,5 +1,7 @@
 package no.entur.abt.bob.mts7.simple.bulk.reader;
 
+import static no.entur.abt.bob.mts7.api.apdu.Mts7CommandLengths.isWrongLengthResponse;
+
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -362,21 +364,20 @@ public class Mts7BulkApduExchangesFactory {
 		// for next if the card does as expected (there is none if what was asked for last was the last). What comes after it is only sent if the card has
 		// returned all of what it is not for: INTERNAL AUTHENTICATE only after the whole response, and a GET RESPONSE after a response which may be in parts.
 		private byte[] sendResuming(byte[] command) throws IOException {
-			if (isGetResponse(command)) {
-				// The planned GET RESPONSE commands which are left are for the Le which the sequential factory has left, as the card rejected an extended one:
-				// they would be rejected too, so they are not sent
-				for (int i = plan.size() - 1; i >= next; i--) {
-					if (plan.get(i).speculative && !plan.get(i).sent) {
-						plan.remove(i);
-					}
+			if (next > 0 && isWrongLengthResponse(plan.get(next - 1).response)) {
+				// The card rejected an extended Le, and the sequential factory goes on with a short one, also for GET RESPONSE: the planned ones which are
+				// next have an extended Le, so they are not sent
+				while (next < plan.size() && plan.get(next).isFor(Mts7ReaderCommands.getResponse(true))) {
+					plan.remove(next);
 				}
-				if (appendedGetResponses > 0) {
-					// The response is in more parts than were planned, and the sequential factory goes on asking for the same GET RESPONSE for as long as the card
-					// says that there is more: the next are sent with this one, each if the one before it said that there is more, as the ones which were planned
-					for (int i = 0; i < appendedGetResponses; i++) {
-						boolean last = i == appendedGetResponses - 1;
-						plan.add(next + i, new Planned(command, true, last ? new String[0] : MORE));
-					}
+			}
+			if (isGetResponse(command)) {
+				// The response is in more parts than were planned, and the sequential factory goes on asking for the same GET RESPONSE for as long as the
+				// card says that there is more: the next are sent with this one, each if the one before it said that there is more, as the ones which were
+				// planned. What is planned after the response comes after the last of them, so it is only sent if the response is complete.
+				for (int i = 0; i < appendedGetResponses; i++) {
+					boolean last = i == appendedGetResponses - 1;
+					plan.add(next + i, new Planned(command, true, last ? SUCCESS : MORE));
 				}
 			}
 			List<Planned> rest = unsentFrom(next);

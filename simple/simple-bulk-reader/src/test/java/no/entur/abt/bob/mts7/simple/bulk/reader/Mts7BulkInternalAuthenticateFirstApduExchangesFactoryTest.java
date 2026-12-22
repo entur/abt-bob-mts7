@@ -205,7 +205,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 	@Test
 	public void testCardWhichRejectsExtendedLengthTakesTwoMessages() throws Exception {
-		// as testCardWhichRejectsExtendedLengthAfterSayingThatItSupportsIt, which takes three: INTERNAL AUTHENTICATE has been sent
+		// as testCardWhichRejectsExtendedLengthAfterSayingThatItSupportsIt, but INTERNAL AUTHENTICATE has been sent, so GET NEXT DATA is alone in the second
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000).build();
 		EmulatedMts7Card card = pristine.copy();
 		EmulatedMts7Card forOneAtATime = pristine.copy();
@@ -216,7 +216,7 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 
 		assertEquals(2, messages.messages.size());
 		assertThat(messages.names(0)).containsExactly("INTERNAL AUTHENTICATE", "GET NEXT DATA (extended)", "GET RESPONSE (extended)");
-		assertThat(messages.names(1)).containsExactly("GET NEXT DATA", "GET RESPONSE (extended)");
+		assertThat(messages.names(1)).containsExactly("GET NEXT DATA");
 		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
 		assertVerified(exchanges);
 	}
@@ -349,6 +349,20 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 	}
 
 	@Test
+	public void testSelectApplicationInManyPartsIsNotCutOffByInternalAuthenticate() throws Exception {
+		// SELECT is in the message, and is answered in more parts than the GET RESPONSE commands of the next message are for: the last of them lets INTERNAL
+		// AUTHENTICATE be sent only if the card has returned all of the response
+		EmulatedMts7Card card = norwayPrototype1().withSelectApplication(select -> select.inParts(10)).build();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = factory().createCard(messages, null);
+
+		// not read again, and one signature
+		assertThat(names(card.getCommands())).containsOnlyOnce("SELECT", "INTERNAL AUTHENTICATE");
+		assertVerified(exchanges);
+	}
+
+	@Test
 	public void testMtbInMoreResponsesThanPlannedHasGetResponsesInTheContinuation() throws Exception {
 		// 60 bytes of the MTB in each of four responses, and 2 in the fifth: the message has the first GET RESPONSE, and each message after it has one which was
 		// not planned, and one more in case the card says that there is more
@@ -476,8 +490,9 @@ public class Mts7BulkInternalAuthenticateFirstApduExchangesFactoryTest extends B
 	}
 
 	@Test
-	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsReadAgain() throws Exception {
-		assertReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(factory());
+	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsNotReadAgain() throws Exception {
+		// the message which is rejected, one with the short GET NEXT DATA, and two with two GET RESPONSE commands each
+		assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(factory(), 4);
 	}
 
 	@Test

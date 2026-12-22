@@ -110,6 +110,41 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 	}
 
 	@Test
+	public void testSelectApplicationInPartsGoesOnWithWhatWasPlanned() throws Exception {
+		// SELECT is in the message, and is answered in two parts. The next message has the GET RESPONSE for the second, and all of what was planned after
+		// SELECT, also the GET RESPONSE for the MTB, which is 256 bytes and 2 more: without it, INTERNAL AUTHENTICATE would cut off the 2.
+		EmulatedMts7Card card = samtrafiken().withSelectApplication(select -> select.inParts(32)).build();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, null);
+
+		assertEquals(2, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		// not read again, and one signature
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "GET RESPONSE", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		assertThat(names(exchanges)).containsExactly("SELECT", "GET RESPONSE", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testApplicationRelatedDataInPartsGoesOnWithWhatWasPlanned() throws Exception {
+		// as for SELECT, for the GET DATA which is first in the message if the select application response has no application-related data
+		EmulatedMts7Card card = samtrafiken().withSelectApplication(select -> select.empty()).withGetApplicationRelatedData(data -> data.inParts(32)).build();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = read(card, messages);
+
+		assertEquals(2, messages.messages.size());
+		assertThat(messages.names(0)).containsExactly("GET DATA 6E", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		assertThat(messages.names(1)).containsExactly("GET RESPONSE", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+		assertThat(names(card.getCommands())).containsExactly("SELECT", "GET DATA 6E", "GET RESPONSE", "GET NEXT DATA", "GET RESPONSE",
+				"INTERNAL AUTHENTICATE");
+		assertThat(names(exchanges)).containsExactlyElementsOf(names(card.getCommands()));
+		assertVerified(exchanges);
+	}
+
+	@Test
 	public void testCardIsNotAskedToSignIfItDoesNotReturnTheMtb() throws Exception {
 		EmulatedMts7Card card = norwayPrototype1().build();
 		Messages messages = new Messages(card);
@@ -259,10 +294,10 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 		assertThat(messages.names(0)).containsExactly("GET NEXT DATA (extended)", "GET RESPONSE (extended)", "INTERNAL AUTHENTICATE");
 		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA (extended)", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
 		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
-		// the read goes on with GET NEXT DATA with a short Le, and what was planned after it, whose GET RESPONSE has the extended Le which the card rejects
-		assertEquals(3, messages.messages.size());
-		assertThat(messages.names(1)).containsExactly("GET NEXT DATA", "GET RESPONSE (extended)", "INTERNAL AUTHENTICATE");
-		assertThat(messages.names(2)).containsExactly("INTERNAL AUTHENTICATE");
+		// the read goes on with GET NEXT DATA with a short Le, and INTERNAL AUTHENTICATE: the GET RESPONSE which was planned has an extended Le, so it is not
+		// sent
+		assertEquals(2, messages.messages.size());
+		assertThat(messages.names(1)).containsExactly("GET NEXT DATA", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 	}
 
@@ -402,8 +437,9 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 	}
 
 	@Test
-	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsReadAgain() throws Exception {
-		assertReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(new Mts7BulkApduExchangesFactory(new Random(3), 1));
+	public void testCardWhichRejectsAnExtendedLeForGetNextDataAndGetResponseIsNotReadAgain() throws Exception {
+		// the message which is rejected, one with the short GET NEXT DATA, and one for each of the four GET RESPONSE commands
+		assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(new Mts7BulkApduExchangesFactory(new Random(3), 1), 6);
 	}
 
 	@Test

@@ -231,10 +231,11 @@ abstract class BulkTestSupport {
 		return command -> (command[1] & 0xFF) == 0xC0 && command.length == 7 ? new byte[] { 0x67, 0x00 } : card.transceive(command);
 	}
 
-	// Not solved, and so what is tested is that the read is right, not that it is quick: the card says that it returns long responses, and rejects an extended
-	// Le for both commands. The message has GET NEXT DATA with a short Le after the rejection, and the GET RESPONSE which was planned, with an extended Le,
-	// which is rejected. The factory then asks for a short one after a command which was sent, so the card is read again from SELECT.
-	static void assertReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(Mts7BulkApduExchangesFactory factory) throws Exception {
+	// The card says that it returns long responses, and rejects an extended Le for both commands. The factory goes on with a short Le for both, so the GET
+	// RESPONSE which was planned with an extended one is not sent after the short GET NEXT DATA: if it was, whatever the card answered to it, the factory would
+	// ask for a short one after a command which was sent, and the card would be read again from SELECT.
+	static void assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(Mts7BulkApduExchangesFactory factory, int expectedMessages)
+			throws Exception {
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000)
 				.withGetMobileTicketBundle(bundle -> bundle.inParts(60)).build();
 		EmulatedMts7Card card = pristine.copy();
@@ -245,8 +246,9 @@ abstract class BulkTestSupport {
 		Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3)).createCard(Mts7Exchange.withExtendedLength(forOneAtATime, true), null);
 
 		assertThat(names(exchanges)).containsExactlyElementsOf(names(oneAtATime));
-		// the SELECT of the test, and the one which reads it again
-		assertEquals(2, names(card.getCommands()).stream().filter("SELECT"::equals).count());
+		assertEquals(expectedMessages, messages.messages.size());
+		// the SELECT of the test only, and one signature
+		assertThat(names(card.getCommands())).containsOnlyOnce("SELECT", "INTERNAL AUTHENTICATE").doesNotContain("GET RESPONSE (extended)");
 		assertVerified(exchanges);
 	}
 }
