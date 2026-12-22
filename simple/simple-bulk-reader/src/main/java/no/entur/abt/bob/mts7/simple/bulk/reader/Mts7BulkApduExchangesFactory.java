@@ -59,7 +59,7 @@ public class Mts7BulkApduExchangesFactory {
 
 	/**
 	 * The number of GET RESPONSE commands which are sent right after the first GET NEXT DATA, in case the card says that there is more of the MTB. The MTB of
-	 * all the cards seen so far is 232 to 259 bytes, so one is enough for them and any MTB of up to 512 bytes.
+	 * all the cards seen so far is 232 to 259 bytes, and some foreign cards will have a bigger one: one is enough for any MTB of up to 512 bytes.
 	 */
 
 	public static final int DEFAULT_SPECULATIVE_GET_RESPONSES = 1;
@@ -71,10 +71,10 @@ public class Mts7BulkApduExchangesFactory {
 	 * @param random                  where the challenge of each read comes from. As for {@linkplain Mts7ApduExchangesFactory#Mts7ApduExchangesFactory(Random)}, this
 	 *                                is to be a {@linkplain SecureRandom}, or for tests only
 	 * @param speculativeGetResponses the number of GET RESPONSE commands to send right after GET NEXT DATA, whether the card says that there is more of the MTB
-	 *                                or not. To be chosen for the cards which are read: zero if their MTB is at most 256 bytes, one if it is at most 512. A
-	 *                                card with a longer MTB takes more messages. Each is a command which the card answers with an error if there is nothing
-	 *                                left to return, which the cards seen so far do not mind (see <code>docs/BULK_READ.md</code>). A card which did not
-	 *                                sign after that could only be read with zero
+	 *                                or not. Zero is enough for an MTB of up to 256 bytes, one for 512, and so on, and a card with a bigger MTB takes one
+	 *                                more message for each 256 bytes. Each is a command which the card answers with an error if there is nothing left to
+	 *                                return, which the cards seen so far do not mind (see <code>docs/BULK_READ.md</code>). A card which did not sign
+	 *                                after that could only be read with zero
 	 * @throws IllegalArgumentException if it is negative
 	 */
 
@@ -107,7 +107,7 @@ public class Mts7BulkApduExchangesFactory {
 	 * Read the card: the application-related data if the select application response does not have it, the first MTB, and internal authenticate, in as few
 	 * messages as possible. As {@linkplain Mts7ApduExchangesFactory#createCard(Mts7Exchange, byte[])}, with the same exceptions, and the same exchanges for the
 	 * same card (apart from the challenge and the signature). The MTB is asked for with a short Le, unless the exchange says that the reader supports extended
-	 * length, and the select application response says that the card returns longer responses.
+	 * length, and the select application response which is passed in says that the card returns longer responses.
 	 * <p>
 	 * A read of a card which does as the cards seen so far do takes one message, and no more than that is sent to it after the INTERNAL AUTHENTICATE which
 	 * ends the read.
@@ -115,8 +115,8 @@ public class Mts7BulkApduExchangesFactory {
 	 * @param bulkExchange              the card
 	 * @param selectApplicationResponse the response to select application, which has been sent, and which the message is planned from. If it is null, SELECT is
 	 *                                  the first command of the message, and the rest is planned for a response as those of the cards seen so far. A card is
-	 *                                  read again, and signs twice, if its response has no application-related data, or says that extended length is useful,
-	 *                                  to a reader which supports it. If it is a response to be continued (61xx), the card is read one command to a message
+	 *                                  read again, and signs twice, if its response has no application-related data. If it is a response to be continued
+	 *                                  (61xx), the card is read one command to a message
 	 * @return the exchanges
 	 * @throws IOException   if the card cannot be reached, or the transport answers with more responses than there were instructions, or with none
 	 * @throws Mts7Exception if the card does not respond with success ({@linkplain no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception}, a problem on the
@@ -125,7 +125,7 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
-		byte[] internalAuthenticate = new ReadFactory(random, null).createInternalAuthenticateCommand();
+		byte[] internalAuthenticate = new ReadFactory(random, null, false).createInternalAuthenticateCommand();
 
 		List<Planned> plan;
 		if (isComplete(selectApplicationResponse)) {
@@ -134,9 +134,10 @@ public class Mts7BulkApduExchangesFactory {
 			// nothing planned: each command is sent on its own
 			plan = Collections.emptyList();
 		}
+		boolean shortLengthPlanned = isPlanned(plan, Mts7ReaderCommands.getNextData(false));
 		Pipeline pipeline = newPipeline(bulkExchange, plan);
 		try {
-			return new ReadFactory(random, internalAuthenticate).createCard(pipeline, selectApplicationResponse);
+			return new ReadFactory(random, internalAuthenticate, shortLengthPlanned).createCard(pipeline, selectApplicationResponse);
 		} catch (PlanDivergedException e) {
 			// the card has been sent commands which it was not to be sent yet, so it is not known which state it is in: start over with SELECT, and ask for
 			// one command at a time
@@ -175,6 +176,15 @@ public class Mts7BulkApduExchangesFactory {
 		}
 		// SELECT has been sent: complete if it was answered with success, and not to be continued (61xx) or an error
 		return ResponseAPDU.isSuccess(selectApplicationResponse);
+	}
+
+	private static boolean isPlanned(List<Planned> plan, byte[] command) {
+		for (Planned planned : plan) {
+			if (planned.isFor(command)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -469,19 +479,36 @@ public class Mts7BulkApduExchangesFactory {
 		}
 	}
 
-	// the sequential factory, with the challenge which the plan has
+	// the sequential factory, with the challenge which the plan has, and the short Le if the plan has that for the MTB
 	private static final class ReadFactory extends Mts7ApduExchangesFactory {
 
 		private final byte[] internalAuthenticate;
+		private final boolean shortLengthPlanned;
 
-		private ReadFactory(Random random, byte[] internalAuthenticate) {
+		private ReadFactory(Random random, byte[] internalAuthenticate, boolean shortLengthPlanned) {
 			super(random);
 			this.internalAuthenticate = internalAuthenticate;
+			this.shortLengthPlanned = shortLengthPlanned;
 		}
 
 		@Override
 		protected byte[] createInternalAuthenticateCommand() {
 			return internalAuthenticate != null ? internalAuthenticate.clone() : super.createInternalAuthenticateCommand();
+		}
+
+		@Override
+		protected byte[] handleGetNextData(Mts7Exchange card, boolean extendedLength) throws IOException, Mts7Exception {
+			if (!extendedLength || !shortLengthPlanned) {
+				return super.handleGetNextData(card, extendedLength);
+			}
+			// The card said that it returns longer responses in the response to SELECT or GET DATA, which was in the message, so it has been asked for its MTB
+			// with a short Le by then. Every card supports that, so the read goes on with it: asking with an extended Le would be to read the card again.
+			try {
+				return super.handleGetNextData(card, false);
+			} catch (Mts7Exception e) {
+				// not this card, so it is read again after all, with an extended Le
+				throw new PlanDivergedException();
+			}
 		}
 	}
 }

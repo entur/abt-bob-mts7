@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.security.KeyPair;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,9 +21,11 @@ import no.entur.abt.bob.mts7.api.exception.Mts7Exception;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
+import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
+import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 
 /**
  * Reads the cards which are known, in as few messages as possible, and gets the exchanges which reading them one command at a time gets. See
@@ -129,30 +132,91 @@ public class Mts7BulkApduExchangesFactoryTest extends BulkTestSupport {
 	}
 
 	@Test
-	public void testResponseWhichChangesWhatComesAfterItInTheMessageReadsTheCardAgain() throws Exception {
-		// not solved: what comes after SELECT or GET DATA in the message is planned before the response is known, for one as those of the cards seen so far.
-		// The card has signed when the factory asks for another command than the one which was sent, so it is read again from SELECT, and signs twice.
+	public void testSelectApplicationInTheMessageWithoutApplicationRelatedDataReadsTheCardAgain() throws Exception {
+		// not solved: what comes after SELECT is planned before its response is known, for one with the application-related data, as those of the cards seen so
+		// far. The card has signed when the factory asks for GET DATA, so it is read again from SELECT, and signs twice.
+		EmulatedMts7Card card = fidesmo().withSelectApplication(select -> select.empty()).build();
+		Messages messages = new Messages(card);
 
-		// SELECT is not passed in, and the response has no application-related data: the factory asks for GET DATA
-		assertReadAgain(fidesmo().withSelectApplication(select -> select.empty()).build(), false, "SELECT", "GET DATA 6E", "GET NEXT DATA",
-				"INTERNAL AUTHENTICATE");
-		// SELECT is not passed in, and the card says that it returns long responses: the factory asks for GET NEXT DATA with an extended Le
-		assertReadAgain(EmulatedMts7Card.newBuilder(issuer71).build(), false, "SELECT", "GET NEXT DATA (extended)", "INTERNAL AUTHENTICATE");
-		// the same, where it is the response to GET DATA which says so
-		assertReadAgain(EmulatedMts7Card.newBuilder(issuer71).withSelectApplication(select -> select.empty()).build(), true, "SELECT", "GET DATA 6E",
-				"GET NEXT DATA (extended)", "INTERNAL AUTHENTICATE");
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, null);
+
+		// the message, and one for each command
+		assertEquals(1 + 4, messages.messages.size());
+		assertThat(names(exchanges)).containsExactly("SELECT", "GET DATA 6E", "GET NEXT DATA", "INTERNAL AUTHENTICATE");
+		assertEquals(2, names(card.getCommands()).stream().filter("INTERNAL AUTHENTICATE"::equals).count());
+		assertVerified(exchanges);
 	}
 
-	private static void assertReadAgain(EmulatedMts7Card card, boolean selectApplicationResponsePassedIn, String... oneCommandAtATime) throws Exception {
+	@Test
+	public void testBiggerMtbsAreReadWithOneSignature() throws Exception {
+		// bigger than those of the cards seen so far, as some foreign cards will have: an RSA key or signature is 256 bytes, where one for EC is 64
+		EmulatedMts7CardIssuer rsaIssuer = EmulatedMts7CardIssuer.rsa(10, "10:1");
+		KeyPair rsaKeyPair = EmulatedMts7CardIssuer.generateRsaKeyPair();
+
+		// up to 512 bytes, if either the card or the issuer has an RSA key
+		assertReadWithOneSignature(EmulatedMts7Card.newBuilder(issuer10).withKeyPair(rsaKeyPair), 2, 1);
+		assertReadWithOneSignature(EmulatedMts7Card.newBuilder(rsaIssuer), 2, 1);
+		// up to 768 bytes, if both do
+		assertReadWithOneSignature(EmulatedMts7Card.newBuilder(rsaIssuer).withKeyPair(rsaKeyPair), 3, 2);
+	}
+
+	private static void assertReadWithOneSignature(EmulatedMts7Card.Builder builder, int responses, int expectedMessages) throws Exception {
+		// at most 256 bytes in each response
+		EmulatedMts7Card card = builder.asSamtrafikenCard().build();
+		Messages messages = new Messages(card);
+
+		Mts7ApduExchanges exchanges = read(card, messages);
+
+		assertEquals(expectedMessages, messages.messages.size());
+		assertEquals(responses - 1, names(exchanges).stream().filter("GET RESPONSE"::equals).count());
+		assertThat(names(card.getCommands())).containsOnlyOnce("SELECT", "INTERNAL AUTHENTICATE");
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testCardWhichSaysInTheMessageThatItReturnsLongerResponsesIsReadWithAShortLe() throws Exception {
+		// The reader supports extended length, and the card says that it does in the response to a command of the message, which is SELECT or GET DATA. It has
+		// been asked for its MTB by then, with a short Le, and the read goes on with that: the card is not read again, and signs once.
+		EmulatedMts7CardIssuer rsaIssuer = EmulatedMts7CardIssuer.rsa(10, "10:1");
+
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(rsaIssuer).build();
+		assertReadInOneMessageWithAShortLe(card, null, "SELECT", "GET NEXT DATA", "GET RESPONSE", "INTERNAL AUTHENTICATE");
+
+		EmulatedMts7Card withoutData = EmulatedMts7Card.newBuilder(rsaIssuer).withSelectApplication(select -> select.empty()).build();
+		assertReadInOneMessageWithAShortLe(withoutData, select(withoutData), "SELECT", "GET DATA 6E", "GET NEXT DATA", "GET RESPONSE",
+				"INTERNAL AUTHENTICATE");
+	}
+
+	private static void assertReadInOneMessageWithAShortLe(EmulatedMts7Card card, byte[] selectApplicationResponse, String... expected) throws Exception {
 		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(card), true));
-		byte[] select = selectApplicationResponsePassedIn ? select(card) : null;
 
-		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, select);
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, selectApplicationResponse);
 
-		assertThat(names(exchanges)).containsExactly(oneCommandAtATime);
+		assertEquals(1, messages.messages.size());
+		assertThat(names(exchanges)).containsExactly(expected);
+		assertThat(names(card.getCommands())).containsExactly(expected);
+		assertVerified(exchanges);
+	}
+
+	@Test
+	public void testCardWhichReturnsItsMtbToAnExtendedLeOnlyIsReadAgain() throws Exception {
+		// Every card is to return its MTB to a short Le, and this one does not. It says in the message that it returns longer responses, so it is asked with an
+		// extended Le after all, as when it is read one command at a time.
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer71).build();
+		Mts7Exchange extendedLeOnly = command -> {
+			if (Arrays.equals(command, Mts7ReaderCommands.getNextData(false))) {
+				return new byte[] { 0x67, 0x00 };
+			}
+			return card.transceive(command);
+		};
+		Messages messages = new Messages(Mts7BulkExchange.withExtendedLength(Mts7BulkExchange.over(extendedLeOnly), true));
+
+		Mts7ApduExchanges exchanges = new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, null);
+
 		// the message, and one for each command
-		assertEquals(1 + oneCommandAtATime.length, messages.messages.size());
-		assertEquals(2, names(card.getCommands()).stream().filter("INTERNAL AUTHENTICATE"::equals).count());
+		assertEquals(1 + 3, messages.messages.size());
+		assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA (extended)", "INTERNAL AUTHENTICATE");
+		assertThat(names(card.getCommands())).containsOnlyOnce("INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 	}
 
