@@ -68,7 +68,7 @@ There is no message which is the best for both, as a card reader cannot leave ou
 | | 1 | **1** | **1** |
 
 - With a card reader which **stops**, have the GET RESPONSE commands which nearly all of the cards need.
-- With a card reader which **goes on**, have one GET RESPONSE, also if nearly all of the cards have an MTB of up to 256 bytes. It costs those a command, which took the three cards 5 to 7 ms, and no message, and a card with an MTB of up to 512 bytes is not read again.
+- With a card reader which **goes on**, have one GET RESPONSE, also if nearly all of the cards have an MTB of up to 256 bytes. It costs those a command, which took the three cards 5 to 7 ms, and no message, and a card with an MTB of up to 512 bytes is not read again, which takes longer than to read it one command at a time (see [below](#verified-on-a-real-card)).
 
 As for the other cards:
 
@@ -118,16 +118,23 @@ Messages after SELECT, with a card reader which stops and returns the response, 
 
 `BulkCardReadingIntegrationTest` (excluded from the build like the other integration tests: `mvn test -pl simple/simple-bulk-reader -am -Dtest=BulkCardReadingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false -Dmts7.bulk.messageDelay=100`) reads the card on a reader in bulk, and then one command at a time, and compares them. It has system properties for the number of GET RESPONSE commands, and for what the card reader does.
 
-The Norway prototype 1 card, on 2026-12-22, with each message taking 100 ms, in one run each. The signature is valid each time (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time:
+These are the messages after SELECT, and the time, with each message taking 100 ms, in one run each, on 2026-12-22 (Norway prototype 1) and 2026-12-23. The signature is valid each time (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time:
 
-| Message | The card reader | Messages | In bulk | One command at a time (2 messages) |
+| Message | If a response is not as expected, the card reader | Norway prototype 1 (MTB of 242 bytes) | Fidesmo (232 bytes) | Samtrafiken (258 bytes) |
 | --- | --- | --- | --- | --- |
-| GET NEXT DATA (`9000`), INTERNAL AUTHENTICATE | stops | 1 | 193 ms | 290 ms |
-| GET NEXT DATA, GET RESPONSE (`9000`), INTERNAL AUTHENTICATE | stops, at the `6883` to GET RESPONSE | 2 | 300 ms | 291 ms |
-| The same | goes on | 1 | 200 ms | 290 ms |
-| INTERNAL AUTHENTICATE (`9000`), GET NEXT DATA, GET RESPONSE | goes on | 1 | 199 ms | 290 ms |
+| One command at a time | | 2 messages, 290 ms | 2 messages, 273 ms | 3 messages, 414 ms |
+| GET NEXT DATA (`9000`), INTERNAL AUTHENTICATE | stops, and returns the response | **1 message, 193 ms** | **1 message, 175 ms** | 2 messages, 319 ms |
+| | stops, but does not return the response | | | 5 messages, 664 ms |
+| | goes on | | | 5 messages, 738 ms, and two signatures |
+| GET NEXT DATA, GET RESPONSE (`9000`), INTERNAL AUTHENTICATE | stops, and returns the response | 2 messages, 300 ms | 2 messages, 283 ms | **1 message, 219 ms** |
+| | goes on | **1 message, 200 ms** | **1 message, 183 ms** | **1 message, 217 ms** |
+| INTERNAL AUTHENTICATE (`9000`), GET NEXT DATA, GET RESPONSE (test code) | goes on | **1 message, 199 ms** | **1 message, 184 ms** | **1 message, 219 ms** |
 
-The other two have not been read since the commands got an expected status. But they were sent the same commands by the versions before, on 2026-12-16 and 2026-12-22, in one message each, but for the Samtrafiken card without a GET RESPONSE, which took two. These are the answers of the three, to GET RESPONSE also when it was not needed:
+- The card reader stopped at the `6102` of the Samtrafiken card to GET NEXT DATA, and at the `6883` of the Norway prototype 1 card and the `6D00` of the Fidesmo card to GET RESPONSE. Those two answer all of the default message as expected, so they were not tried with the other kinds of card reader, which do the same then.
+- **The Samtrafiken card was read again from SELECT** when the card reader did not return the response to GET NEXT DATA, and when the card had been asked to sign with 2 bytes of its MTB left. It did sign then, so that took two signatures. Both took longer than one command at a time, so the message should be right for the card reader too, and not only for the cards.
+- **The Fidesmo card rejects an extended Le** (`6700`), so it was also read as if it had said that it returns longer responses, with a throwaway test. By default, the card reader stopped at GET NEXT DATA, and the next message had it with a short Le: 2 messages and 281 ms, against 3 messages and 378 ms one command at a time, and one signature. With one GET RESPONSE, and a card reader which goes on, it was read again: 5 messages, 656 ms, and two signatures.
+
+These are the answers of the three, to GET RESPONSE also when it was not needed:
 
 | Command | Norway prototype 1 (participant 71) | Samtrafiken (participant 10) | Fidesmo (participant 36) |
 | --- | --- | --- | --- |
@@ -137,8 +144,6 @@ The other two have not been read since the commands got an expected status. But 
 
 - **They sign after a GET RESPONSE which they had nothing left for**, which is what a card reader which goes on relies on. The Samtrafiken card was tried with that too, with more GET RESPONSE commands, and answered `6F00`. Each took the cards 5 to 7 ms.
 - **They return the MTB after they have signed**, with the same answers, which is what [INTERNAL AUTHENTICATE first](#internal-authenticate-first) relies on. The Samtrafiken card also returned the rest of its MTB to a GET RESPONSE after the signature. A card which does not return its MTB after signing has not been seen.
-- The Fidesmo card rejects an extended Le (`6700`), so it was also read as if it had said that it returns longer responses. The card reader stopped at GET NEXT DATA, and the next message had it with a short Le: two messages, and one signature.
-- With one GET RESPONSE in the message, the Samtrafiken card took 218 ms against 414 ms one command at a time (three messages), and the Fidesmo card 205 ms against 294 ms (two messages).
 
 This is not a benchmark: the delay is simulated, and the reader is on the same machine. What is left of the time is the card, and most of that the signature. No card of another kind than these three has been read in bulk, nor a card of Samtrafiken with an MTB of up to 256 bytes.
 
