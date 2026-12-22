@@ -104,7 +104,7 @@ Messages after SELECT, for a card whose MTB is over 256 bytes (Samtrafiken), and
 | Two speculative GET RESPONSE | 1 | 1 | also covers MTBs of up to 768 bytes, none of which has been seen; one more such command to every card |
 | INTERNAL AUTHENTICATE before the MTB, so that what comes after the MTB cannot do any harm | 1 | 1 | not done by the artifact, and tried in the test code ([INTERNAL AUTHENTICATE first](#internal-authenticate-first)): it assumes that the card returns its MTB after it has signed, and asks it to sign before it is known that it returns it. `Mts7ApduPayloadsFactory` rejects exchanges whose last command is not INTERNAL AUTHENTICATE, so the exchanges are put in the order in which the factory asks for the commands, and not in the one in which they were sent |
 
-What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side, where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, and some foreign cards will have a bigger MTB, so stopping at `61XX` takes an extra message for those.
+What the default costs is one command which a card with a short MTB answers with an error: the time of one APDU on the card side (about 6 ms for the Norway prototype 1 card), where a message is a round trip over the network. The cards seen so far are on both sides of 256 bytes, and some foreign cards will have a bigger MTB, so stopping at `61XX` takes an extra message for those.
 
 ## Verified on a real card
 
@@ -125,6 +125,8 @@ What the default costs is one command which a card with a short MTB answers with
 So the Norway prototype 1 card and the Fidesmo card do not mind a GET RESPONSE with nothing left right before INTERNAL AUTHENTICATE, and the Samtrafiken card returns the rest of its MTB to the GET RESPONSE, which is therefore not speculative there. For all three, the signature is valid (`isVerifiedPrivateKeyPresent()`), and the commands of the exchanges are those of the read one command at a time (SELECT, GET NEXT DATA, GET RESPONSE only for the Samtrafiken card, INTERNAL AUTHENTICATE).
 
 With each message taking 100 ms, in one run each: the Norway prototype 1 card took 220 ms in bulk and 310 ms one command at a time (two messages), the Samtrafiken card 229 ms in bulk and 422 ms one command at a time (three messages), the Fidesmo card 205 ms and 294 ms (two messages). The rest is the time of the card, which is mostly the signature. This is not a benchmark: the delay is simulated, and the reader is on the same machine.
+
+The Norway prototype 1 card was read again on 2026-12-22, in both orders, and answered the same. It was also tried, not by the test, with SELECT in the message, and with 0, 1 and 4 speculative GET RESPONSE commands: one message for each. It answered `6883` to all four, and then signed. A GET RESPONSE with nothing left took it about 6 ms.
 
 The test reads whichever card is on the reader. Not seen in a bulk read: the answer of the Samtrafiken card to a GET RESPONSE with nothing left, as its MTB is 258 bytes and the GET RESPONSE was needed. The `6F00` on the accept list is what the emulated card answers by default, from the first card which was probed, so a card of Samtrafiken with an MTB of up to 256 bytes could answer otherwise; the message then stops before INTERNAL AUTHENTICATE, which goes in the next, and the read is still right. Nor is a card of another kind than these three.
 
