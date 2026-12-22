@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.simple.reader.Mts7Exchange;
 
 /**
- * What a message means, as the side which holds the card does it (see {@linkplain Mts7BulkExchange}).
+ * What a message means, as a card reader which checks the expected status does it (see {@linkplain Mts7BulkExchange}).
  */
 
 public class Mts7BulkExchangeTest {
@@ -48,19 +48,23 @@ public class Mts7BulkExchangeTest {
 		}
 	}
 
-	private static List<String> transceive(Mts7BulkExchange exchange, String... commands) throws IOException {
-		List<byte[]> message = new ArrayList<>();
-		for (String command : commands) {
-			message.add(hexStringToByteArray(command));
-		}
+	private static Mts7BulkCommand any(String command) {
+		return new Mts7BulkCommand(hexStringToByteArray(command));
+	}
+
+	private static Mts7BulkCommand success(String command) {
+		return new Mts7BulkCommand(hexStringToByteArray(command), 0x9000);
+	}
+
+	private static List<String> transceive(Mts7BulkExchange exchange, Mts7BulkCommand... commands) throws IOException {
 		List<String> responses = new ArrayList<>();
-		for (byte[] response : exchange.transceive(message)) {
+		for (byte[] response : exchange.transceive(Arrays.asList(commands))) {
 			responses.add(response != null ? toHexString(response) : null);
 		}
 		return responses;
 	}
 
-	private static List<String> transceive(Card card, String... commands) throws IOException {
+	private static List<String> transceive(Card card, Mts7BulkCommand... commands) throws IOException {
 		return transceive(Mts7BulkExchange.over(card), commands);
 	}
 
@@ -68,99 +72,45 @@ public class Mts7BulkExchangeTest {
 	public void testCommandsAreSentInOrderAndEachResponseIsReturned() throws Exception {
 		Card card = new Card("6F009000", "0102039000", "AABB9000");
 
-		List<String> responses = transceive(card, SELECT, GET_NEXT_DATA, INTERNAL_AUTHENTICATE);
+		List<String> responses = transceive(card, success(SELECT), success(GET_NEXT_DATA), any(INTERNAL_AUTHENTICATE));
 
 		assertThat(card.sent).containsExactly(SELECT, GET_NEXT_DATA, INTERNAL_AUTHENTICATE);
 		assertThat(responses).containsExactly("6F009000", "0102039000", "AABB9000");
 	}
 
 	@Test
-	public void testGetResponseIsLeftOutIfThereIsNothingLeft() throws Exception {
-		Card card = new Card("0102039000", "AABB9000");
-
-		List<String> responses = transceive(card, GET_NEXT_DATA, GET_RESPONSE, GET_RESPONSE, INTERNAL_AUTHENTICATE);
-
-		assertThat(card.sent).containsExactly(GET_NEXT_DATA, INTERNAL_AUTHENTICATE);
-		assertThat(responses).containsExactly("0102039000", null, null, "AABB9000");
-	}
-
-	@Test
-	public void testGetResponseIsSentForAsLongAsThereIsMore() throws Exception {
-		Card card = new Card("01026102", "03046100", "059000", "AABB9000");
-
-		List<String> responses = transceive(card, GET_NEXT_DATA, GET_RESPONSE, GET_RESPONSE, GET_RESPONSE, INTERNAL_AUTHENTICATE);
-
-		assertThat(card.sent).containsExactly(GET_NEXT_DATA, GET_RESPONSE, GET_RESPONSE, INTERNAL_AUTHENTICATE);
-		assertThat(responses).containsExactly("01026102", "03046100", "059000", null, "AABB9000");
-	}
-
-	@Test
-	public void testMessageEndsIfThereIsMoreThanTheGetResponsesAreFor() throws Exception {
-		Card card = new Card("01026102", "03046101");
-
-		List<String> responses = transceive(card, GET_NEXT_DATA, GET_RESPONSE, INTERNAL_AUTHENTICATE);
-
-		// INTERNAL AUTHENTICATE would cut off the rest
-		assertThat(card.sent).containsExactly(GET_NEXT_DATA, GET_RESPONSE);
-		assertThat(responses).containsExactly("01026102", "03046101", null);
-	}
-
-	@Test
-	public void testMessageEndsIfTheCardDoesNotAnswerWithSuccess() throws Exception {
-		// an error, a warning, the other lengths which a command is to be sent again with, and responses without a status word
-		for (String response : new String[] { "6A88", "6282", "01026282", "6CF2", "6700", "9001", "90", "", null }) {
+	public void testStopsAtAResponseWhichIsNotAsExpectedAndReturnsIt() throws Exception {
+		// there is more, an error, a warning, the other lengths which a command is to be sent again with, and responses without a status word
+		for (String response : new String[] { "01026102", "6A88", "6282", "01026282", "6CF2", "6700", "9001", "90", "", null }) {
 			Card card = new Card(response);
 
-			List<String> responses = transceive(card, GET_NEXT_DATA, GET_RESPONSE, INTERNAL_AUTHENTICATE);
+			List<String> responses = transceive(card, success(GET_NEXT_DATA), any(INTERNAL_AUTHENTICATE), any(GET_NEXT_DATA));
 
 			assertThat(card.sent).as("sent after " + response).containsExactly(GET_NEXT_DATA);
-			assertThat(responses).containsExactly(response, null, null);
+			assertThat(responses).containsExactly(response);
 		}
 	}
 
 	@Test
-	public void testMessageEndsIfTheCardDoesNotReturnTheRest() throws Exception {
-		// 6F00 is also what a card can answer to a GET RESPONSE which it has nothing left for, but this one said that there is more
-		Card card = new Card("01026102", "6F00");
+	public void testStopsAtAnyOfTheCommands() throws Exception {
+		Card card = new Card("6F009000", "01026102", "03046110");
 
-		List<String> responses = transceive(card, GET_NEXT_DATA, GET_RESPONSE, GET_RESPONSE, INTERNAL_AUTHENTICATE);
+		List<String> responses = transceive(card, success(SELECT), any(GET_NEXT_DATA), success(GET_RESPONSE), any(INTERNAL_AUTHENTICATE));
 
-		assertThat(card.sent).containsExactly(GET_NEXT_DATA, GET_RESPONSE);
-		assertThat(responses).containsExactly("01026102", "6F00", null, null);
+		// INTERNAL AUTHENTICATE would cut off the rest
+		assertThat(card.sent).containsExactly(SELECT, GET_NEXT_DATA, GET_RESPONSE);
+		assertThat(responses).containsExactly("6F009000", "01026102", "03046110");
 	}
 
 	@Test
-	public void testGetResponseIsNotSentForAnotherCommandThanTheOneItComesAfter() throws Exception {
-		// there is more of the response to SELECT: GET NEXT DATA is not sent, so neither is the GET RESPONSE for it
-		Card card = new Card("6F006110");
+	public void testGoesOnAfterAnyResponseIfNoneIsExpected() throws Exception {
+		for (String response : new String[] { "01026102", "6A88", "6700", "90", "", null }) {
+			Card card = new Card(response, "039000", "AABB9000");
 
-		List<String> responses = transceive(card, SELECT, GET_NEXT_DATA, GET_RESPONSE, INTERNAL_AUTHENTICATE);
+			List<String> responses = transceive(card, any(GET_NEXT_DATA), success(GET_RESPONSE), any(INTERNAL_AUTHENTICATE));
 
-		assertThat(card.sent).containsExactly(SELECT);
-		assertThat(responses).containsExactly("6F006110", null, null, null);
-	}
-
-	@Test
-	public void testFirstCommandIsAlwaysSent() throws Exception {
-		// what the card said that there is more of was in the message before
-		Card card = new Card("059000", "AABB9000");
-
-		List<String> responses = transceive(card, GET_RESPONSE, GET_RESPONSE, INTERNAL_AUTHENTICATE);
-
-		assertThat(card.sent).containsExactly(GET_RESPONSE, INTERNAL_AUTHENTICATE);
-		assertThat(responses).containsExactly("059000", null, "AABB9000");
-	}
-
-	@Test
-	public void testGetResponseWithAnyLe() throws Exception {
-		for (String getResponse : new String[] { "00C0000000", "00C0000010", "00C00000000000" }) {
-			Card more = new Card("01026102", "039000");
-			transceive(more, GET_NEXT_DATA, getResponse);
-			assertThat(more.sent).containsExactly(GET_NEXT_DATA, getResponse);
-
-			Card nothingLeft = new Card("01029000");
-			transceive(nothingLeft, GET_NEXT_DATA, getResponse);
-			assertThat(nothingLeft.sent).containsExactly(GET_NEXT_DATA);
+			assertThat(card.sent).as("sent after " + response).containsExactly(GET_NEXT_DATA, GET_RESPONSE, INTERNAL_AUTHENTICATE);
+			assertThat(responses).containsExactly(response, "039000", "AABB9000");
 		}
 	}
 
@@ -170,7 +120,7 @@ public class Mts7BulkExchangeTest {
 			throw new IOException("The card is gone");
 		};
 
-		IOException e = assertThrows(IOException.class, () -> transceive(Mts7BulkExchange.over(gone), GET_NEXT_DATA));
+		IOException e = assertThrows(IOException.class, () -> transceive(Mts7BulkExchange.over(gone), success(GET_NEXT_DATA)));
 
 		assertEquals("The card is gone", e.getMessage());
 	}
@@ -188,6 +138,6 @@ public class Mts7BulkExchangeTest {
 		assertFalse(exchange.isExtendedLengthSupported());
 		assertTrue(Mts7BulkExchange.withExtendedLength(exchange, true).isExtendedLengthSupported());
 		assertFalse(Mts7BulkExchange.withExtendedLength(exchange, false).isExtendedLengthSupported());
-		assertThat(transceive(Mts7BulkExchange.withExtendedLength(exchange, true), GET_NEXT_DATA)).containsExactly("9000");
+		assertThat(transceive(Mts7BulkExchange.withExtendedLength(exchange, true), any(GET_NEXT_DATA))).containsExactly("9000");
 	}
 }

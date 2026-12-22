@@ -10,16 +10,18 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 
 /**
  * <b>Test code, and not part of the artifact.</b> It is how the idea of sending INTERNAL AUTHENTICATE first was tried, on the emulated cards and on three real
- * ones (see <code>docs/BULK_READ.md</code>), and what <code>BulkCardReadingIntegrationTest</code> uses with <code>-Dmts7.bulk.internalAuthenticateFirst=true</code>.
+ * ones (see <code>docs/BULK_READ.md</code>), and what <code>BulkCardReadingIntegrationTest</code> uses with
+ * <code>-Dmts7.bulk.internalAuthenticateFirst=true</code>.
  * <p>
  * Reads a card like {@linkplain Mts7BulkApduExchangesFactory}, and gets the same exchanges, but sends INTERNAL AUTHENTICATE <i>before</i> the MTB (after SELECT
- * and the application-related data, which it needs), where {@linkplain Mts7BulkApduExchangesFactory} sends it last, as it is when the card is read one command at
- * a time. The message is <code>[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]</code>.
+ * and the application-related data, which it needs), where {@linkplain Mts7BulkApduExchangesFactory} sends it last, as it is when the card is read one command
+ * at a time. The message is <code>[INTERNAL AUTHENTICATE, GET NEXT DATA, GET RESPONSE]</code>.
  * <p>
  * This is <b>optimistic</b>: it assumes that the card returns its signature in one response, and its MTB after it has signed, which the three real cards seen
- * so far do. Nothing comes after the MTB then, so nothing can cut off what the card has left of it, also if the side which holds the card cannot hold a command
- * back (see {@linkplain Mts7BulkExchange}). An MTB in more responses than there are GET RESPONSE commands is then read with one signature, where
- * {@linkplain Mts7BulkApduExchangesFactory} has to read the card again. With a side which does hold it back, the two take the same number of messages.
+ * so far do. Nothing comes after the MTB then, so nothing can cut off what the card has left of it, and nothing depends on whether the card had more to return.
+ * A card with an MTB in one response and a card with an MTB in two are both read in one message, also by a card reader which cannot stop (see
+ * {@linkplain Mts7BulkExchange}), where {@linkplain Mts7BulkApduExchangesFactory} has to be made for one of them. An MTB in more responses than there are GET
+ * RESPONSE commands takes one more message for each, and one signature.
  * <p>
  * It costs a signature if the assumption does not hold: the card is asked to sign before it is known that it returns its MTB. If it does not, the read fails
  * with GET NEXT DATA rejected, or fails for another reason after the card has signed, and the card is read again from SELECT, one command to a message, with
@@ -37,31 +39,15 @@ import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 public class Mts7BulkInternalAuthenticateFirstApduExchangesFactory extends Mts7BulkApduExchangesFactory {
 
 	/**
-	 * @param random                  where the challenge of each read comes from (see {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(Random, int)})
-	 * @param speculativeGetResponses the number of GET RESPONSE commands to have in the message after GET NEXT DATA (see
+	 * @param random                  where the challenge of each read comes from (see
 	 *                                {@linkplain Mts7BulkApduExchangesFactory#Mts7BulkApduExchangesFactory(Random, int)})
+	 * @param speculativeGetResponses the number of GET RESPONSE commands to have in the message after GET NEXT DATA. Nothing comes after them, so one which the
+	 *                                card has nothing left for costs it a command, and no message
 	 * @throws IllegalArgumentException if the number of GET RESPONSE commands is negative
 	 */
 
 	public Mts7BulkInternalAuthenticateFirstApduExchangesFactory(Random random, int speculativeGetResponses) {
 		super(random, speculativeGetResponses);
-	}
-
-	/**
-	 * @param random where the challenge of each read comes from (see {@linkplain #Mts7BulkInternalAuthenticateFirstApduExchangesFactory(Random, int)})
-	 */
-
-	public Mts7BulkInternalAuthenticateFirstApduExchangesFactory(Random random) {
-		super(random);
-	}
-
-	/**
-	 * A factory which makes the challenge of each read with a new {@linkplain SecureRandom}, and sends {@linkplain #DEFAULT_SPECULATIVE_GET_RESPONSES}
-	 * speculative GET RESPONSE commands.
-	 */
-
-	public Mts7BulkInternalAuthenticateFirstApduExchangesFactory() {
-		super();
 	}
 
 	/**

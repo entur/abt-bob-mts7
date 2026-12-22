@@ -26,7 +26,7 @@ Talks to the MTS7 card:
  * does not parse APDU response data
 
 ## Bulk reader
-`simple-bulk-reader` reads the card like the reader, and gets the same exchanges, but sends several commands in one message (see [reading a card in bulk](../docs/BULK_READ.md)). For a transport where each message takes a while, such as MQTT to a reader which holds the card, and for cards which are nearly all of the same kind, as the message is made for what those answer.
+`simple-bulk-reader` reads the card like the reader, and gets the same exchanges, but sends several commands in one message (see [reading a card in bulk](../docs/BULK_READ.md)). For a transport where each message takes a while, such as MQTT to a card reader, and for cards which are nearly all of the same kind, as the message is made for what those answer.
 
- * `Mts7BulkExchange` is the transport: it sends a list of commands in one message, where a GET RESPONSE is for a card which says that there is more, and is otherwise left out
- * `Mts7BulkApduExchangesFactory` reads a card which does as the cards seen so far do in one message
+ * `Mts7BulkExchange` is the transport: it sends a list of commands (`Mts7BulkCommand`) in one message. A command can have an expected status: if the card responds with another, the card reader is not to send the commands after it
+ * `Mts7BulkApduExchangesFactory` reads a card which does as expected in one message

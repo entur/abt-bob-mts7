@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Supplier;
@@ -72,7 +73,7 @@ abstract class BulkTestSupport {
 	static final class Messages implements Mts7BulkExchange {
 
 		final Mts7BulkExchange delegate;
-		final List<List<byte[]>> messages = new ArrayList<>();
+		final List<List<Mts7BulkCommand>> messages = new ArrayList<>();
 
 		Messages(Mts7BulkExchange delegate) {
 			this.delegate = delegate;
@@ -83,7 +84,7 @@ abstract class BulkTestSupport {
 		}
 
 		@Override
-		public List<byte[]> transceive(List<byte[]> commands) throws IOException {
+		public List<byte[]> transceive(List<Mts7BulkCommand> commands) throws IOException {
 			messages.add(new ArrayList<>(commands));
 			return delegate.transceive(commands);
 		}
@@ -94,20 +95,61 @@ abstract class BulkTestSupport {
 		}
 
 		List<String> names(int message) {
-			return BulkTestSupport.names(messages.get(message));
+			List<String> names = new ArrayList<>();
+			for (Mts7BulkCommand command : messages.get(message)) {
+				names.add(name(command.getCommand()));
+			}
+			return names;
+		}
+
+		// the expected status of each command, or null for one without
+		List<Integer> expected(int message) {
+			List<Integer> expected = new ArrayList<>();
+			for (Mts7BulkCommand command : messages.get(message)) {
+				expected.add(command.hasExpectedStatus() ? command.getExpectedStatus() : null);
+			}
+			return expected;
 		}
 	}
 
-	/** A side which holds the card and cannot hold a command back: it sends all of each message, whatever the card answers. */
+	/** What a card reader does if the card responds with another status than the expected one. */
 
-	static Mts7BulkExchange sendingEverything(Mts7Exchange card) {
-		return commands -> {
-			List<byte[]> responses = new ArrayList<>();
-			for (byte[] command : commands) {
-				responses.add(card.transceive(command));
+	enum CardReader {
+
+		/** Does not send the commands after it, and returns the response. */
+		STOPS(true, true),
+		/** Does not send the commands after it, and does not return the response. */
+		STOPS_AND_LEAVES_OUT_THE_RESPONSE(true, false),
+		/** Cannot check a status, so all of the commands are sent, and all of the responses are returned. */
+		SENDS_ALL(false, true),
+		/** Sends the commands after it, but does not return the response. */
+		SENDS_ALL_AND_LEAVES_OUT_THE_RESPONSE(false, false);
+
+		private final boolean stops;
+		private final boolean returnsTheResponse;
+
+		CardReader(boolean stops, boolean returnsTheResponse) {
+			this.stops = stops;
+			this.returnsTheResponse = returnsTheResponse;
+		}
+
+		Mts7BulkExchange over(Mts7Exchange card) {
+			if (this == STOPS) {
+				return Mts7BulkExchange.over(card);
 			}
-			return responses;
-		};
+			return Mts7BulkExchange.withExtendedLength(commands -> {
+				List<byte[]> responses = new ArrayList<>();
+				for (Mts7BulkCommand command : commands) {
+					byte[] response = card.transceive(command.getCommand());
+					boolean expected = command.isExpected(response);
+					responses.add(expected || returnsTheResponse ? response : null);
+					if (!expected && stops) {
+						break;
+					}
+				}
+				return responses;
+			}, card.isExtendedLengthSupported());
+		}
 	}
 
 	static String name(byte[] command) {
@@ -154,6 +196,10 @@ abstract class BulkTestSupport {
 		return new Mts7BulkApduExchangesFactory(new Random(3)).createCard(messages, select(card));
 	}
 
+	static int count(String name, List<String> names) {
+		return Collections.frequency(names, name);
+	}
+
 	static void assertVerified(Mts7ApduExchanges exchanges) throws Exception {
 		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
 		assertTrue(verified.isVerifiedPrivateKeyPresent());
@@ -172,7 +218,7 @@ abstract class BulkTestSupport {
 	}
 
 	// a factory for each card, with the same challenge as when it is read one command at a time
-	static void assertSameExchangesAsReadingOneCommandAtATime(Supplier<Mts7BulkApduExchangesFactory> factory) throws Exception {
+	static void assertSameExchangesAsReadingOneCommandAtATime(CardReader cardReader, Supplier<Mts7BulkApduExchangesFactory> factory) throws Exception {
 		List<EmulatedMts7Card.Builder> builders = Arrays.asList(samtrafiken(), fidesmo(), norwayPrototype1());
 
 		for (EmulatedMts7Card.Builder builder : builders) {
@@ -180,14 +226,19 @@ abstract class BulkTestSupport {
 			EmulatedMts7Card forBulk = pristine.copy();
 			EmulatedMts7Card forOneAtATime = pristine.copy();
 
-			Mts7ApduExchanges bulk = factory.get().createCard(new Messages(forBulk), select(forBulk));
+			Mts7ApduExchanges bulk = factory.get().createCard(cardReader.over(forBulk), select(forBulk));
 			Mts7ApduExchanges oneAtATime = new Mts7ApduExchangesFactory(new Random(3)).createCard(forOneAtATime, null);
 
 			assertEquals(oneAtATime.getExchanges().size(), bulk.getExchanges().size());
 			for (int i = 0; i < bulk.getExchanges().size(); i++) {
 				Mts7ApduExchange expected = oneAtATime.getExchanges().get(i);
 				Mts7ApduExchange actual = bulk.getExchanges().get(i);
-				assertArrayEquals(expected.getCommand(), actual.getCommand(), "command " + i);
+				if (i == bulk.getExchanges().size() - 1 && count("SELECT", names(forBulk.getCommands())) > 1) {
+					// read again, with another challenge
+					assertEquals("INTERNAL AUTHENTICATE", name(actual.getCommand()));
+				} else {
+					assertArrayEquals(expected.getCommand(), actual.getCommand(), "command " + i);
+				}
 				if (i > 0 && i < bulk.getExchanges().size() - 1) {
 					assertArrayEquals(expected.getResponse(), actual.getResponse(), "response " + i);
 				} else {
@@ -197,6 +248,7 @@ abstract class BulkTestSupport {
 							Arrays.copyOfRange(actual.getResponse(), actual.getResponse().length - 2, actual.getResponse().length));
 				}
 			}
+			assertVerified(bulk);
 		}
 	}
 
@@ -238,9 +290,7 @@ abstract class BulkTestSupport {
 		return command -> (command[1] & 0xFF) == 0xC0 && command.length == 7 ? new byte[] { 0x67, 0x00 } : card.transceive(command);
 	}
 
-	// The card says that it returns long responses, and rejects an extended Le for both commands. The factory goes on with a short Le for both, and so does the
-	// message: if the GET RESPONSE which was planned with an extended one was sent after the short GET NEXT DATA, the factory would ask for a short one after
-	// a command which was sent, and the card would be read again from SELECT.
+	// The card says that it returns long responses, and rejects an extended Le for both commands: the factory goes on with a short Le for both.
 	static void assertNotReadAgainIfAnExtendedLeIsRejectedForGetNextDataAndGetResponse(Mts7BulkApduExchangesFactory factory, int expectedMessages)
 			throws Exception {
 		EmulatedMts7Card pristine = EmulatedMts7Card.newBuilder(issuer71).withExtendedLength(false).withExtendedLengthInformation(1000, 1000)
