@@ -50,7 +50,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 public class Mts7BulkApduExchangesFactory {
 
 	// What the cards seen so far answered to GET RESPONSE when they had nothing left to return (see docs/BULK_READ.md); not 61xx, which is that there is more
-	// 6883: the Norway prototype 1 card, 6D00: the card of Fidesmo, 6F00: the card which the emulated card is modelled on
+	// 6883: the Norway prototype 1 card, 6D00: the card of Fidesmo, 6F00: the card of Samtrafiken
 	private static final String[] NOTHING_LEFT = { "9000", "6883", "6D00", "6F00" };
 	private static final String[] NOTHING_LEFT_OR_MORE = { "9000", "61XX", "6883", "6D00", "6F00" };
 	static final String[] SUCCESS_OR_MORE = { "9000", "61XX" };

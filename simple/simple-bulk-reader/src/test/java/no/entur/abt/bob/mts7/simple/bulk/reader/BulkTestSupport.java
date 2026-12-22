@@ -199,8 +199,8 @@ abstract class BulkTestSupport {
 	}
 
 	/**
-	 * A card which answers a GET RESPONSE which it has nothing left for with another status than the emulated card does, which is always 6F00: the real card of
-	 * Fidesmo answered 6D00, and the Norway prototype 1 card 6883.
+	 * A card which answers a GET RESPONSE which it has nothing left for with another status than the emulated card does, which is always 6F00, as the real card
+	 * of Samtrafiken: that of Fidesmo answered 6D00, and the Norway prototype 1 card 6883.
 	 */
 
 	static Mts7Exchange answeringNothingLeftWith(String statusWord, EmulatedMts7Card card) {
