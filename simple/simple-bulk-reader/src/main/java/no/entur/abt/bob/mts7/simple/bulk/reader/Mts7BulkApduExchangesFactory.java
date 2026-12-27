@@ -25,11 +25,9 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  * readers.
  */
 
-public class Mts7BulkApduExchangesFactory {
+public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 
 	private static final int SUCCESS = 0x9000;
-
-	private final SequentialFactory sequentialFactory;
 
 	/**
 	 * @param random where the challenge of each read comes from. As for {@linkplain Mts7ApduExchangesFactory#Mts7ApduExchangesFactory(Random)}, this is to be a
@@ -37,7 +35,7 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	public Mts7BulkApduExchangesFactory(Random random) {
-		this.sequentialFactory = new SequentialFactory(random);
+		super(random);
 	}
 
 	/**
@@ -64,16 +62,16 @@ public class Mts7BulkApduExchangesFactory {
 	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
 		Mts7Exchange oneCommandToAMessage = command -> sendMessage(bulkExchange, new Mts7BulkCommand(command))[0];
 
-		if (!SequentialFactory.isSelected(selectApplicationResponse)) {
+		if (!isSelected(selectApplicationResponse)) {
 			// nothing has been sent, so the read goes on from the response, if there is one
-			return sequentialFactory.createCard(oneCommandToAMessage, selectApplicationResponse);
+			return createCard(oneCommandToAMessage, selectApplicationResponse);
 		}
-		Mts7ApduExchanges exchanges = sequentialFactory.createCardInBulk(bulkExchange, selectApplicationResponse);
+		Mts7ApduExchanges exchanges = createCardInBulk(bulkExchange, selectApplicationResponse);
 		if (exchanges != null) {
 			return exchanges;
 		}
 		// it is not known what state the card is in, so start over with SELECT
-		return sequentialFactory.createCard(oneCommandToAMessage, null);
+		return createCard(oneCommandToAMessage, null);
 	}
 
 	// one message, with a response for each command, or null where there is none
@@ -86,50 +84,42 @@ public class Mts7BulkApduExchangesFactory {
 		return responses.toArray(new byte[commands.length][]);
 	}
 
-	// a subclass for the challenge and the status checks, which are protected
-	private static final class SequentialFactory extends Mts7ApduExchangesFactory {
+	private static boolean isSelected(byte[] selectApplicationResponse) {
+		return selectApplicationResponse != null && isSuccess(selectApplicationResponse) && hasApplicationRelatedData(selectApplicationResponse);
+	}
 
-		private SequentialFactory(Random random) {
-			super(random);
+	// the exchanges, or null if a response is not as expected
+	private Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException {
+		byte[] internalAuthenticate = createInternalAuthenticateCommand();
+		byte[] getNextData = Mts7ReaderCommands.getNextData(false);
+		byte[] getResponse = Mts7ReaderCommands.getResponse(false);
+
+		// GET NEXT DATA has no expected status, as GET RESPONSE is for when there is more of the MTB (61xx, with how much that is, which is not known)
+		byte[][] responses = sendMessage(bulkExchange, new Mts7BulkCommand(internalAuthenticate, SUCCESS), new Mts7BulkCommand(getNextData),
+				new Mts7BulkCommand(getResponse));
+		byte[] signature = responses[0];
+		byte[] mtb = responses[1];
+		byte[] next = responses[2];
+		if (signature == null || !isSuccess(signature)) {
+			// also if there is more of the signature (61xx), which GET NEXT DATA has cut off if the card reader did not stop
+			return null;
 		}
 
-		private static boolean isSelected(byte[] selectApplicationResponse) {
-			return selectApplicationResponse != null && isSuccess(selectApplicationResponse) && hasApplicationRelatedData(selectApplicationResponse);
-		}
+		Mts7ApduExchanges.Builder exchanges = Mts7ApduExchanges.newBuilder()
+				.withExchange(Mts7ReaderCommands.selectApplication(), selectApplicationResponse)
+				.withExchange(getNextData, mtb);
 
-		// the exchanges, or null if a response is not as expected
-		private Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException {
-			byte[] internalAuthenticate = createInternalAuthenticateCommand();
-			byte[] getNextData = Mts7ReaderCommands.getNextData(false);
-			byte[] getResponse = Mts7ReaderCommands.getResponse(false);
-
-			// GET NEXT DATA has no expected status, as GET RESPONSE is for when there is more of the MTB (61xx, with how much that is, which is not known)
-			byte[][] responses = sendMessage(bulkExchange, new Mts7BulkCommand(internalAuthenticate, SUCCESS), new Mts7BulkCommand(getNextData),
-					new Mts7BulkCommand(getResponse));
-			byte[] signature = responses[0];
-			byte[] mtb = responses[1];
-			byte[] next = responses[2];
-			if (signature == null || !isSuccess(signature)) {
-				// also if there is more of the signature (61xx), which GET NEXT DATA has cut off if the card reader did not stop
+		for (int i = 0; mtb != null && isContinue(mtb); i++) {
+			if (i == MAX_GET_RESPONSE_COMMANDS) {
 				return null;
 			}
-
-			Mts7ApduExchanges.Builder exchanges = Mts7ApduExchanges.newBuilder()
-					.withExchange(Mts7ReaderCommands.selectApplication(), selectApplicationResponse)
-					.withExchange(getNextData, mtb);
-
-			for (int i = 0; mtb != null && isContinue(mtb); i++) {
-				if (i == MAX_GET_RESPONSE_COMMANDS) {
-					return null;
-				}
-				// the first GET RESPONSE was in the message
-				mtb = i == 0 ? next : sendMessage(bulkExchange, new Mts7BulkCommand(getResponse))[0];
-				exchanges.withExchange(getResponse, mtb);
-			}
-			if (mtb == null || !isSuccess(mtb)) {
-				return null;
-			}
-			return exchanges.withExchange(internalAuthenticate, signature).build();
+			// the first GET RESPONSE was in the message
+			mtb = i == 0 ? next : sendMessage(bulkExchange, new Mts7BulkCommand(getResponse))[0];
+			exchanges.withExchange(getResponse, mtb);
 		}
+		if (mtb == null || !isSuccess(mtb)) {
+			return null;
+		}
+		return exchanges.withExchange(internalAuthenticate, signature).build();
 	}
 }
