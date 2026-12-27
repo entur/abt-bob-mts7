@@ -33,9 +33,6 @@ import no.entur.tlv.parser.LenientTlvPullParser;
 
 public class Mts7ApduExchangesFactory {
 
-	// The commands are sent, recorded in the exchanges and put in exceptions as copies (clone), as all of those are handed to others: the card which is read,
-	// and whoever gets the exchanges. A change to one of them is then not a change to what this library sends from then on.
-
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
 
@@ -160,15 +157,15 @@ public class Mts7ApduExchangesFactory {
 
 	protected byte[] handleGetNextData(Mts7Exchange card, boolean extendedLength) throws IOException, Mts7Exception {
 		if (!extendedLength) {
-			return transceiveAll(card, Mts7ReaderCommands.getNextData(false).clone(), null, Mts7ReaderCommands.getResponse(false));
+			return transceiveAll(card, Mts7ReaderCommands.getNextData(false), null, Mts7ReaderCommands.getResponse(false));
 		}
-		byte[] getNextData = Mts7ReaderCommands.getNextData(true).clone();
+		byte[] getNextData = Mts7ReaderCommands.getNextData(true);
 		byte[] getNextDataResponse = transceive(card, getNextData);
 
 		if (isWrongLengthResponse(getNextDataResponse)) {
 			// The card does not support extended length. Wrong length is a checking error, so the command was not executed (ISO 7816-4 section 5.6) and the
 			// current MTB is still the first; try again with short length, also for GET RESPONSE.
-			return transceiveAll(card, Mts7ReaderCommands.getNextData(false).clone(), null, Mts7ReaderCommands.getResponse(false));
+			return transceiveAll(card, Mts7ReaderCommands.getNextData(false), null, Mts7ReaderCommands.getResponse(false));
 		}
 
 		/**
@@ -193,7 +190,7 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected byte[] handleSelectApplication(byte[] selectApplicationResponse, DefaultMts7Exchange card) throws IOException, Mts7Exception {
-		byte[] selectApplication = Mts7ReaderCommands.selectApplication().clone();
+		byte[] selectApplication = Mts7ReaderCommands.selectApplication();
 		if (selectApplicationResponse != null) {
 			// recorded, and then checked, as a response which is received here is
 			card.add(selectApplication, selectApplicationResponse);
@@ -251,7 +248,7 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	protected byte[] handleGetApplicationRelatedData(Mts7Exchange card) throws IOException, Mts7Exception {
-		return transceiveAll(card, Mts7ReaderCommands.getApplicationRelatedData().clone(), null, Mts7ReaderCommands.getResponse(false));
+		return transceiveAll(card, Mts7ReaderCommands.getApplicationRelatedData(), null, Mts7ReaderCommands.getResponse(false));
 	}
 
 	/**
@@ -261,7 +258,7 @@ public class Mts7ApduExchangesFactory {
 	 * @param card               the card
 	 * @param command            the command
 	 * @param response           the response to the command, if it has already been sent, otherwise null
-	 * @param getResponseCommand GET RESPONSE, with the Le to use, which is copied for each time it is sent
+	 * @param getResponseCommand GET RESPONSE, with the Le to use
 	 * @return the complete response: the payloads of all the parts, and the status word of the last part, which is success
 	 * @throws IOException                       if the card cannot be reached
 	 * @throws MalformedCardResponseException    if a response is shorter than a status word, which no card returns (a problem with the reader)
@@ -294,8 +291,7 @@ public class Mts7ApduExchangesFactory {
 				throw new UnexpectedCardResponseException(exchange.getCommand(), exchange.getResponse());
 			}
 
-			// a copy for each GET RESPONSE, as each is recorded
-			byte[] getResponse = nextGetResponse.clone();
+			byte[] getResponse = nextGetResponse;
 			byte[] getResponseResponse = transceive(card, getResponse);
 			if (isWrongLengthResponse(getResponseResponse) && isExtendedLengthCommand(getResponse)) {
 				// the card does not support an extended Le for GET RESPONSE (MTS7 section 3.1.4): short length for this part and the rest, rather than an

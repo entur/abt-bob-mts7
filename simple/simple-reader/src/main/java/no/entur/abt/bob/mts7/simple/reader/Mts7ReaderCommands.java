@@ -5,8 +5,7 @@ package no.entur.abt.bob.mts7.simple.reader;
  * simple-bulk-reader. INTERNAL AUTHENTICATE is not here, as it has a new challenge for each read (see
  * {@linkplain Mts7ApduExchangesFactory#createInternalAuthenticateCommand()}).
  * <p>
- * The arrays are not copies, and are not to be changed: that would change what is sent from then on, in every read. So send a clone of a command, as one which
- * is sent is handed to others: the card which is read, and whoever gets the exchanges or an exception with it.
+ * The arrays are shared, and are not to be changed.
  */
 
 public final class Mts7ReaderCommands {

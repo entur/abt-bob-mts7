@@ -358,25 +358,6 @@ public class Mts7BulkApduExchangesFactoryTest {
 	}
 
 	@Test
-	public void testTransportWhichChangesTheCommandsWhichItIsGiven() throws Exception {
-		// they are copies, so it changes neither the exchanges nor what is sent in the next read
-		EmulatedMts7Card pristine = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
-		for (int i = 0; i < 2; i++) {
-			EmulatedMts7Card card = pristine.copy();
-			Mts7ApduExchanges exchanges = read(commands -> {
-				List<byte[]> responses = new ArrayList<>();
-				for (byte[] command : commands) {
-					responses.add(card.transceive(command.clone()));
-					Arrays.fill(command, (byte) 0xFF);
-				}
-				return responses;
-			}, card.transceive(SELECT));
-			assertThat(names(exchanges)).containsExactly("SELECT", "GET NEXT DATA", "GET RESPONSE", "GET RESPONSE", "INTERNAL AUTHENTICATE");
-			assertVerified(exchanges);
-		}
-	}
-
-	@Test
 	public void testManyReadsWithOneInstance() throws Exception {
 		Mts7BulkApduExchangesFactory factory = new Mts7BulkApduExchangesFactory();
 		List<byte[]> challenges = new ArrayList<>();

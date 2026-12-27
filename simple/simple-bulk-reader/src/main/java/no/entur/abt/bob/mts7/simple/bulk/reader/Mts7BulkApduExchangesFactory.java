@@ -2,7 +2,7 @@ package no.entur.abt.bob.mts7.simple.bulk.reader;
 
 import java.io.IOException;
 import java.security.SecureRandom;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -76,12 +76,7 @@ public class Mts7BulkApduExchangesFactory {
 
 	// one message, with a response for each command, or null where there is none
 	private static byte[][] sendMessage(Mts7BulkExchange bulkExchange, byte[]... commands) throws IOException {
-		List<byte[]> message = new ArrayList<>(commands.length);
-		for (byte[] command : commands) {
-			// a copy, as the transport can change what it is given
-			message.add(command.clone());
-		}
-		List<byte[]> responses = bulkExchange.transceive(message);
+		List<byte[]> responses = bulkExchange.transceive(Arrays.asList(commands));
 		if (responses == null || responses.size() > commands.length) {
 			throw new IOException("Expected at most " + commands.length + " responses, one for each command of the message, got "
 					+ (responses == null ? "none" : String.valueOf(responses.size())));
@@ -116,8 +111,8 @@ public class Mts7BulkApduExchangesFactory {
 			}
 
 			Mts7ApduExchanges.Builder exchanges = Mts7ApduExchanges.newBuilder()
-					.withExchange(Mts7ReaderCommands.selectApplication().clone(), selectApplicationResponse)
-					.withExchange(getNextData.clone(), mtb);
+					.withExchange(Mts7ReaderCommands.selectApplication(), selectApplicationResponse)
+					.withExchange(getNextData, mtb);
 
 			for (int i = 0; mtb != null && isContinue(mtb); i++) {
 				if (i == MAX_GET_RESPONSE_COMMANDS) {
@@ -125,7 +120,7 @@ public class Mts7BulkApduExchangesFactory {
 				}
 				// the first GET RESPONSE was in the message
 				mtb = i == 0 ? next : sendMessage(bulkExchange, getResponse)[0];
-				exchanges.withExchange(getResponse.clone(), mtb);
+				exchanges.withExchange(getResponse, mtb);
 			}
 			if (mtb == null || !isSuccess(mtb)) {
 				return null;
