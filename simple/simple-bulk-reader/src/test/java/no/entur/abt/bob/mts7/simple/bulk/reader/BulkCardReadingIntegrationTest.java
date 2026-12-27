@@ -29,18 +29,11 @@ import no.entur.abt.bob.mts7.test.ExternalReaderCardFactory;
  * </pre>
  *
  * The commands go to the card as they are, with the responses as the card sent them (see {@linkplain ExternalReaderCardFactory#createRecordingCard(long)}), so
- * that a GET RESPONSE is only sent if the message has one. These system properties say how the card is read in bulk:
- * <ul>
- * <li><code>mts7.bulk.messageDelay</code>: how many milliseconds each message takes (default 0).</li>
- * <li><code>mts7.bulk.getResponses</code>: the number of GET RESPONSE commands in the message (default 0, or 1 with INTERNAL AUTHENTICATE first).</li>
- * <li><code>mts7.bulk.cardReader</code>: what the card reader does if a response is not as expected, one of {@linkplain BulkTestSupport.CardReader} (default
- * <code>STOPS</code>).</li>
- * <li><code>mts7.bulk.internalAuthenticateFirst=true</code>: read with {@linkplain Mts7BulkInternalAuthenticateFirstApduExchangesFactory}, which sends INTERNAL
- * AUTHENTICATE before the MTB, and assumes that the card returns its MTB after it has signed.</li>
- * </ul>
- * The test fails if the card is not read in one message, for a card which the message is made for: one with as many GET RESPONSE commands as it needs. Another
- * card is to be read too, in more messages. The card signs twice, once for each of the reads (the signature counter goes up by two), or three times if the bulk
- * read has to start over.
+ * that a GET RESPONSE is only sent if the message has one. The system property <code>mts7.bulk.messageDelay</code> is how many milliseconds each message takes
+ * (default 0).
+ * <p>
+ * The test fails if a card with an MTB of up to 512 bytes is not read in one message. The card signs twice, once for each of the reads (the signature counter
+ * goes up by two), or three times if the bulk read has to start over.
  */
 
 public class BulkCardReadingIntegrationTest {
@@ -55,10 +48,10 @@ public class BulkCardReadingIntegrationTest {
 		return toHexString(command, 0, Math.min(command.length, 5)) + (command.length > 5 ? "..." : "");
 	}
 
-	private static String toString(List<Mts7BulkCommand> message) {
+	private static String toString(List<byte[]> message) {
 		List<String> commands = new ArrayList<>();
-		for (Mts7BulkCommand command : message) {
-			commands.add(toString(command.getCommand()) + (command.hasExpectedStatus() ? String.format(" (%04X)", command.getExpectedStatus()) : ""));
+		for (byte[] command : message) {
+			commands.add(toString(command));
 		}
 		return String.join(", ", commands);
 	}
@@ -84,15 +77,10 @@ public class BulkCardReadingIntegrationTest {
 	@Test
 	public void testReadCardInBulkAndOneCommandAtATime() throws Exception {
 		long messageDelay = Long.getLong("mts7.bulk.messageDelay", 0L);
-		boolean internalAuthenticateFirst = Boolean.getBoolean("mts7.bulk.internalAuthenticateFirst");
-		int getResponses = Integer.getInteger("mts7.bulk.getResponses", internalAuthenticateFirst ? 1 : 0);
-		BulkTestSupport.CardReader cardReader = BulkTestSupport.CardReader.valueOf(System.getProperty("mts7.bulk.cardReader", "STOPS"));
 
 		try (ExternalReaderCard externalReaderCard = new ExternalReaderCardFactory().createRecordingCard(300000)) {
 			// the card, with what it is sent and what it answers
-			int[] sent = new int[1];
 			Mts7Exchange card = command -> {
-				sent[0]++;
 				byte[] response = externalReaderCard.transceive(command);
 				System.out.println("      -> " + toString(command) + "  <- " + status(response));
 				return response;
@@ -104,26 +92,24 @@ public class BulkCardReadingIntegrationTest {
 			int[] messages = new int[1];
 			Mts7BulkExchange bulk = commands -> {
 				messages[0]++;
-				System.out.println("  message " + messages[0] + ": " + toString(commands) + ", of which these are sent:");
+				System.out.println("  message " + messages[0] + ": " + toString(commands));
 				delay(messageDelay);
-				return cardReader.over(card).transceive(commands);
+				List<byte[]> responses = new ArrayList<>();
+				for (byte[] command : commands) {
+					responses.add(card.transceive(command));
+				}
+				return responses;
 			};
 
-			System.out.println(
-					"bulk, " + cardReader + ", " + getResponses + " GET RESPONSE" + (internalAuthenticateFirst ? ", INTERNAL AUTHENTICATE first" : "") + ":");
+			System.out.println("bulk:");
 			long start = System.currentTimeMillis();
-			Mts7BulkApduExchangesFactory factory = internalAuthenticateFirst
-					? new Mts7BulkInternalAuthenticateFirstApduExchangesFactory(new SecureRandom(), getResponses)
-					: new Mts7BulkApduExchangesFactory(new SecureRandom(), getResponses);
-			Mts7ApduExchanges bulkExchanges = factory.createCard(bulk, select);
+			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory().createCard(bulk, select);
 			long bulkMilliseconds = System.currentTimeMillis() - start;
 
 			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory().create(bulkExchanges);
 			assertTrue(bulkCard.isVerifiedPrivateKeyPresent());
-			if (countGetResponses(bulkExchanges) == getResponses) {
+			if (countGetResponses(bulkExchanges) <= 1) {
 				assertEquals(1, messages[0], "messages");
-				// the card is sent no command which is not among the exchanges
-				assertEquals(bulkExchanges.getExchanges().size(), sent[0], "commands");
 			}
 
 			// the card returns its MTB once for each SELECT, so the application is selected again, as the platform does
