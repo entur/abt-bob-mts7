@@ -6,13 +6,17 @@
 
 The application has been selected, and the response is passed in. The message is always the same, with short lengths, and a new challenge for each read:
 
-1. INTERNAL AUTHENTICATE
-2. GET NEXT DATA
-3. GET RESPONSE
+| Command | Expected status |
+| --- | --- |
+| INTERNAL AUTHENTICATE | `9000` |
+| GET NEXT DATA | none |
+| GET RESPONSE | none |
 
-`Mts7BulkExchange.transceive(commands)` sends it. The card reader sends the card all of the commands, in order and as they are, whatever the card responds, and returns the responses. It need not check anything.
+`Mts7BulkExchange.transceive(commands)` sends it. The card reader sends the card the commands, in order and as they are, and returns the responses. If a command has an expected status (`Mts7BulkCommand`), and the card responds with another, the card reader stops: the card is not sent the commands after it. A card is also read right by a card reader which cannot check a status, but is then sent commands for nothing.
 
 - **The signature comes before the MTB**, as INTERNAL AUTHENTICATE cuts off what the card has left to return. Nothing comes after the MTB, so nothing can cut that off.
+- **If the card does not sign, it is not sent the rest of the message**, as it is then to be read again.
+- **GET NEXT DATA has no expected status.** GET RESPONSE is for a card which answers with `61xx`, for how much there is left, and an expected status is one number. So a card which answers GET NEXT DATA with an error is also sent the GET RESPONSE.
 - **There is one GET RESPONSE**, so an MTB of up to 512 bytes is read in one message. A card with an MTB of up to 256 bytes has nothing left for it, and answers with an error, which is ignored.
 
 The exchanges are those of `Mts7ApduExchangesFactory` with a card reader without extended length: INTERNAL AUTHENTICATE is last, where `Mts7ApduPayloadsFactory` expects it, and a GET RESPONSE which was not needed is left out.

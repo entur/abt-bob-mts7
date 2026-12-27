@@ -15,7 +15,7 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
 /**
  * Reads a card like {@linkplain Mts7ApduExchangesFactory}, but optimistically, with all of the commands in one message: INTERNAL AUTHENTICATE, GET NEXT DATA
  * and one GET RESPONSE. That reads a card whose signature is in one response, and whose MTB is in one or two. The signature comes first, so that it does not
- * cut off what the card has left of its MTB.
+ * cut off what the card has left of its MTB. If the card does not return it, the card reader is to stop there.
  * <p>
  * If there is more of the MTB, it is retrieved with more GET RESPONSE commands, one to a message. If anything else is not as expected, the card is read again
  * by {@linkplain Mts7ApduExchangesFactory}, from SELECT and with one command to a message, which decides what is wrong with the card, if anything. The card may
@@ -26,6 +26,8 @@ import no.entur.abt.bob.mts7.simple.reader.Mts7ReaderCommands;
  */
 
 public class Mts7BulkApduExchangesFactory {
+
+	private static final int SUCCESS = 0x9000;
 
 	private final SequentialFactory sequentialFactory;
 
@@ -60,7 +62,7 @@ public class Mts7BulkApduExchangesFactory {
 	 */
 
 	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
-		Mts7Exchange oneCommandToAMessage = command -> sendMessage(bulkExchange, command)[0];
+		Mts7Exchange oneCommandToAMessage = command -> sendMessage(bulkExchange, new Mts7BulkCommand(command))[0];
 
 		if (!SequentialFactory.isSelected(selectApplicationResponse)) {
 			// nothing has been sent, so the read goes on from the response, if there is one
@@ -75,7 +77,7 @@ public class Mts7BulkApduExchangesFactory {
 	}
 
 	// one message, with a response for each command, or null where there is none
-	private static byte[][] sendMessage(Mts7BulkExchange bulkExchange, byte[]... commands) throws IOException {
+	private static byte[][] sendMessage(Mts7BulkExchange bulkExchange, Mts7BulkCommand... commands) throws IOException {
 		List<byte[]> responses = bulkExchange.transceive(Arrays.asList(commands));
 		if (responses == null || responses.size() > commands.length) {
 			throw new IOException("Expected at most " + commands.length + " responses, one for each command of the message, got "
@@ -101,12 +103,14 @@ public class Mts7BulkApduExchangesFactory {
 			byte[] getNextData = Mts7ReaderCommands.getNextData(false);
 			byte[] getResponse = Mts7ReaderCommands.getResponse(false);
 
-			byte[][] responses = sendMessage(bulkExchange, internalAuthenticate, getNextData, getResponse);
+			// GET NEXT DATA has no expected status, as GET RESPONSE is for when there is more of the MTB (61xx, with how much that is, which is not known)
+			byte[][] responses = sendMessage(bulkExchange, new Mts7BulkCommand(internalAuthenticate, SUCCESS), new Mts7BulkCommand(getNextData),
+					new Mts7BulkCommand(getResponse));
 			byte[] signature = responses[0];
 			byte[] mtb = responses[1];
 			byte[] next = responses[2];
 			if (signature == null || !isSuccess(signature)) {
-				// also if there is more of the signature (61xx), which GET NEXT DATA has cut off
+				// also if there is more of the signature (61xx), which GET NEXT DATA has cut off if the card reader did not stop
 				return null;
 			}
 
@@ -119,7 +123,7 @@ public class Mts7BulkApduExchangesFactory {
 					return null;
 				}
 				// the first GET RESPONSE was in the message
-				mtb = i == 0 ? next : sendMessage(bulkExchange, getResponse)[0];
+				mtb = i == 0 ? next : sendMessage(bulkExchange, new Mts7BulkCommand(getResponse))[0];
 				exchanges.withExchange(getResponse, mtb);
 			}
 			if (mtb == null || !isSuccess(mtb)) {

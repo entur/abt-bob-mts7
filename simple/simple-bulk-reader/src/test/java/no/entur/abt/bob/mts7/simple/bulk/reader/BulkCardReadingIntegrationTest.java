@@ -48,10 +48,10 @@ public class BulkCardReadingIntegrationTest {
 		return toHexString(command, 0, Math.min(command.length, 5)) + (command.length > 5 ? "..." : "");
 	}
 
-	private static String toString(List<byte[]> message) {
+	private static String toString(List<Mts7BulkCommand> message) {
 		List<String> commands = new ArrayList<>();
-		for (byte[] command : message) {
-			commands.add(toString(command));
+		for (Mts7BulkCommand command : message) {
+			commands.add(toString(command.getCommand()) + (command.hasExpectedStatus() ? String.format(" (%04X)", command.getExpectedStatus()) : ""));
 		}
 		return String.join(", ", commands);
 	}
@@ -95,8 +95,12 @@ public class BulkCardReadingIntegrationTest {
 				System.out.println("  message " + messages[0] + ": " + toString(commands));
 				delay(messageDelay);
 				List<byte[]> responses = new ArrayList<>();
-				for (byte[] command : commands) {
-					responses.add(card.transceive(command));
+				for (Mts7BulkCommand command : commands) {
+					byte[] response = card.transceive(command.getCommand());
+					responses.add(response);
+					if (!command.isExpected(response)) {
+						break;
+					}
 				}
 				return responses;
 			};
