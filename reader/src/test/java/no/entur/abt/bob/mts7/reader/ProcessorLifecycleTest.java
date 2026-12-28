@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -296,7 +298,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	 * Processors which give up after a short while.
 	 */
 
-	private List<Mts7Processor> impatientProcessors() throws Exception {
+	private List<Mts7Processor> impatientProcessors(Executor executor) throws Exception {
 		IccPublicKeyFactory iccPublicKeyFactory = new IccPublicKeyFactory();
 		Mts7CardEnricher enricher = new Mts7CardEnricher();
 		CBORMapper cborMapper = new CBORMapper();
@@ -418,10 +420,11 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			waiter.start();
 
 			long deadline = System.currentTimeMillis() + 5000;
-			while (waiter.getState() != Thread.State.WAITING && System.currentTimeMillis() < deadline) {
+			while (waiter.getState() != Thread.State.TIMED_WAITING && System.currentTimeMillis() < deadline) {
 				Thread.sleep(1);
 			}
-			assertEquals(Thread.State.WAITING, waiter.getState(), name);
+			// for the lifetime of the processor
+			assertEquals(Thread.State.TIMED_WAITING, waiter.getState(), name);
 
 			processor.close();
 
@@ -464,7 +467,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 
 	@Test
 	public void testProcessorGivesUpWhenTheCardIsNotRead() throws Exception {
-		for (Mts7Processor processor : impatientProcessors()) {
+		for (Mts7Processor processor : impatientProcessors(executor)) {
 			String name = processor.getClass().getSuperclass().getSimpleName();
 
 			processor.start();
@@ -475,6 +478,34 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			}, name);
 
 			assertNoProcessorThreadsLeft(name);
+		}
+	}
+
+	@Test
+	public void testProcessorWhichTheExecutorNeverRunsDoesNotWaitForever() throws Exception {
+		// as when the executor is shut down with shutdownNow(), which drops what it has not begun
+		Executor drops = command -> {
+		};
+		for (Mts7Processor processor : impatientProcessors(drops)) {
+			String name = processor.getClass().getSuperclass().getSimpleName();
+			processor.start();
+
+			assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+				assertNull(processor.waitForAlgorithm(0));
+				assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
+			}, name);
+		}
+
+		// a card which was read is verified by the thread which waits
+		for (Mts7Processor processor : impatientProcessors(drops)) {
+			String name = processor.getClass().getSuperclass().getSimpleName();
+			processor.start();
+
+			processor.onSelectApplicationResponseApdu(SELECT_APPLICATION_RESPONSE);
+			processor.onGetDataResponseApdu(GET_NEXT_DATA_RESPONSE);
+			processor.onInternalAuthenticateApdu(new CommandAPDU(0, 0, 0, 0, new byte[32]).getBytes(), SIGNATURE_RESPONSE);
+
+			assertTimeoutPreemptively(Duration.ofSeconds(10), () -> assertTrue(processor.waitForVerify(0).isVerifiedPrivateKeyPresent(), name), name);
 		}
 	}
 

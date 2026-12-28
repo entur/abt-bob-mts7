@@ -51,7 +51,7 @@ import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	/**
-	 * For how long the processing waits for the input from the card, counted from when it starts. The card has to be read within this time, no matter whether
+	 * For how long the processing waits for the input from the card, counted from {@linkplain #start()}, also if the executor runs it later. The card has to be read within this time, no matter whether
 	 * somebody ever closes the processor, so that it cannot be left waiting for input which never arrives.
 	 */
 
@@ -96,8 +96,8 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	private final Executor executor;
 
-	// guarded by the input monitor
-	private boolean started;
+	// written under the input monitor
+	private volatile boolean started;
 
 	// whether a thread has taken the processing to run it: the executor, or, if the processor was closed before the executor got to it, a thread which waits
 	// for the result without a timeout. Once taken, the processing finishes promptly if closed
@@ -113,6 +113,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	// those who wait for it there
 	private final CountDownLatch finished = new CountDownLatch(1);
 
+	// when to stop waiting for the card, and for the executor. Set when the processor is started
 	private volatile long deadline;
 
 	// why the processing failed, or null if it did not (yet). Set before the processing is finished
@@ -173,7 +174,13 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			if (started || close) {
 				return;
 			}
+			// also for an executor which never runs the processor
+			deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(getMaxLifetimeMillis());
 			started = true;
+		}
+		// those waiting for the algorithm, who now wait until the deadline
+		synchronized (outputMonitor) {
+			outputMonitor.notifyAll();
 		}
 
 		try {
@@ -217,7 +224,8 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	/**
 	 * Wait for the algorithm of the key of the card to be known.
 	 *
-	 * @param timeout time to wait in milliseconds, or zero to wait until the algorithm is known or the processor is closed or has finished
+	 * @param timeout time to wait in milliseconds, or zero to wait until the algorithm is known, the processor is closed or has finished, or its
+	 *                lifetime is over
 	 * @return the algorithm, or null if it is not known (yet)
 	 * @throws InterruptedException if interrupted while waiting
 	 */
@@ -237,6 +245,13 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 						break;
 					}
 					TimeUnit.NANOSECONDS.timedWait(outputMonitor, remaining);
+				} else if (started) {
+					// the executor may never run it
+					long remaining = deadline - System.nanoTime();
+					if (remaining <= 0) {
+						break;
+					}
+					TimeUnit.NANOSECONDS.timedWait(outputMonitor, remaining);
 				} else {
 					outputMonitor.wait();
 				}
@@ -247,8 +262,9 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 
 	/**
 	 * Wait for the processing to finish, and return the card if it was verified. The processing is waited for also if the processor is closed, as it then
-	 * finishes promptly: it stops waiting for input, but verifies what it has. If the processor is closed, and the executor has not yet begun the processing, a
-	 * thread which waits without a timeout runs it, so that the result does not depend on when the executor gets to it. With a timeout, it only waits, so that
+	 * finishes promptly: it stops waiting for input, but verifies what it has. If the processor is closed, or its lifetime is over, and the executor has not
+	 * yet begun the processing, a thread which waits without a timeout runs it, so that the result does not depend on when the executor gets to it, or whether
+	 * it ever does (an executor which is shut down may drop what it has not begun). With a timeout, it only waits, so that
 	 * it does not wait for longer than that.
 	 *
 	 * @param timeout time to wait in milliseconds, or zero to wait until the processing is finished
@@ -302,7 +318,7 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	}
 
 	/**
-	 * Wait for the processing to finish, unless it never started. Without a timeout, if the processor is closed, and the executor has not yet begun the
+	 * Wait for the processing to finish, unless it never started. Without a timeout, if the processor is closed, or its lifetime is over, and the executor has not yet begun the
 	 * processing, run it here: it then finishes promptly, with the input which is already there. With a timeout, only wait, so that the processing cannot make
 	 * the wait longer than that.
 	 *
@@ -341,8 +357,8 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	}
 
 	/**
-	 * Wait until the processing is finished, or this thread can run it: the processor is closed, so that the processing finishes promptly, and the executor has
-	 * not begun it. Closing the processor wakes this thread, so it does not matter whether it was closed before or after this thread began to wait.
+	 * Wait until the processing is finished, or this thread can run it: the processor is closed, or its lifetime is over, so that the processing finishes
+	 * promptly, and the executor has not begun it. Closing the processor wakes this thread, so it does not matter whether it was closed before or after this thread began to wait.
 	 *
 	 * @return true if this thread can run the processing, false if it is finished, or was never started
 	 * @throws InterruptedException if interrupted while waiting
@@ -351,10 +367,16 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 	private boolean awaitFinishedOrRunnable() throws InterruptedException {
 		synchronized (inputMonitor) {
 			while (started && finished.getCount() > 0) {
-				if (close && !taken.get()) {
+				if (taken.get()) {
+					// running, and it does not wait for input for longer than the lifetime
+					inputMonitor.wait();
+					continue;
+				}
+				long remaining = deadline - System.nanoTime();
+				if (close || remaining <= 0) {
 					return true;
 				}
-				inputMonitor.wait();
+				TimeUnit.NANOSECONDS.timedWait(inputMonitor, remaining);
 			}
 			return false;
 		}
@@ -564,7 +586,6 @@ public abstract class AbstractMts7Processor implements Mts7Processor {
 			// run by another thread, or never to run
 			return;
 		}
-		deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(getMaxLifetimeMillis());
 		try {
 			process();
 
