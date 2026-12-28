@@ -117,7 +117,7 @@ public class BulkCardReadingIntegrationTest {
 
 			System.out.println("bulk:");
 			long start = System.currentTimeMillis();
-			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory().createCard(bulk, select);
+			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory().createCardInBulk(bulk, select);
 			long bulkMilliseconds = System.currentTimeMillis() - start;
 
 			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory().create(bulkExchanges);

@@ -4,7 +4,7 @@
 
 ## The message
 
-The application has been selected, and the response is passed in. The message is always the same, with short lengths, and a new challenge for each read:
+The application has been selected, and the response is passed in, to `createCardInBulk(..)`. The message is always the same, with short lengths, and a new challenge for each read:
 
 | Command | Expected status |
 | --- | --- |

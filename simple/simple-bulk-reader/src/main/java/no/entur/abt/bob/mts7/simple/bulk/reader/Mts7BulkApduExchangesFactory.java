@@ -58,14 +58,14 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 	 *                       {@linkplain Mts7ApduExchangesFactory#createCard(Mts7Exchange, byte[])})
 	 */
 
-	public Mts7ApduExchanges createCard(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
+	public Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
 		Mts7Exchange oneCommandToAMessage = command -> sendMessage(bulkExchange, new Mts7BulkCommand(command))[0];
 
 		if (!isSelected(selectApplicationResponse)) {
 			// nothing has been sent, so the read goes on from the response, if there is one
 			return createCard(oneCommandToAMessage, selectApplicationResponse);
 		}
-		Mts7ApduExchanges exchanges = createCardInBulk(bulkExchange, selectApplicationResponse);
+		Mts7ApduExchanges exchanges = readInOneMessage(bulkExchange, selectApplicationResponse);
 		if (exchanges != null) {
 			return exchanges;
 		}
@@ -88,7 +88,7 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 	}
 
 	// the exchanges, or null if a response is not as expected
-	private Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException {
+	private Mts7ApduExchanges readInOneMessage(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException {
 		byte[] internalAuthenticate = createInternalAuthenticateCommand();
 		byte[] getNextData = Mts7ReaderCommands.getNextData(false);
 		byte[] getResponse = Mts7ReaderCommands.getResponse(false);

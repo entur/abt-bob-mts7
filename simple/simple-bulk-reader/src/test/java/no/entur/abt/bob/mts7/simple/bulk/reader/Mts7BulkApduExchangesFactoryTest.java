@@ -139,7 +139,7 @@ public class Mts7BulkApduExchangesFactoryTest {
 	}
 
 	private static Mts7ApduExchanges read(Mts7BulkExchange exchange, byte[] selectApplicationResponse) throws Exception {
-		return new Mts7BulkApduExchangesFactory(new Random(3)).createCard(exchange, selectApplicationResponse);
+		return new Mts7BulkApduExchangesFactory(new Random(3)).createCardInBulk(exchange, selectApplicationResponse);
 	}
 
 	private static Mts7ApduExchanges readOneCommandAtATime(Mts7Exchange card) throws Exception {
@@ -162,7 +162,7 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 	private static void assertReadInMessages(EmulatedMts7Card pristine, int expectedMessages, boolean stops) throws Exception {
 		EmulatedMts7Card card = pristine.copy();
-		Messages messages = new Messages(card);
+		Messages messages = new Messages(card, stops);
 
 		Mts7ApduExchanges exchanges = read(messages, card.transceive(SELECT));
 
@@ -275,16 +275,18 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 	@Test
 	public void testSignatureInPartsReadsTheCardAgain() throws Exception {
-		EmulatedMts7Card card = norwayPrototype1().withInternalAuthenticate(authenticate -> authenticate.inParts(40)).build();
-		Messages messages = new Messages(card);
+		for (boolean stops : new boolean[] { true, false }) {
+			EmulatedMts7Card card = norwayPrototype1().withInternalAuthenticate(authenticate -> authenticate.inParts(40)).build();
+			Messages messages = new Messages(card, stops);
 
-		Mts7ApduExchanges exchanges = read(messages, card.transceive(SELECT));
+			Mts7ApduExchanges exchanges = read(messages, card.transceive(SELECT));
 
-		// SELECT, GET NEXT DATA, INTERNAL AUTHENTICATE and GET RESPONSE
-		assertEquals(1 + 4, messages.messages.size());
-		assertVerified(exchanges);
-		// with a new challenge
-		assertThat(messages.messages.get(3).get(0).getCommand()).isNotEqualTo(messages.messages.get(0).get(0).getCommand());
+			// SELECT, GET NEXT DATA, INTERNAL AUTHENTICATE and GET RESPONSE
+			assertEquals(1 + 4, messages.messages.size());
+			assertVerified(exchanges);
+			// with a new challenge
+			assertThat(messages.messages.get(3).get(0).getCommand()).isNotEqualTo(messages.messages.get(0).get(0).getCommand());
+		}
 	}
 
 	@Test
@@ -309,18 +311,19 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 	@Test
 	public void testOtherStatusOnceReadsTheCardAgain() throws Exception {
-		// to each of the commands, also in a message of its own; 6CF2 asks for another Le
-		for (int ins : new int[] { 0x88, 0xCC, 0xC0 }) {
-			for (byte[] response : new byte[][] { { 0x6C, (byte) 0xF2 }, { 0x67, 0x00 }, { 0x6F, 0x00 }, { (byte) 0x90 }, null }) {
-				for (int failing = 1; failing <= (ins == 0xC0 ? 2 : 1); failing++) {
-					boolean stops = failing == 1;
-					EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
-					int[] left = new int[] { failing };
-					Messages messages = new Messages(command -> (command[1] & 0xFF) == ins && --left[0] == 0 ? response : card.transceive(command), stops);
+		for (boolean stops : new boolean[] { true, false }) {
+			// to each of the commands, also in a message of its own; 6CF2 asks for another Le
+			for (int ins : new int[] { 0x88, 0xCC, 0xC0 }) {
+				for (byte[] response : new byte[][] { { 0x6C, (byte) 0xF2 }, { 0x67, 0x00 }, { 0x6F, 0x00 }, { (byte) 0x90 }, null }) {
+					for (int failing = 1; failing <= (ins == 0xC0 ? 2 : 1); failing++) {
+						EmulatedMts7Card card = norwayPrototype1().withGetMobileTicketBundle(bundle -> bundle.inParts(100)).build();
+						int[] left = new int[] { failing };
+						Messages messages = new Messages(command -> (command[1] & 0xFF) == ins && --left[0] == 0 ? response : card.transceive(command), stops);
 
-					assertVerified(read(messages, card.transceive(SELECT)));
+						assertVerified(read(messages, card.transceive(SELECT)));
 
-					assertThat(names(card.getCommands()).stream().filter("SELECT"::equals)).hasSize(2);
+						assertThat(names(card.getCommands()).stream().filter("SELECT"::equals)).hasSize(2);
+					}
 				}
 			}
 		}
@@ -328,19 +331,21 @@ public class Mts7BulkApduExchangesFactoryTest {
 
 	@Test
 	public void testCardIsBlamedAsWhenReadOneCommandAtATime() throws Exception {
-		for (int ins : new int[] { 0x88, 0xCC, 0xC0 }) {
-			for (byte[] response : new byte[][] { { 0x6A, (byte) 0x88 }, { 0x67, 0x00 }, { (byte) 0x90 }, {} }) {
-				EmulatedMts7Card pristine = samtrafiken().build();
-				EmulatedMts7Card card = pristine.copy();
+		for (boolean stops : new boolean[] { true, false }) {
+			for (int ins : new int[] { 0x88, 0xCC, 0xC0 }) {
+				for (byte[] response : new byte[][] { { 0x6A, (byte) 0x88 }, { 0x67, 0x00 }, { (byte) 0x90 }, {} }) {
+					EmulatedMts7Card pristine = samtrafiken().build();
+					EmulatedMts7Card card = pristine.copy();
 
-				UnexpectedCardResponseException bulk = assertThrows(UnexpectedCardResponseException.class,
-						() -> read(new Messages(responding(card, ins, response)), card.transceive(SELECT)));
-				UnexpectedCardResponseException oneAtATime = assertThrows(UnexpectedCardResponseException.class,
-						() -> readOneCommandAtATime(responding(pristine.copy(), ins, response)));
+					UnexpectedCardResponseException bulk = assertThrows(UnexpectedCardResponseException.class,
+							() -> read(new Messages(responding(card, ins, response), stops), card.transceive(SELECT)));
+					UnexpectedCardResponseException oneAtATime = assertThrows(UnexpectedCardResponseException.class,
+							() -> readOneCommandAtATime(responding(pristine.copy(), ins, response)));
 
-				assertEquals(ins, bulk.getCommand()[1] & 0xFF);
-				assertEquals(oneAtATime.getCommand().length, bulk.getCommand().length);
-				assertArrayEquals(oneAtATime.getResponse(), bulk.getResponse());
+					assertEquals(ins, bulk.getCommand()[1] & 0xFF);
+					assertEquals(oneAtATime.getCommand().length, bulk.getCommand().length);
+					assertArrayEquals(oneAtATime.getResponse(), bulk.getResponse());
+				}
 			}
 		}
 	}
@@ -400,12 +405,21 @@ public class Mts7BulkApduExchangesFactoryTest {
 	}
 
 	@Test
+	public void testTransportCanBeALambda() throws Exception {
+		// which the compiler can tell from an Mts7Exchange
+		EmulatedMts7Card card = norwayPrototype1().build();
+		Messages messages = new Messages(card);
+
+		assertVerified(new Mts7BulkApduExchangesFactory().createCardInBulk(commands -> messages.transceive(commands), card.transceive(SELECT)));
+	}
+
+	@Test
 	public void testManyReadsWithOneInstance() throws Exception {
 		Mts7BulkApduExchangesFactory factory = new Mts7BulkApduExchangesFactory();
 		List<byte[]> challenges = new ArrayList<>();
 		for (EmulatedMts7Card card : Arrays.asList(norwayPrototype1().build(), samtrafiken().build(), fidesmo().build())) {
 			Messages messages = new Messages(card);
-			assertVerified(factory.createCard(messages, card.transceive(SELECT)));
+			assertVerified(factory.createCardInBulk(messages, card.transceive(SELECT)));
 			challenges.add(messages.messages.get(0).get(0).getCommand());
 		}
 		assertThat(challenges).doesNotHaveDuplicates();
