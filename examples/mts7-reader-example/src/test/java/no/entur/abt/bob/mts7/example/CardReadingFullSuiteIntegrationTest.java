@@ -316,7 +316,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		UpdatableVerifyMts7CardFactorySupplier updatable = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
 		assertThrows(OutdatedIssuerKeysException.class, () -> updatable.getVerifyMts7CardFactory().create(payloads));
 
-		updatable.update(signedParticipants);
+		updatable.update(new VerifiedParticipantMetadata(signedParticipants, null, Collections.emptyList()), null);
 		assertVerified("backend, updatable supplier", updatable.getVerifyMts7CardFactory().create(payloads), true);
 
 		DefaultVerifyMts7CardFactorySupplier fixed = new DefaultVerifyMts7CardFactorySupplier(new VerifyMts7CardFactory(signedKeys));

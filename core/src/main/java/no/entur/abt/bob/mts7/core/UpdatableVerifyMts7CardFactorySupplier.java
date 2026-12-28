@@ -25,10 +25,11 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
+import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 
 /**
  * Holds the current {@linkplain VerifyMts7CardFactory}, which verifies MTS7 cards against the issuer public keys (root keys) of a participant metadata set, and
- * replaces it when a new set is loaded (see {@linkplain #update(List, Instant)}).
+ * replaces it when a new set is loaded (see {@linkplain #update(VerifiedParticipantMetadata, Instant)}).
  * <p>
  * The factory never trusts unknown root keys: a card whose root key is not in the set is rejected. Until a set has been loaded there are no issuer keys, so no
  * card is verified: that is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card, whatever the policy. A new set
@@ -42,11 +43,21 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
  * <li>a required participant does not have an issuer key which can be used, or</li>
  * <li>more than a maximum number of its issuer keys cannot be used, so that a few keys which cannot be used do not stop an update, but many do.</li>
  * </ul>
+ * The issuer keys in use are then kept, so if the set withdraws one of them, that key is still trusted. So let someone look into a set which is refused, and
+ * change the limits if the set is right, for example if a required participant has left.
+ * <p>
+ * A set which is older than the one in use, as its serial is lower, is refused too, as it may have keys which are withdrawn since. So is one without a serial,
+ * if the one in use has one.
+ * <p>
+ * If the sets stop coming, the keys in use are used until there is a new set, however long that takes. With
+ * {@linkplain Builder#withStopWhenExpired(boolean)}, no card is verified after the publisher says that the set is no longer valid
+ * ({@linkplain VerifiedParticipantMetadata#getNotValidAfter()}), which is also a problem with the verifier ({@linkplain OutdatedIssuerKeysException}).
+ * <p>
  * A card whose issuer key cannot be used is a problem with the verifier ({@linkplain UnableToConstructIssuerKeyException}), not an invalid card.
  * <p>
  * The issuer keys say how fresh they are (see {@linkplain ParticipantPublicKeys}), if the supplier is told: when a set was loaded from its source
- * ({@linkplain #update(List, Instant)}), and when the source says that the set in use is still up to date ({@linkplain #confirmUpToDate(Instant)}). A policy
- * like {@linkplain UnknownIssuerKeyPolicy#blameCardIfConfirmedWithin(java.time.Duration)} goes by that.
+ * ({@linkplain #update(VerifiedParticipantMetadata, Instant)}), and when the source says that the set in use is still up to date
+ * ({@linkplain #confirmUpToDate(Instant)}). A policy like {@linkplain UnknownIssuerKeyPolicy#blameCardIfConfirmedWithin(java.time.Duration)} goes by that.
  * <p>
  * Instances are thread safe.
  */
@@ -80,6 +91,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	public static class Builder {
 
 		private Provider provider;
+		private boolean stopWhenExpired;
 		private RevokedCards revokedCards;
 		private IccPublicKeyFactory iccPublicKeyFactory;
 		private Mts7CardEnricher enricher;
@@ -163,6 +175,20 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
+		 * Whether to stop verifying cards when the set in use is no longer valid, as the publisher has signed
+		 * ({@linkplain VerifiedParticipantMetadata#getNotValidAfter()}). Without this, the issuer keys are used until there is a new set, however long that
+		 * takes, for example because the device is offline. A key which is withdrawn in the meantime is then still trusted.
+		 *
+		 * @param stopWhenExpired true to stop; by default the issuer keys are still used
+		 * @return this builder
+		 */
+
+		public Builder withStopWhenExpired(boolean stopWhenExpired) {
+			this.stopWhenExpired = stopWhenExpired;
+			return this;
+		}
+
+		/**
 		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier; by default no card is
 		 * @return this builder
 		 */
@@ -229,7 +255,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 				throw new IllegalArgumentException("The minimum number of participants must be at least 1, not " + minimumParticipants);
 			}
 			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants,
-					unknownIssuerKeyPolicy, revokedCards, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
+					unknownIssuerKeyPolicy, stopWhenExpired, revokedCards, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
 		}
 	}
 
@@ -239,6 +265,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	private final int minimumParticipants;
 	private final Set<Long> requiredParticipants;
 	private final UnknownIssuerKeyPolicy unknownIssuerKeyPolicy;
+	private final boolean stopWhenExpired;
 	private final RevokedCards revokedCards;
 	private final IccPublicKeyFactory iccPublicKeyFactory;
 	private final Mts7CardEnricher enricher;
@@ -247,6 +274,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	// replaced as a whole, so that the set, the keys and the factory always belong together
 	private volatile Current current;
+
+	// without issuer keys, for when no set has been loaded, or it is no longer valid
+	private final Current none;
 
 	/**
 	 * Constructor, with the default limits (see {@linkplain #newBuilder()} for others).
@@ -266,13 +296,14 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
 			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards) {
-		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, revokedCards, null, null, null,
-				null);
+		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, false, revokedCards, null, null,
+				null, null);
 	}
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
-			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards, IccPublicKeyFactory iccPublicKeyFactory,
-			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
+			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, boolean stopWhenExpired, RevokedCards revokedCards,
+			IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
+		this.stopWhenExpired = stopWhenExpired;
 		this.revokedCards = revokedCards;
 		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.provider = provider;
@@ -284,7 +315,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		this.enricher = enricher != null ? enricher : new Mts7CardEnricher();
 		this.cborMapper = cborMapper != null ? cborMapper : new CBORMapper();
 		this.thumbprintFactory = thumbprintFactory != null ? thumbprintFactory : createThumbprintFactory(provider);
-		this.current = build(null, null);
+		this.none = build(null, null);
+		this.current = none;
 	}
 
 	private static ThumbprintFactory createThumbprintFactory(Provider provider) {
@@ -296,21 +328,37 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded it verifies no card, which is a problem
-	 *         with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid card
+	 * Ask for it for each card, and do not keep it, as that is how a new set, and the end of the validity of the one in use, take effect.
+	 *
+	 * @return the factory for the current issuer keys, which can be shared by all threads; until a set has been loaded, or if it is no longer valid and
+	 *         the supplier is to stop then, it verifies no card, which is a problem with the verifier ({@linkplain OutdatedIssuerKeysException}), not an invalid
+	 *         card
 	 */
 
 	@Override
 	public VerifyMts7CardFactory getVerifyMts7CardFactory() {
+		Current current = this.current;
+		Instant notValidAfter = current.notValidAfter;
+		if (stopWhenExpired && notValidAfter != null && Instant.now().isAfter(notValidAfter)) {
+			return none.factory;
+		}
 		return current.factory;
 	}
 
 	/**
-	 * @return the current issuer keys, as used by {@linkplain #getVerifyMts7CardFactory()} (empty until a set has been loaded)
+	 * @return the current issuer keys (empty until a set has been loaded), also if the set is no longer valid
 	 */
 
 	public ParticipantPublicKeys getParticipantPublicKeys() {
 		return current.keys;
+	}
+
+	/**
+	 * @return whether no card is verified when the set in use is no longer valid
+	 */
+
+	public boolean isStopWhenExpired() {
+		return stopWhenExpired;
 	}
 
 	/**
@@ -342,43 +390,36 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * Use a participant metadata set, without saying when it was loaded from its source, so the issuer keys do not say how fresh they are. Nothing changes if
-	 * the set is equal to the one in use.
-	 * <p>
-	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
-	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects.
-	 *
-	 * @param participants the participants of the (verified) set
-	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
-	 * @see #update(List, Instant)
-	 */
-
-	public void update(List<ParticipantMetadata> participants) {
-		update(participants, null);
-	}
-
-	/**
-	 * Use a participant metadata set. If the set is equal to the one in use, the issuer keys in use are kept, and (if the time is given) noted to be still up
-	 * to date at that time.
+	 * Use a participant metadata set. If its participants are equal to those of the one in use, the issuer keys in use are kept, and (if the time is given)
+	 * noted to be still up to date at that time.
 	 * <p>
 	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
 	 * <p>
-	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
-	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects. The metadata objects are retained
-	 * without a deep copy; mutating them can cause changed metadata to be treated as unchanged.
+	 * The participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call. The metadata
+	 * objects are retained without a deep copy; mutating them can cause changed metadata to be treated as unchanged.
 	 *
-	 * @param participants       the participants of the (verified) set
+	 * @param metadata           the verified set
 	 * @param loadedFromSourceAt when the set was loaded from its source (downloaded), or null if not known. For a set which is read from a copy which was
-	 *                           stored earlier, it is when that copy was loaded from the source, not now.
-	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
+	 *                           stored earlier, it is when that copy was loaded from the source, not now. It is only for the
+	 *                           {@linkplain UnknownIssuerKeyPolicy}: which set is newer, and for how long it is valid, is for the publisher to say.
+	 * @throws IllegalArgumentException if the set does not pass the checks, or is older than the one in use; the issuer keys in use are kept
 	 */
 
-	public synchronized void update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
+	public synchronized void update(VerifiedParticipantMetadata metadata, Instant loadedFromSourceAt) {
+		List<ParticipantMetadata> participants = metadata.getParticipantMetadata();
+		Long serial = metadata.getSerial();
+		Instant notValidAfter = stopWhenExpired ? metadata.getNotValidAfter() : null;
+		if (current.serial != null && (serial == null || serial < current.serial)) {
+			throw new IllegalArgumentException("The participant metadata has serial " + serial + ", and the one in use has " + current.serial
+					+ ", which is newer; keeping the issuer keys in use");
+		}
 		if (participants.equals(current.participants)) {
 			LOGGER.debug("Participant metadata unchanged, keeping the issuer keys in use");
 			if (loadedFromSourceAt != null) {
 				current.keys.confirmUpToDate(loadedFromSourceAt);
 			}
+			current.serial = serial;
+			current.notValidAfter = notValidAfter;
 			return;
 		}
 		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)), loadedFromSourceAt);
@@ -423,6 +464,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			throw new IllegalArgumentException("The participant metadata has " + invalid + " issuer keys which cannot be used, at most " + maximumInvalidKeys
 					+ " are accepted; keeping the issuer keys in use");
 		}
+		updated.serial = serial;
+		updated.notValidAfter = notValidAfter;
 		current = updated;
 		LOGGER.info("Issuer keys updated: {} participants ({} with issuer keys which can be used), {} issuer keys which can be used, {} which cannot",
 				participants.size(), participantsWithValidKeys.size(), valid, invalid);
@@ -430,7 +473,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 	/**
 	 * Note that the source said that the set in use is still up to date, for example because the participant metadata has not been modified since it was
-	 * loaded. Nothing happens before a set has been loaded.
+	 * loaded. Nothing happens before a set has been loaded. This does not make the set valid for longer, as only the publisher can.
 	 *
 	 * @param checkedAt when the source said so
 	 */
@@ -496,6 +539,10 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		private final List<ParticipantMetadata> participants;
 		private final ParticipantPublicKeys keys;
 		private final VerifyMts7CardFactory factory;
+		// guarded by the supplier; null if not known
+		private Long serial;
+		// null if there is no limit, or it is not to be used
+		private volatile Instant notValidAfter;
 
 		private Current(List<ParticipantMetadata> participants, ParticipantPublicKeys keys, VerifyMts7CardFactory factory) {
 			this.participants = participants;

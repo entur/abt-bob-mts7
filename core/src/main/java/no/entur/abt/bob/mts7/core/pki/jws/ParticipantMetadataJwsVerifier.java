@@ -44,7 +44,7 @@ public class ParticipantMetadataJwsVerifier {
 	private static final Logger LOGGER = LoggerFactory.getLogger(ParticipantMetadataJwsVerifier.class);
 
 	private static final String NOT_VALID_BEFORE = "notvalidbefore";
-	private static final String NOT_VALID_AFTER = "notvalidafter";
+	static final String NOT_VALID_AFTER = "notvalidafter";
 
 	private final JWKSet trustedKeys;
 	private final boolean checkNotValidBefore;

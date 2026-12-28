@@ -15,6 +15,7 @@ import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
@@ -40,6 +41,7 @@ import no.entur.abt.bob.mts7.core.exception.ValidityPeriodInvalidCardMts7Excepti
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
+import no.entur.abt.bob.mts7.core.pki.jws.VerifiedParticipantMetadata;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardResources;
@@ -1044,7 +1046,7 @@ public class EmulatedMts7CardTest {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
 				.withRevokedCards(thumbprint -> Arrays.equals(thumbprint, revoked))
 				.build();
-		supplier.update(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer));
+		supplier.update(new VerifiedParticipantMetadata(EmulatedMts7CardIssuer.toParticipantMetadata(ecIssuer, rsaIssuer), null, Collections.emptyList()), null);
 
 		assertThatRead(() -> supplier.getVerifyMts7CardFactory().create(card.read())).blamesTheCardWith(RevokedCardInvalidCardMts7Exception.class);
 	}

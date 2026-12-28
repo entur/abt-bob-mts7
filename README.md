@@ -227,7 +227,14 @@ ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants
 ```
 </details>
 
-To store the participant metadata, keep the JWS and verify it again when it is loaded, or keep the payload of a verified JWS (`getJws().getPayload().toBytes()`) and parse it with `ParticipantMetadataJwsParser.parseParticipantMetadata(byte[])`, which does not verify anything.
+If the metadata is updated while the application runs, use `UpdatableVerifyMts7CardFactorySupplier`: call `update(verified, loadedFromSourceAt)` with each download, and get the factory from it for each card.
+
+ * It refuses metadata with a lower serial than that in use, which may have keys which are withdrawn since.
+ * If the updates stop, for example because a device is offline, the last issuer keys are still used, also after the metadata is no longer valid (`notvalidafter`). A key which is withdrawn in the meantime is then still trusted.
+ * To stop instead, build it with `withStopWhenExpired(true)`. After that time, no card is verified until there is new metadata, which is reported as a problem with the verifier (`OutdatedIssuerKeysException`).
+ * An application which does not stop must also be able to load its stored metadata after that time, if it is restarted: verify the stored copy, but not a download, with `new ParticipantMetadataJwsVerifier(trustedKeys, true, false)`.
+
+To store the participant metadata, keep the JWS and verify it again when it is loaded, as the serial and the validity period are in its signatures. If you do not need them, you can keep the payload of a verified JWS (`getJws().getPayload().toBytes()`) and parse it with `ParticipantMetadataJwsParser.parseParticipantMetadata(byte[])`, which does not verify anything.
 
 ### Offline
 
