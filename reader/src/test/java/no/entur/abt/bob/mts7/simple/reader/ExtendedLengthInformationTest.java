@@ -33,9 +33,9 @@ public class ExtendedLengthInformationTest {
 	private static final byte[] NORWAY_PROTOTYPE_1 = hexStringToByteArray(
 			"64296E274F10A0000007810101004700F165B70E6CB38A01007A0593030000017F660802020100020201009000");
 
-	private static final Mts7Exchange EXTENDED_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, true);
-
-	private static final Mts7Exchange SHORT_LENGTH = Mts7Exchange.withExtendedLength(command -> new byte[] { (byte) 0x90, 0x00 }, false);
+	// whether the reader supports extended length
+	private static final boolean EXTENDED_LENGTH = true;
+	private static final boolean SHORT_LENGTH = false;
 
 	private final EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1", EmulatedMts7CardIssuer.random(1));
 

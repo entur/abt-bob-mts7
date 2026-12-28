@@ -115,9 +115,6 @@ public class CardReadingFullSuiteIntegrationTest {
 	private static final long TIMEOUT = Long.getLong("mts7.card.timeout", 10000);
 	private static final boolean PRINT = Boolean.getBoolean("mts7.print");
 
-	private static final int CONNECT_ATTEMPTS = 5;
-	private static final long CONNECT_PAUSE = 200;
-
 	private static final ExternalReaderCardFactory READER = new ExternalReaderCardFactory();
 
 	// what a reader selects: the 6 bytes of the RID and the application (MTS7 section 4.1.1)
@@ -468,11 +465,12 @@ public class CardReadingFullSuiteIntegrationTest {
 	}
 
 	/**
-	 * Connect to the card, and do something with it.
+	 * Connect to the card, and do something with it. A contactless card is powered up again for every test, and the reader may not be done with that when the
+	 * next test connects, so {@linkplain ExternalReaderCardFactory#createCard(long)} tries again until the timeout is up.
 	 */
 
 	private static <T> T read(CardAction<T> action) throws Exception {
-		try (ExternalReaderCard card = connect()) {
+		try (ExternalReaderCard card = READER.createCard(TIMEOUT)) {
 			Card exchange = card;
 			if (PRINT) {
 				exchange = Mts7PrettyPrinterCard.newBuilder().withCard(card).withPrettyPrinter(Mts7TlvPrettyPrinter.getInstance()).build();
@@ -482,30 +480,6 @@ public class CardReadingFullSuiteIntegrationTest {
 			LOGGER.info("Read the card in {} ms", System.currentTimeMillis() - started);
 			return result;
 		}
-	}
-
-	/**
-	 * Connect to the card. A contactless card is powered up again for every test, and the reader may not be done with that when the next test connects, so
-	 * a few attempts are made.
-	 */
-
-	private static ExternalReaderCard connect() throws CardException, InterruptedException {
-		CardException failure = null;
-		for (int attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
-			if (attempt > 0) {
-				Thread.sleep(CONNECT_PAUSE);
-			}
-			try {
-				return READER.createCard(TIMEOUT);
-			} catch (CardException e) {
-				LOGGER.info("Unable to connect to the card, attempt {} of {}: {}", attempt + 1, CONNECT_ATTEMPTS, e.toString());
-				if (failure != null) {
-					e.addSuppressed(failure);
-				}
-				failure = e;
-			}
-		}
-		throw failure;
 	}
 
 	private static Mts7ApduPayloads readAll(Mts7Exchange card, byte[] selectApplicationResponse) throws Exception {

@@ -37,7 +37,7 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 		// go via the recording exchange so that the commands and responses end up in the result
 		byte[] applicationRelatedData = handleSelectApplication(result, processor, selectApplicationResponse);
 
-		handleGetNextData(result, processor, useExtendedLength(result, applicationRelatedData));
+		handleGetNextData(result, processor, useExtendedLength(result.isExtendedLengthSupported(), applicationRelatedData));
 
 		handleInternalAuthenticate(result, processor);
 

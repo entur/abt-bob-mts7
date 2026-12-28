@@ -57,9 +57,10 @@ public class Mts7ApduPayloadsFactory {
 	public static final int MAXIMUM_GET_RESPONSE_COMMANDS = 256;
 
 	/**
-	 * Sort out the payloads of the exchanges with a card, as a reader following MTS7 sends them: select application first, then get (next) data, and internal
-	 * authenticate last. Each command may be followed by get response for as long as the card says there is more (MTS7 section 2.1), and by the same command
-	 * again if the card asks for another Le.
+	 * Sort out the payloads of the exchanges with a card: select application, get (next) data, and internal authenticate, in any order. Each command may be
+	 * followed by get response for as long as the card says there is more (MTS7 section 2.1), and by the same command again if the card asks for another Le;
+	 * these belong to the command which they follow. The order only counts for the same command more than once: the first MTB is used, and the last internal
+	 * authenticate, if those before it were not successful.
 	 *
 	 * @param mts7ApduExchanges the exchanges with the card
 	 * @return the payloads. A response which is not needed to check the card at door 2 may be missing because of a problem with the reader (the select
@@ -90,23 +91,40 @@ public class Mts7ApduPayloadsFactory {
 			throw new MissingCardCommandsException();
 		}
 
-		// first must be select application of the travel card application. The command is checked before the response, as the card can only answer the
-		// command it got.
-		Chain first = chains.get(0);
-
-		byte[] select = first.getCommand();
-		if (!isSelectApplication(select)) {
-			throw new UnexpectedCardCommandException(select, first.getHead().getResponse());
+		// the commands are told apart by what they are, not by where they are
+		Chain selectApplication = null;
+		Chain authenticate = null;
+		for (Chain chain : chains) {
+			if (isInternalAuthenticateCommand(chain.getCommand())) {
+				// the last one
+				authenticate = chain;
+			} else if (selectApplication == null && isSelectApplication(chain.getCommand())) {
+				selectApplication = chain;
+			}
 		}
+		if (selectApplication == null || authenticate == null) {
+			for (Chain chain : chains) {
+				byte[] command = chain.getCommand();
+				if (chain != selectApplication && !isInternalAuthenticateCommand(command) && !isGetDataCommand(command) && !isGetNextDataCommand(command)
+						&& !isGetApplicationRelatedDataCommand(command)) {
+					// says more than that one is missing
+					throw new UnexpectedCardCommandException(command, chain.getHead().getResponse());
+				}
+			}
+			throw new MissingCardCommandsException();
+		}
+
+		// Select application of the travel card application. The command is checked before the response, as the card can only answer the command it got.
+		byte[] select = selectApplication.getCommand();
 		byte[] applicationIdentifier = getCommandPayload(select);
 		if (!startsWith(applicationIdentifier, APPLICATION_IDENTIFIER)) {
 			// another application (MTS7 section 3.1.1)
-			throw new UnexpectedCardCommandException(select, first.getHead().getResponse());
+			throw new UnexpectedCardCommandException(select, selectApplication.getHead().getResponse());
 		}
 		// A card which rejects GET RESPONSE with every length after it selected the application (61xx) is not blamed for that here: only the
 		// application-related data is needed from the response, so the card gets to return it to GET DATA, and is to blame if it does not.
-		InsufficientCardCommandsException selectProblem = checkChain(first, false);
-		if (selectProblem != null && !first.hasContinue()) {
+		InsufficientCardCommandsException selectProblem = checkChain(selectApplication, false);
+		if (selectProblem != null && !selectApplication.hasContinue()) {
 			// The card did not execute select application, which everything else depends on. A card which said that there is more of its response (61xx)
 			// did, also if the rest could not be retrieved, as when it rejects the lengths of GET RESPONSE: the readers then read the card on.
 			throw selectProblem;
@@ -116,62 +134,59 @@ public class Mts7ApduPayloadsFactory {
 			// The card has selected the application, but the rest of its response is missing. Only the application-related data is needed from it, which
 			// the reader may also have retrieved with GET DATA.
 			payloads.setSelectApplicationProblem(selectProblem);
-		} else if (!isSuccess(first.getLast().getResponse())) {
+		} else if (!isSuccess(selectApplication.getLast().getResponse())) {
 			if (applicationIdentifier.length != APPLICATION_IDENTIFIER.length) {
 				// only the RID and the application are submitted (MTS7 section 4.1.1), and the card need not have an application by a longer name
 				throw new MalformedCardCommandException("Select application of an application identifier of " + applicationIdentifier.length + " bytes, not "
-						+ APPLICATION_IDENTIFIER.length + ", which the card rejected with status word " + toStatusWord(first.getLast().getResponse()));
+						+ APPLICATION_IDENTIFIER.length + ", which the card rejected with status word "
+						+ toStatusWord(selectApplication.getLast().getResponse()));
 			}
-			throw new UnexpectedCardResponseException(first.getLast().getCommand(), first.getLast().getResponse());
+			throw new UnexpectedCardResponseException(selectApplication.getLast().getCommand(), selectApplication.getLast().getResponse());
 		} else {
 			// may be empty (MTS7 section 4.1.1), then the application-related data is retrieved with GET DATA
-			payloads.setSelectApplicationOutput(first.getResponsePayload());
-		}
-
-		// last must be internal authenticate
-		Chain last = chains.get(chains.size() - 1);
-		if (!isInternalAuthenticateCommand(last.getCommand())) {
-			throw new UnexpectedCardCommandException(last.getCommand(), last.getHead().getResponse());
+			payloads.setSelectApplicationOutput(selectApplication.getResponsePayload());
 		}
 
 		// the challenge SHALL be a SHA-256 hash (MTS7, section 4.1.4), and the signature is only returned if asked for (Le). Checked before the response, as
 		// a card may well reject another command. If the card returned data to a command without Le anyway, the card is checked like any other, so that
 		// a card which is not valid is not reported as a problem with the reader.
-		CommandAPDU internalAuthenticate = parseCommand(last.getCommand());
+		CommandAPDU internalAuthenticate = parseCommand(authenticate.getCommand());
 		byte[] challenge = internalAuthenticate.getData();
 		if (challenge.length != CHALLENGE_LENGTH) {
 			throw new MalformedCardCommandException("Challenge for internal authenticate of " + challenge.length + " bytes, not " + CHALLENGE_LENGTH);
 		}
-		if (internalAuthenticate.getNe() == 0 && !hasData(last.getHead().getResponse())) {
+		if (internalAuthenticate.getNe() == 0 && !hasData(authenticate.getHead().getResponse())) {
 			throw new MalformedCardCommandException("Internal authenticate without Le, so it does not ask for the signature, which the card did not return");
 		}
-		InsufficientCardCommandsException internalAuthenticateProblem = checkChain(last);
+		InsufficientCardCommandsException internalAuthenticateProblem = checkChain(authenticate);
 
 		payloads.setInternalAuthenticateInput(challenge);
 		if (internalAuthenticateProblem != null) {
 			// the signature is missing, but the card can still be checked at door 2
 			payloads.setInternalAuthenticateProblem(internalAuthenticateProblem);
-		} else if (!isSuccess(last.getLast().getResponse())) {
-			if (internalAuthenticate.getNe() < MAXIMUM_SIGNATURE_LENGTH && !last.isHeadSentAsAskedFor()) {
+		} else if (!isSuccess(authenticate.getLast().getResponse())) {
+			if (internalAuthenticate.getNe() < MAXIMUM_SIGNATURE_LENGTH && !authenticate.isHeadSentAsAskedFor()) {
 				// the card may not be able to return its signature within Le, unless it asked for that Le
 				throw new MalformedCardCommandException(
 						"Internal authenticate with Le for " + internalAuthenticate.getNe() + " bytes, less than the " + MAXIMUM_SIGNATURE_LENGTH
-								+ " of a signature by RSA, which the card rejected with status word " + toStatusWord(last.getLast().getResponse()));
+								+ " of a signature by RSA, which the card rejected with status word " + toStatusWord(authenticate.getLast().getResponse()));
 			}
-			throw new UnexpectedCardResponseException(last.getLast().getCommand(), last.getLast().getResponse());
+			throw new UnexpectedCardResponseException(authenticate.getLast().getCommand(), authenticate.getLast().getResponse());
 		} else {
-			payloads.setInternalAuthenticateOutput(last.getResponsePayload());
+			payloads.setInternalAuthenticateOutput(authenticate.getResponsePayload());
 		}
 
 		// The rest must be GET (NEXT) DATA of the MTBs (7F21) or GET DATA of the application-related data (6E), possibly with an unsuccessful internal
-		// authenticate in between.
+		// authenticate.
 
-		for (int i = 1; i < chains.size() - 1; i++) {
-			Chain chain = chains.get(i);
+		for (Chain chain : chains) {
+			if (chain == selectApplication || chain == authenticate) {
+				continue;
+			}
 
 			byte[] command = chain.getCommand();
 
-			// there might be an intermediate authenticate which was not successful; if so then ignore it.
+			// there might be an authenticate before the last one which was not successful; if so then ignore it.
 			if (isInternalAuthenticateCommand(command) && !isSuccess(chain.getLast().getResponse())) {
 				continue;
 			}
