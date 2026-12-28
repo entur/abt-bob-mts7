@@ -17,6 +17,7 @@ import java.security.Provider;
 import java.security.Security;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -260,7 +261,8 @@ public class VerifyMts7CardFactoryTest {
 		assertEquals(10, e.getIssuerId());
 
 		// once a set has been loaded, the policy decides
-		supplier.update(Arrays.asList(EmulatedMts7CardIssuer.ec(11, "11:1").toParticipantMetadata()));
+		List<ParticipantMetadata> participants = Arrays.asList(EmulatedMts7CardIssuer.ec(11, "11:1").toParticipantMetadata());
+		supplier.update(new VerifiedParticipantMetadata(participants, null, Collections.emptyList()), null);
 		Mts7ApduExchanges otherExchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> supplier.getVerifyMts7CardFactory().create(otherExchanges));
 	}

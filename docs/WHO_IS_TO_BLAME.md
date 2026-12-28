@@ -39,7 +39,7 @@ In the backend, the commands of the exchanges can be in any order. Only GET RESP
 | `UnsupportedElementEncodingMts7Exception` | The elements of the Issuer Signed Ticket Bundle are valid CBOR, but encoded in a way which cannot be reproduced from their values, such as a byte string with a longer length than needed or of indefinite length, so the data which the issuer signed is not known (MTS1 2.3). Anyone can encode a certificate like that, without the key of the issuer, so the card is to blame | ✅ | | |
 | `UnableToConstructIssuerKeyException` | Door 2: the issuer key is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | | | ✅ |
 | `UnknownIssuerKeyInvalidCardMts7Exception` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | ✅ | | |
-| `OutdatedIssuerKeysException` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | | | ✅ |
+| `OutdatedIssuerKeysException` | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date, or the participant metadata is no longer valid, with `withStopWhenExpired(true)` | | | ✅ |
 | `TrustChainInvalidCardMts7Exception` | Door 2: the issuer signature is not valid or malformed, `alg` does not match the issuer key, or the issuer key is for tickets only (`bob_sc`) | ✅ | | |
 | `NoSuchAlgorithmMts7Exception` | Door 2 or 3: the security provider does not have a key or signature algorithm | | | ✅ |
 | `NonCompliantIccKeyInvalidCardMts7Exception` | Door 3: the public key of the card (`tpk`) is missing, not EC with P-256 or RSA with a modulus of 2048 bits (MTS7 2.1), or malformed | ✅ | | |
@@ -67,11 +67,11 @@ A card whose issuer key is not among the public keys may be forged, or genuine w
  * `UnknownIssuerKeyPolicy.blameCardIfKeysLoaded()` (the default): `UnknownIssuerKeyInvalidCardMts7Exception`, unless no issuer keys are loaded at all (`ParticipantPublicKeys.isEmpty()`). A verifier without any keys cannot tell anything about any card, so that is `OutdatedIssuerKeysException`, a problem with the verifier.
  * `UnknownIssuerKeyPolicy.blameCard()`: `UnknownIssuerKeyInvalidCardMts7Exception`, also when no issuer keys are loaded.
  * `UnknownIssuerKeyPolicy.blameKeys()`: `OutdatedIssuerKeysException`, a problem with the verifier.
- * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge)`: the card only if the keys were confirmed to be up to date within the maximum age. The keys say when themselves (`ParticipantPublicKeys.getConfirmedUpToDateAt()`): when they were loaded from their source, or when the source last said that they are still up to date. `UpdatableVerifyMts7CardFactorySupplier` is told with `update(participants, loadedFromSourceAt)` and `confirmUpToDate(checkedAt)`; keys which do not say when are never confirmed.
+ * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge)`: the card only if the keys were confirmed to be up to date within the maximum age. The keys say when themselves (`ParticipantPublicKeys.getConfirmedUpToDateAt()`): when they were loaded from their source, or when the source last said that they are still up to date. `UpdatableVerifyMts7CardFactorySupplier` is told with `update(metadata, loadedFromSourceAt)` and `confirmUpToDate(checkedAt)`; keys which do not say when are never confirmed.
  * `UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge, confirmedAt)`: the same, with the time from a supplier of your own.
  * Your own, as the policy is a functional interface; policies can be combined with `and(..)`.
 
-Until `UpdatableVerifyMts7CardFactorySupplier` has loaded its first participant metadata set, it has no issuer keys at all, which is never the fault of the card: `OutdatedIssuerKeysException`, whatever the policy.
+Until `UpdatableVerifyMts7CardFactorySupplier` has loaded its first participant metadata set, it has no issuer keys at all, which is never the fault of the card: `OutdatedIssuerKeysException`, whatever the policy. The same goes for every card, also if its issuer key is known, when the set is no longer valid (`notvalidafter`), if the supplier is built with `withStopWhenExpired(true)`.
 
 ## Command by command
 
@@ -177,7 +177,7 @@ The device sends GET NEXT DATA with a short Le, and gets the rest of the MTB wit
 | The time is after `exp`, or before `nbf` (MTS1 2.4) | `ValidityPeriodInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key (`iid` and `kid`) is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | `UnableToConstructIssuerKeyException` | | | ✅ |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | `UnknownIssuerKeyInvalidCardMts7Exception` | ✅ | | |
-| Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | `OutdatedIssuerKeysException` | | | ✅ |
+| Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date, or the participant metadata is no longer valid, with `withStopWhenExpired(true)` | `OutdatedIssuerKeysException` | | | ✅ |
 | Door 2: `alg` does not match the issuer key, or the issuer signature is not valid or malformed | `TrustChainInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key has the signature constraint `ticket` (`bob_sc`, MTS4 section 2.1), so it is not for the certificate of a card | `TrustChainInvalidCardMts7Exception` | ✅ | | |
 | The card is revoked: its token identifier is among the `RevokedCards` which the verifier was given | `RevokedCardInvalidCardMts7Exception` | ✅ | | |

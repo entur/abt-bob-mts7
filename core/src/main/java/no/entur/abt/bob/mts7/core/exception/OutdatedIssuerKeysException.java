@@ -2,10 +2,13 @@ package no.entur.abt.bob.mts7.core.exception;
 
 import no.entur.abt.bob.mts7.api.exception.VerifierMts7Exception;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
+import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 
 /**
  * The issuer key of the card is not among the issuer public keys, which may be out of date (a problem with the verifier), as an
- * {@linkplain UnknownIssuerKeyPolicy} decided. If the keys are up to date, the card is to blame instead: {@linkplain UnknownIssuerKeyInvalidCardMts7Exception}.
+ * {@linkplain UnknownIssuerKeyPolicy} decided. Also for any card while there are no issuer public keys to use, as when the participant metadata is no longer
+ * valid and the verifier is to stop then (see {@linkplain UpdatableVerifyMts7CardFactorySupplier.Builder#withStopWhenExpired(boolean)}). If the keys are up to
+ * date, the card is to blame instead: {@linkplain UnknownIssuerKeyInvalidCardMts7Exception}.
  */
 
 public class OutdatedIssuerKeysException extends VerifierMts7Exception {
@@ -23,7 +26,7 @@ public class OutdatedIssuerKeysException extends VerifierMts7Exception {
 	 */
 
 	public OutdatedIssuerKeysException(long issuerId, String keyId) {
-		super("Unknown issuer public key " + keyId + " of participant " + issuerId + ", and the issuer public keys may be out of date");
+		super("No issuer public key " + keyId + " of participant " + issuerId + " to use, and the issuer public keys may be out of date");
 		this.issuerId = issuerId;
 		this.keyId = keyId;
 	}

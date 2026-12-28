@@ -43,6 +43,8 @@ public class VerifiedParticipantMetadataFactoryTest {
 		assertFalse(verified.getParticipantMetadata().isEmpty());
 		assertEquals(10, verified.getParticipantMetadata().get(0).getPid());
 		assertEquals(2, verified.getVerifiedHeaders().size());
+		assertEquals(1794996182L, verified.getSerial());
+		assertEquals(Instant.parse("2026-11-25T10:03:02Z"), verified.getNotValidAfter());
 		assertEquals(2, verified.getJws().getSignatures().size());
 	}
 
