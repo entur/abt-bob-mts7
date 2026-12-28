@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,15 @@ public class BulkCardReadingIntegrationTest {
 			}
 		}
 		return count;
+	}
+
+	private static List<String> toSortedHeaders(Mts7ApduExchanges exchanges) {
+		List<String> headers = new ArrayList<>();
+		for (Mts7ApduExchange exchange : exchanges.getExchanges()) {
+			headers.add(toString(exchange.getCommand()));
+		}
+		Collections.sort(headers);
+		return headers;
 	}
 
 	private static void delay(long milliseconds) {
@@ -133,12 +143,9 @@ public class BulkCardReadingIntegrationTest {
 			Mts7Card sequentialCard = new VerifyKeyPairMts7CardFactory().create(sequentialExchanges);
 			assertTrue(sequentialCard.isVerifiedPrivateKeyPresent());
 
-			// the same exchanges, apart from the challenge and the signature
-			assertEquals(sequentialExchanges.getExchanges().size(), bulkExchanges.getExchanges().size());
+			// the same exchanges, apart from their order, the challenge and the signature
 			List<Mts7ApduExchange> exchanges = bulkExchanges.getExchanges();
-			for (int i = 0; i < exchanges.size() - 1; i++) {
-				assertEquals(toHexString(sequentialExchanges.getExchanges().get(i).getCommand()), toHexString(exchanges.get(i).getCommand()), "command " + i);
-			}
+			assertEquals(toSortedHeaders(sequentialExchanges), toSortedHeaders(bulkExchanges));
 
 			System.out.println();
 			System.out.println("bulk: " + messages[0] + " messages, " + bulkMilliseconds + " ms; one command at a time: " + commands[0] + " messages, "

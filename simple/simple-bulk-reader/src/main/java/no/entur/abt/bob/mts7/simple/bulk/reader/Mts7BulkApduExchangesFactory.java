@@ -47,8 +47,7 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 	}
 
 	/**
-	 * Read the card. The exchanges are in the order of {@linkplain Mts7ApduExchangesFactory}, with INTERNAL AUTHENTICATE last, and without the GET RESPONSE if
-	 * it was not needed.
+	 * Read the card. The exchanges are in the order in which the commands were sent, without the GET RESPONSE if it was not needed.
 	 *
 	 * @param bulkExchange              the card
 	 * @param selectApplicationResponse the response to select application, which has been sent. If it is null, or does not have the application-related data,
@@ -107,6 +106,7 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 
 		Mts7ApduExchanges.Builder exchanges = Mts7ApduExchanges.newBuilder()
 				.withExchange(Mts7ReaderCommands.selectApplication(), selectApplicationResponse)
+				.withExchange(internalAuthenticate, signature)
 				.withExchange(getNextData, mtb);
 
 		for (int i = 0; mtb != null && isContinue(mtb); i++) {
@@ -120,6 +120,6 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 		if (mtb == null || !isSuccess(mtb)) {
 			return null;
 		}
-		return exchanges.withExchange(internalAuthenticate, signature).build();
+		return exchanges.build();
 	}
 }

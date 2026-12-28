@@ -174,14 +174,15 @@ public class Mts7BulkApduExchangesFactoryTest {
 		assertThat(names(card.getCommands())).containsOnlyOnce("SELECT", "INTERNAL AUTHENTICATE");
 		assertVerified(exchanges);
 
-		// the same exchanges as when it is read one command at a time, but for the signature, which is not the same each time, and the signature counter in the
-		// response to SELECT
-		List<Mts7ApduExchange> expected = readOneCommandAtATime(pristine.copy()).getExchanges();
+		// the same exchanges as when it is read one command at a time, but with INTERNAL AUTHENTICATE after SELECT, and for the signature, which is not the
+		// same each time, and the signature counter in the response to SELECT
+		List<Mts7ApduExchange> expected = new ArrayList<>(readOneCommandAtATime(pristine.copy()).getExchanges());
+		expected.add(1, expected.remove(expected.size() - 1));
 		List<Mts7ApduExchange> actual = exchanges.getExchanges();
 		assertEquals(expected.size(), actual.size());
 		for (int i = 0; i < expected.size(); i++) {
 			assertArrayEquals(expected.get(i).getCommand(), actual.get(i).getCommand(), "command " + i);
-			if (i > 0 && i < expected.size() - 1) {
+			if (i > 1) {
 				assertArrayEquals(expected.get(i).getResponse(), actual.get(i).getResponse(), "response " + i);
 			}
 		}
