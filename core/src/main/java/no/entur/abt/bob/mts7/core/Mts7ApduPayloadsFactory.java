@@ -462,8 +462,8 @@ public class Mts7ApduPayloadsFactory {
 	/**
 	 * Check a chain, see {@linkplain #checkChain(Chain)}.
 	 * <p>
-	 * The caller can keep the card from being blamed at once for rejecting the last length (6700 to a short Le of 00), when the response of the chain is not
-	 * needed: for select application, a card which said 61xx has selected the application, and only the application-related data is needed from the rest of the
+	 * The caller can keep the card from being blamed at once for rejecting the last length (6700 to a short Le of 00, or to GET RESPONSE with the Le which the
+	 * card asked for), when the response of the chain is not needed: for select application, a card which said 61xx has selected the application, and only the application-related data is needed from the rest of the
 	 * response, which the card can still return to GET DATA. The stop is then returned as a problem with the reader, which is only reported if the
 	 * application-related data is missing in the end.
 	 *
@@ -530,8 +530,11 @@ public class Mts7ApduPayloadsFactory {
 				// select application itself: complete, and the caller finds that the application is not selected
 				return null;
 			}
-			if (chain.isSentAsAskedFor(chain.getExchanges().size() - 1)) {
-				// (2) the card asks again, although it was sent the Le which it asked for
+			// for select application, wrong length (6700) to GET RESPONSE is for the caller to decide, also to the Le which the card asked for, as the
+			// reader then reads the card on
+			boolean callerDecides = !noLengthsLeft && isResponseCommand(last.getCommand()) && isWrongLengthResponse(last.getResponse());
+			if (!callerDecides && chain.isSentAsAskedFor(chain.getExchanges().size() - 1)) {
+				// (2) the card asks again, or rejects the command, although it was sent the Le which it asked for
 				throw new UnexpectedCardResponseException(last.getCommand(), last.getResponse());
 			}
 			if (noLengthsLeft && noOtherLengths) {
