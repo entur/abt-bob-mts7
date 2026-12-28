@@ -51,7 +51,7 @@ A verifier which is handed the exchanges (`VerifyMts7CardFactory.create(Mts7Apdu
  * **Replay.** The exchanges of a genuine card, once recorded, verify again every time they are sent. Whoever has them, such as an app which has read the card once, or someone listening between the reader and the backend, has a card which verifies without the card being there.
  * **A challenge which was not chosen by the reader.** For a card with an EC key, a challenge and a signature which belong together can be made from the public key alone, which is in the certificate, when the challenge may be anything: the card signs the 32 bytes as they are, they are not hashed first. So exchanges which nobody read from a card can verify.
 
-Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as an app on a phone which sends exchanges to a backend, the backend must know the challenge of each read by other means: make it on the backend, hand it to the reader, and compare it with the challenge of INTERNAL AUTHENTICATE in the exchanges (the 32 bytes of data of the last command) before the card is accepted, and accept each challenge once. This library does not do that.
+Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as an app on a phone which sends exchanges to a backend, the backend must know the challenge of each read by other means: make it on the backend, hand it to the reader, and compare it with the challenge of INTERNAL AUTHENTICATE in the exchanges (its 32 bytes of data; it is not the last command when the card is read in bulk) before the card is accepted, and accept each challenge once. This library does not do that.
 
 ## Revoked cards
 
