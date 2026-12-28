@@ -23,6 +23,7 @@ import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.ValidityPeriodInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -358,6 +359,7 @@ public class VerifyMts7CardFactory {
 	 * @throws KeyPairInvalidCardMts7Exception            if the card did not prove that it has the private key (door 3; a problem on the card side)
 	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the public key of the card in its certificate is missing or not valid (a problem on the card side)
 	 * @throws RevokedCardInvalidCardMts7Exception        if the card is revoked, as this factory was told (a problem on the card side)
+	 * @throws ValidityPeriodInvalidCardMts7Exception     if the certificate of the card has expired, or is not valid yet (a problem on the card side)
 	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced, so the
 	 *                                                    data which the issuer signed is not known (a problem on the card side)
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is
@@ -400,8 +402,7 @@ public class VerifyMts7CardFactory {
 
 	/**
 	 * Note on the card what its certificate (the Issuer Signature Protected Header) says about itself: who issued it, with which key, and for how long it is
-	 * valid. The period is not checked against the time by this library (see {@linkplain Mts7Card#getExpires()}), so it is passed on to whoever uses the
-	 * card. What is noted is only as the issuer wrote it if the trust chain of the card is verified.
+	 * valid. The period is not checked against the time here, but by {@linkplain VerifiedCardCertificate#apply(Mts7Card)}. What is noted is only as the issuer wrote it if the trust chain of the card is verified.
 	 *
 	 * @param card   the card
 	 * @param header the Issuer Signature Protected Header of the card
