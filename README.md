@@ -165,7 +165,8 @@ Implementation:
 
 ```java
 // once, when the application starts: the public keys of the issuers, from the backend
-List<ParticipantMetadata> participants = Arrays.asList(new ObjectMapper().readValue(participantMetadataJson, ParticipantMetadata[].class));
+// (parsed only; if it is not from your own backend, verify it first, see signed participant metadata)
+List<ParticipantMetadata> participants = new ParticipantMetadataJwsParser().parseParticipantMetadata(participantMetadataJson.getBytes(StandardCharsets.UTF_8));
 ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants(participants).build();
 
 ExecutorService executor = Executors.newCachedThreadPool(); // yours: shut it down when the application stops
@@ -205,6 +206,7 @@ The participant metadata is published as a JWS (general JSON serialization), sig
  * `VerifiedParticipantMetadataFactory` parses the JWS, verifies its signatures and only then parses the payload (`ParticipantMetadataJwsParser` and `ParticipantMetadataJwsVerifier` do the parts).
  * The trusted keys are a JWK set which you have got from the publisher in advance; a signature is matched to a key by `kid`. One valid signature by a trusted key is enough, so a primary and a fallback signature can be combined; `getVerifiedHeaders()` tells which ones were verified.
  * The validity period of a signature (`notvalidbefore` and `notvalidafter` in its header) is checked against the current time, or a time of your own. Each of the two checks can be turned off in the constructor of the verifier, and a signature which does not have them is not limited in time.
+ * What the library does not know does not stop the rest of the metadata, which is of all the participants: an unknown property or value (such as a new type of endpoint) is ignored, but a key with an unknown value (such as a new signature constraint `bob_sc`) cannot be used. A plain `ObjectMapper` instead rejects all of it.
  * `UnableToVerifyParticipantMetadataException` is thrown if the JWS or its payload cannot be parsed, or if no signature could be verified.
 
 <details>
