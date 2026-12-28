@@ -155,33 +155,31 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	}
 
 	@Test
-	public void testTooFewValidKeysIsRefused() {
+	public void testTooFewValidKeysIsReportedAndUsed() {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
 				.withMinimumValidKeys(2)
 				.withMaximumInvalidKeys(0)
 				.build();
+		List<ParticipantMetadata> tooFew = Arrays.asList(participant(10, "Ten", key("ten:1")));
 
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")))));
-		assertTrue(e.getMessage().contains("at least 2"), e.getMessage());
-
-		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"), key("ten:2"))));
+		assertProblem("at least 2", supplier.update(tooFew));
 		assertEquals(Collections.singleton(10L), supplier.getParticipantPublicKeys().getParticipantIds());
+		// for as long as it is so
+		assertProblem("at least 2", supplier.update(tooFew));
+
+		assertEquals(Collections.emptyList(), supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"), key("ten:2")))));
 	}
 
 	@Test
-	public void testTooManyInvalidKeysIsRefused() {
+	public void testTooManyInvalidKeysIsReportedAndUsed() {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(1).build();
 		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1"))));
-		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
 
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> supplier.update(Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), invalidKey("11:1"), mtbKey(key("eleven:1"))))));
-		assertTrue(e.getMessage().contains("at most 1"), e.getMessage());
-		assertSame(factory, supplier.getVerifyMts7CardFactory());
-
-		// the maximum is accepted
-		supplier.update(Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), mtbKey(key("eleven:1")))));
+		assertProblem("at most 1",
+				supplier.update(Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), invalidKey("11:1"), mtbKey(key("eleven:1"))))));
 		assertEquals(Collections.singleton(11L), supplier.getParticipantPublicKeys().getParticipantIds());
+
+		assertEquals(Collections.emptyList(), supplier.update(Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), mtbKey(key("eleven:1"))))));
 	}
 
 	@Test
@@ -212,38 +210,34 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	}
 
 	@Test
-	public void testTooFewParticipantsIsRefused() {
+	public void testTooFewParticipantsIsReportedAndUsed() {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumParticipants(2).build();
 
 		// a participant whose keys cannot be used does not count
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", invalidKey("11:1")))));
-		assertTrue(e.getMessage().contains("1 participants with issuer keys which can be used, at least 2"), e.getMessage());
+		assertProblem("1 participants with issuer keys which can be used, expected at least 2",
+				supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", invalidKey("11:1")))));
 
-		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", key("eleven:1"))));
-		assertEquals(new HashSet<>(Arrays.asList(10L, 11L)), supplier.getParticipantPublicKeys().getParticipantIds());
+		assertEquals(Collections.emptyList(),
+				supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", key("eleven:1")))));
 	}
 
 	@Test
-	public void testRequiredParticipantsMustHaveKeysWhichCanBeUsed() {
+	public void testWithdrawnKeyOfARequiredParticipantIsNoLongerTrusted() throws Exception {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
 				.withRequiredParticipant(10)
 				.withRequiredParticipants(Arrays.asList(11L))
 				.build();
-		supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", key("eleven:1"))));
-		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
+		ParticipantMetadata eleven = participant(11, "Eleven", key("eleven:1"));
+		assertEquals(Collections.emptyList(), supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), eleven)));
 
-		// missing
-		IllegalArgumentException missing = assertThrows(IllegalArgumentException.class,
-				() -> supplier.update(Arrays.asList(participant(10, "Ten", key("ten:1")), participant(12, "Twelve", key("twelve:1")))));
-		assertTrue(missing.getMessage().contains("required participants [11]"), missing.getMessage());
+		// its only key, for example because it leaked
+		assertProblem("required participants [10]", supplier.update(Arrays.asList(participant(10, "Ten", new ECKey[0]), eleven)));
+		assertNull(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1"));
+		assertNotNull(supplier.getParticipantPublicKeys().getIssuerPublicKey(11, "eleven:1"));
 
-		// without keys which can be used
-		IllegalArgumentException invalid = assertThrows(IllegalArgumentException.class,
-				() -> supplier.update(Arrays.asList(participant(10, "Ten", invalidKey("10:1")), participant(11, "Eleven", key("eleven:1")))));
-		assertTrue(invalid.getMessage().contains("required participants [10]"), invalid.getMessage());
-
-		assertSame(factory, supplier.getVerifyMts7CardFactory());
+		// without keys which can be used, and missing
+		assertProblem("required participants [10]", supplier.update(Arrays.asList(participant(10, "Ten", invalidKey("10:1")), eleven)));
+		assertProblem("required participants [10]", supplier.update(Arrays.asList(eleven)));
 	}
 
 	@Test
@@ -254,7 +248,6 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		assertEquals(UpdatableVerifyMts7CardFactorySupplier.DEFAULT_MINIMUM_PARTICIPANTS, supplier.getMinimumParticipants());
 		assertEquals(Collections.emptySet(), supplier.getRequiredParticipants());
 
-		// a minimum of zero valid keys would accept garbage
 		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumValidKeys(0).build());
 		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(-1).build());
 		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumParticipants(0).build());
@@ -376,6 +369,11 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		assertSame(enricher, sharedFactory.getEnricher());
 		assertSame(cborMapper, sharedFactory.getCborMapper());
 		assertSame(thumbprintFactory, sharedFactory.getThumbprintFactory());
+	}
+
+	private static void assertProblem(String expected, List<String> problems) {
+		assertEquals(1, problems.size(), problems.toString());
+		assertTrue(problems.get(0).contains(expected), problems.toString());
 	}
 
 	private static boolean isCardToBlame(UpdatableVerifyMts7CardFactorySupplier supplier, Instant now) {

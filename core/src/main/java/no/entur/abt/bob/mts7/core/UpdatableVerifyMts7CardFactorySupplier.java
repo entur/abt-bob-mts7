@@ -35,12 +35,14 @@ import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
  * replaces the factory only when it has changed, so that the factory in use keeps the issuer keys it has already created. A key which is no longer in the set
  * is no longer used (key rollover).
  * <p>
- * Before a new set is used, all of its issuer keys are created, and the set is checked; it is refused if
+ * Before a new set is used, all of its issuer keys are created. A set without a single issuer key which can be used (garbage) is refused, and the issuer
+ * keys in use are kept. Any other set is used, as an issuer key which is withdrawn, for example because it leaked, must not be trusted any longer, whatever
+ * else is wrong with the set. {@linkplain #update(List, Instant)} returns what is wrong, for someone to look into:
  * <ul>
- * <li>fewer than a minimum number of its issuer keys can be used, so that a set of keys which cannot be used (garbage) is never used,</li>
+ * <li>fewer than a minimum number of its issuer keys can be used,</li>
  * <li>fewer than a minimum number of participants have an issuer key which can be used,</li>
  * <li>a required participant does not have an issuer key which can be used, or</li>
- * <li>more than a maximum number of its issuer keys cannot be used, so that a few keys which cannot be used do not stop an update, but many do.</li>
+ * <li>more than a maximum number of its issuer keys cannot be used.</li>
  * </ul>
  * A card whose issuer key cannot be used is a problem with the verifier ({@linkplain UnableToConstructIssuerKeyException}), not an invalid card.
  * <p>
@@ -56,7 +58,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	private static final Logger LOGGER = LoggerFactory.getLogger(UpdatableVerifyMts7CardFactorySupplier.class);
 
 	/**
-	 * By default, a set must have at least one issuer key which can be used.
+	 * By default, a set is to have at least one issuer key which can be used. One which has none is refused.
 	 */
 
 	public static final int DEFAULT_MINIMUM_VALID_KEYS = 1;
@@ -68,7 +70,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	public static final int DEFAULT_MAXIMUM_INVALID_KEYS = Integer.MAX_VALUE;
 
 	/**
-	 * By default, a set must have at least one participant with an issuer key which can be used.
+	 * By default, a set is to have at least one participant with an issuer key which can be used.
 	 */
 
 	public static final int DEFAULT_MINIMUM_PARTICIPANTS = 1;
@@ -113,7 +115,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param minimumValidKeys the minimum number of issuer keys of a set which can be used; at least 1
+		 * @param minimumValidKeys the minimum number of issuer keys of a set which can be used; at least 1. A set with fewer is reported, but used
 		 * @return this builder
 		 */
 
@@ -123,7 +125,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param maximumInvalidKeys the maximum number of issuer keys of a set which cannot be used; at least 0
+		 * @param maximumInvalidKeys the maximum number of issuer keys of a set which cannot be used; at least 0. A set with more is reported, but used
 		 * @return this builder
 		 */
 
@@ -133,7 +135,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param minimumParticipants the minimum number of participants of a set with an issuer key which can be used; at least 1
+		 * @param minimumParticipants the minimum number of participants of a set with an issuer key which can be used; at least 1. A set with
+		 *                            fewer is reported, but used
 		 * @return this builder
 		 */
 
@@ -143,7 +146,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param requiredParticipants ids of participants which a set must have, each with an issuer key which can be used
+		 * @param requiredParticipants ids of participants which a set is to have, each with an issuer key which can be used. A set without is reported, but
+		 *                             used
 		 * @return this builder
 		 */
 
@@ -153,7 +157,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param pid id of a participant which a set must have, with an issuer key which can be used
+		 * @param pid id of a participant which a set is to have, with an issuer key which can be used. A set without is reported, but used
 		 * @return this builder
 		 */
 
@@ -219,7 +223,6 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 
 		public UpdatableVerifyMts7CardFactorySupplier build() {
 			if (minimumValidKeys < 1) {
-				// a set of keys which cannot be used would be accepted
 				throw new IllegalArgumentException("The minimum number of valid keys must be at least 1, not " + minimumValidKeys);
 			}
 			if (maximumInvalidKeys < 0) {
@@ -334,7 +337,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	}
 
 	/**
-	 * @return the ids of the participants which a set must have, each with an issuer key which can be used
+	 * @return the ids of the participants which a set is to have, each with an issuer key which can be used
 	 */
 
 	public Set<Long> getRequiredParticipants() {
@@ -349,19 +352,21 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects.
 	 *
 	 * @param participants the participants of the (verified) set
-	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
+	 * @return what is wrong with the set, which is used all the same; empty if nothing
+	 * @throws IllegalArgumentException if the set has no issuer key which can be used; the issuer keys in use are kept
 	 * @see #update(List, Instant)
 	 */
 
-	public void update(List<ParticipantMetadata> participants) {
-		update(participants, null);
+	public List<String> update(List<ParticipantMetadata> participants) {
+		return update(participants, null);
 	}
 
 	/**
 	 * Use a participant metadata set. If the set is equal to the one in use, the issuer keys in use are kept, and (if the time is given) noted to be still up
 	 * to date at that time.
 	 * <p>
-	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and the set is checked (see the class documentation).
+	 * All of the issuer keys of the set are created, each key which cannot be used is logged, and so is what else is wrong with the set (see the class
+	 * documentation).
 	 * <p>
 	 * The supplied list and participant metadata, including all nested objects and collections (such as keys), must not be mutated during or after this call.
 	 * To submit changes, pass a new list with fresh metadata objects instead of modifying previously supplied objects. The metadata objects are retained
@@ -370,16 +375,17 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	 * @param participants       the participants of the (verified) set
 	 * @param loadedFromSourceAt when the set was loaded from its source (downloaded), or null if not known. For a set which is read from a copy which was
 	 *                           stored earlier, it is when that copy was loaded from the source, not now.
-	 * @throws IllegalArgumentException if the set does not pass the checks; the issuer keys in use are kept
+	 * @return what is wrong with the set, which is used all the same; empty if nothing. Someone should look into it.
+	 * @throws IllegalArgumentException if the set has no issuer key which can be used; the issuer keys in use are kept
 	 */
 
-	public synchronized void update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
+	public synchronized List<String> update(List<ParticipantMetadata> participants, Instant loadedFromSourceAt) {
 		if (participants.equals(current.participants)) {
 			LOGGER.debug("Participant metadata unchanged, keeping the issuer keys in use");
 			if (loadedFromSourceAt != null) {
 				current.keys.confirmUpToDate(loadedFromSourceAt);
 			}
-			return;
+			return current.problems;
 		}
 		Current updated = build(Collections.unmodifiableList(new ArrayList<>(participants)), loadedFromSourceAt);
 
@@ -405,27 +411,35 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			}
 		}
 
+		if (valid == 0) {
+			throw new IllegalArgumentException("The participant metadata has 0 issuer keys which can be used; keeping the issuer keys in use");
+		}
+
+		// Not refused for these: an issuer key which is not in the set is withdrawn, and must not be trusted any longer.
+		List<String> problems = new ArrayList<>();
 		if (valid < minimumValidKeys) {
-			throw new IllegalArgumentException("The participant metadata has " + valid + " issuer keys which can be used, at least " + minimumValidKeys
-					+ " are required; keeping the issuer keys in use");
+			problems.add("The participant metadata has " + valid + " issuer keys which can be used, expected at least " + minimumValidKeys);
 		}
 		if (participantsWithValidKeys.size() < minimumParticipants) {
-			throw new IllegalArgumentException("The participant metadata has " + participantsWithValidKeys.size()
-					+ " participants with issuer keys which can be used, at least " + minimumParticipants + " are required; keeping the issuer keys in use");
+			problems.add("The participant metadata has " + participantsWithValidKeys.size()
+					+ " participants with issuer keys which can be used, expected at least " + minimumParticipants);
 		}
 		Set<Long> missing = new TreeSet<>(requiredParticipants);
 		missing.removeAll(participantsWithValidKeys);
 		if (!missing.isEmpty()) {
-			throw new IllegalArgumentException("The participant metadata has no issuer keys which can be used for the required participants " + missing
-					+ "; keeping the issuer keys in use");
+			problems.add("The participant metadata has no issuer keys which can be used for the required participants " + missing);
 		}
 		if (invalid > maximumInvalidKeys) {
-			throw new IllegalArgumentException("The participant metadata has " + invalid + " issuer keys which cannot be used, at most " + maximumInvalidKeys
-					+ " are accepted; keeping the issuer keys in use");
+			problems.add("The participant metadata has " + invalid + " issuer keys which cannot be used, expected at most " + maximumInvalidKeys);
 		}
+		for (String problem : problems) {
+			LOGGER.error("{}; it is used all the same", problem);
+		}
+		updated.problems = Collections.unmodifiableList(problems);
 		current = updated;
 		LOGGER.info("Issuer keys updated: {} participants ({} with issuer keys which can be used), {} issuer keys which can be used, {} which cannot",
 				participants.size(), participantsWithValidKeys.size(), valid, invalid);
+		return updated.problems;
 	}
 
 	/**
@@ -496,6 +510,8 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		private final List<ParticipantMetadata> participants;
 		private final ParticipantPublicKeys keys;
 		private final VerifyMts7CardFactory factory;
+		// what is wrong with the set, written before it is in use
+		private List<String> problems = Collections.emptyList();
 
 		private Current(List<ParticipantMetadata> participants, ParticipantPublicKeys keys, VerifyMts7CardFactory factory) {
 			this.participants = participants;
