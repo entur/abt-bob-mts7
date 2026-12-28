@@ -14,7 +14,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.nimbusds.jose.JWSObjectJSON;
 
@@ -42,24 +41,8 @@ public class ParticipantMetadataJwsParser {
 	// for the rest, where a value which is not known is null
 	private static final ObjectMapper MAPPER = new ObjectMapper()
 			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-			.addHandler(new UnknownEnumValueHandler())
+			.configure(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL, true)
 			.registerModule(new SimpleModule().addDeserializer(MtbJwkPublic.class, new KeyDeserializer()));
-
-	/**
-	 * The values of the specification which this library does not know, such as a new type of endpoint.
-	 */
-
-	private static final class UnknownEnumValueHandler extends DeserializationProblemHandler {
-
-		@Override
-		public Object handleInstantiationProblem(DeserializationContext context, Class<?> type, Object argument, Throwable problem) throws IOException {
-			if (type.isEnum()) {
-				LOGGER.info("Unknown {} {} in the participant metadata", type.getSimpleName(), argument);
-				return null;
-			}
-			return NOT_HANDLED;
-		}
-	}
 
 	/**
 	 * A key with a value which is not known cannot be used, as what is not understood may restrict what the key is for (the signature constraint
