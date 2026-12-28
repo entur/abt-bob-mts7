@@ -36,6 +36,7 @@ import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.ValidityPeriodInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
@@ -535,45 +536,32 @@ public class EmulatedMts7CardTest {
 	}
 
 	@Test
-	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheBackend() throws Exception {
-		// expired long ago: the library does not check that, but whoever uses the card can
+	public void testExpiredCertificate() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withNotBefore("20200101T000000Z")
 				.withExpires("20201231T235959Z")
 				.build();
 
-		Mts7Card backend = verifiers.verifyOnBackend(card);
-
-		assertThat(backend).isVerified()
-				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
-				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
+		assertThat(card).isBlamedByAllWith(ValidityPeriodInvalidCardMts7Exception.class, verifiers);
 	}
 
 	@Test
-	public void testExpiredCertificateIsVerifiedAndSaysWhenItExpiredOnTheDevice() throws Exception {
-		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
-				.withNotBefore("20200101T000000Z")
-				.withExpires("20201231T235959Z")
-				.build();
-
-		Mts7Card device = verifiers.verifyOnDevice(card);
-
-		assertThat(device).isVerified()
-				.hasNotBefore(Instant.parse("2020-01-01T00:00:00Z"))
-				.hasExpires(Instant.parse("2020-12-31T23:59:59Z"));
-	}
-
-	@Test
-	public void testCertificateWhichIsNotValidYetIsVerifiedAndSaysFromWhen() throws Exception {
+	public void testCertificateWhichIsNotValidYet() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withNotBefore("29990101T000000Z")
 				.build();
 
-		Mts7Card backend = verifiers.verifyOnBackend(card);
+		assertThat(card).isBlamedByAllWith(ValidityPeriodInvalidCardMts7Exception.class, verifiers);
+	}
 
-		assertThat(backend).isVerified()
-				.hasNotBefore(Instant.parse("2999-01-01T00:00:00Z"))
-				.hasExpires(null);
+	@Test
+	public void testFactoryWhichVerifiesTheKeyPairOnlyWithExpiredCertificate() throws Exception {
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
+				.withExpires("20201231T235959Z")
+				.build();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+
+		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(ValidityPeriodInvalidCardMts7Exception.class);
 	}
 
 	@Test

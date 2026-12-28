@@ -46,6 +46,7 @@ In the backend, the commands of the exchanges can be in any order. Only GET RESP
 | `UnableToConstructIccKeyException` | Door 3: the public key of the card is as MTS7 specifies it, but the security provider does not accept it | | | ✅ |
 | `UnableToConstructThumbprintKeyException` | Door 3: the thumbprint of the public key of the card cannot be created, although the key can | | | ✅ |
 | `RevokedCardInvalidCardMts7Exception` | Door 2 / 3: the token identifier (thumbprint) of the card is among the `RevokedCards` given to the verifier | ✅ | | |
+| `ValidityPeriodInvalidCardMts7Exception` | The certificate of the card has expired (`exp`), or is not valid yet (`nbf`) | ✅ | | |
 | `KeyPairInvalidCardMts7Exception` | Door 3: the signature of the card is not valid or malformed, as for a cloned card | ✅ | | |
 
 ## Not a problem of any side
@@ -173,6 +174,7 @@ The device sends GET NEXT DATA with a short Le, and gets the rest of the MTB wit
 | `alg` is missing, or not `ES256` or `RS256` (MTS1 2.4) | `InvalidCardMts7Exception` | ✅ | | |
 | `iid` is not a number | `InvalidCardMts7Exception` | ✅ | | |
 | `exp` or `nbf` is not a timestamp in the basic format of MTS8 (section 2.2) | `InvalidCardMts7Exception` | ✅ | | |
+| The time is after `exp`, or before `nbf` (MTS1 2.4) | `ValidityPeriodInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key (`iid` and `kid`) is among the issuer keys, but cannot be created, is not supported, or is not accepted by the security provider | `UnableToConstructIssuerKeyException` | | | ✅ |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the card | `UnknownIssuerKeyInvalidCardMts7Exception` | ✅ | | |
 | Door 2: the issuer key is not among the issuer keys, and the `UnknownIssuerKeyPolicy` blames the keys, which may be out of date | `OutdatedIssuerKeysException` | | | ✅ |

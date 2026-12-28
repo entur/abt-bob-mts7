@@ -16,6 +16,7 @@ import no.entur.abt.bob.mts7.core.exception.RevokedCardInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.ValidityPeriodInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.mtb.MobileTicketBundle;
@@ -143,6 +144,7 @@ public class VerifyKeyPairMts7CardFactory {
 	 * @throws KeyPairInvalidCardMts7Exception            if the card did not prove that it has the private key (a problem on the card side)
 	 * @throws NonCompliantIccKeyInvalidCardMts7Exception if the public key of the card in its certificate is missing or not valid (a problem on the card side)
 	 * @throws RevokedCardInvalidCardMts7Exception        if the card is revoked, as this factory was told (a problem on the card side)
+	 * @throws ValidityPeriodInvalidCardMts7Exception     if the certificate of the card has expired, or is not valid yet (a problem on the card side)
 	 * @throws UnsupportedElementEncodingMts7Exception    if the elements of the Mobile Ticket Bundle are encoded in a way which cannot be reproduced (a problem
 	 *                                                    on the card side)
 	 * @throws InvalidCardMts7Exception                   if a response from the card is missing or malformed, including an issuer signature algorithm which is

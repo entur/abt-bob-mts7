@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
+import no.entur.abt.bob.mts7.core.exception.ValidityPeriodInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKey;
 import no.entur.abt.bob.mts7.mtb.IssuerSignatureProtectedHeader;
 
@@ -87,7 +88,8 @@ public class VerifiedCardCertificate {
 	 * certificate is, and its private key is not verified, as that comes after this.
 	 *
 	 * @param card the card
-	 * @throws InvalidCardMts7Exception if the validity period of the certificate is not written as timestamps (a problem on the card side)
+	 * @throws ValidityPeriodInvalidCardMts7Exception if the certificate has expired, or is not valid yet (a problem on the card side)
+	 * @throws InvalidCardMts7Exception               if the validity period of the certificate is not written as timestamps (a problem on the card side)
 	 */
 
 	public void apply(Mts7Card card) throws InvalidCardMts7Exception {
@@ -104,6 +106,10 @@ public class VerifiedCardCertificate {
 			card.setIssuerKeyIdentifier(header.getKid());
 			card.setNotBefore(parsed.notBefore);
 			card.setExpires(parsed.expires);
+		}
+		// MTS1 section 2.4: a validator MUST reject the card
+		if (!card.isCertificateValidAt(Instant.now())) {
+			throw new ValidityPeriodInvalidCardMts7Exception(card.getNotBefore(), card.getExpires());
 		}
 	}
 

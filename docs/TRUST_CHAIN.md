@@ -70,11 +70,11 @@ The factories which verify the key pair only (`VerifyKeyPairMts7CardFactory`, `V
 
 `RevokedCards` is asked for every card, while the card is on the reader, so it answers from what it has at hand, and is thread safe.
 
-## Not checked by this library
+## Validity period
 
-The specifications describe one more check, which is not done in `core`:
+MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`, in the Issuer Signature Protected Header. Such a card is rejected with `ValidityPeriodInvalidCardMts7Exception` (the card is to blame), after the issuer signature of its certificate is verified, and before its own signature is. The time is that of the machine which verifies the card, so its clock must be right. A certificate which does not have `exp` does not expire. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`.
 
- * `exp` and `nbf` in the Issuer Signature Protected Header (MTS1). MTS1 (section 2.4) says that a validator MUST reject a card after `exp` and before `nbf`. They are on the card as points in time (`Mts7Card.getExpires()` and `getNotBefore()`, null if the certificate does not say), so check them against the time, with `Mts7Card.isCertificateValidAt(Instant.now())`. A card whose `exp` or `nbf` is not a timestamp as in MTS8 (section 2.2) is rejected with `InvalidCardMts7Exception`.
+`LenientMts7CardFactory` does not verify anything, and does not check this either: use `Mts7Card.isCertificateValidAt(Instant)`.
 
 ## Sources
 
