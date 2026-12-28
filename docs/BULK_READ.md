@@ -19,7 +19,7 @@ The application has been selected, and the response is passed in. The message is
 - **GET NEXT DATA has no expected status.** GET RESPONSE is for a card which answers with `61xx`, for how much there is left, and an expected status is one number. So a card which answers GET NEXT DATA with an error is also sent the GET RESPONSE.
 - **There is one GET RESPONSE**, so an MTB of up to 512 bytes is read in one message. A card with an MTB of up to 256 bytes has nothing left for it, and answers with an error, which is ignored.
 
-The exchanges are those of `Mts7ApduExchangesFactory` with a card reader without extended length: INTERNAL AUTHENTICATE is last, where `Mts7ApduPayloadsFactory` expects it, and a GET RESPONSE which was not needed is left out.
+The exchanges are those of `Mts7ApduExchangesFactory` with a card reader without extended length: INTERNAL AUTHENTICATE is last, although `Mts7ApduPayloadsFactory` accepts the commands in any order, and a GET RESPONSE which was not needed is left out.
 
 ## If the card does not do as expected
 
