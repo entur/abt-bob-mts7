@@ -3,7 +3,7 @@ package no.entur.abt.bob.mts7.simple.reader;
 /**
  * The commands which {@linkplain Mts7ApduExchangesFactory} sends to a card, for others which send the same commands, such as the bulk factory of
  * simple-bulk-reader. INTERNAL AUTHENTICATE is not here, as it has a new challenge for each read (see
- * {@linkplain Mts7ApduExchangesFactory#createInternalAuthenticateCommand()}).
+ * {@linkplain Mts7ApduExchangesFactory#createInternalAuthenticateCommand(byte[])}).
  * <p>
  * The arrays are shared, and are not to be changed.
  */

@@ -32,6 +32,24 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 
 	public Mts7ApduExchanges create(Mts7Exchange mts7Exchange, Mts7Processor processor, byte[] selectApplicationResponse)
 			throws IOException, Mts7Exception, InterruptedException {
+		return create(mts7Exchange, processor, selectApplicationResponse, createChallenge());
+	}
+
+	/**
+	 * @param mts7Exchange              the card
+	 * @param processor                 gets the responses
+	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
+	 * @param challenge                 the challenge for the card to sign, 32 bytes
+	 * @return the exchanges
+	 * @throws IOException              if the card cannot be reached
+	 * @throws Mts7Exception            if the card does not respond with success, or the response could not be retrieved
+	 * @throws InterruptedException     if interrupted
+	 * @throws IllegalArgumentException if the challenge is not 32 bytes; nothing is then sent to the card
+	 */
+
+	public Mts7ApduExchanges create(Mts7Exchange mts7Exchange, Mts7Processor processor, byte[] selectApplicationResponse, byte[] challenge)
+			throws IOException, Mts7Exception, InterruptedException {
+		byte[] internalAuthenticate = createInternalAuthenticateCommand(challenge);
 		DefaultMts7Exchange result = new DefaultMts7Exchange(mts7Exchange);
 
 		// go via the recording exchange so that the commands and responses end up in the result
@@ -39,9 +57,15 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 
 		handleGetNextData(result, processor, useExtendedLength(result.isExtendedLengthSupported(), applicationRelatedData));
 
-		handleInternalAuthenticate(result, processor);
+		handleInternalAuthenticate(result, processor, internalAuthenticate);
 
 		return result.toExchanges();
+	}
+
+	// for InFlightMts7CardFactory
+	@Override
+	protected byte[] createChallenge() {
+		return super.createChallenge();
 	}
 
 	/**
@@ -77,9 +101,7 @@ public class ProcessorMts7ApduExchangesFactory extends Mts7ApduExchangesFactory 
 		return response;
 	}
 
-	protected void handleInternalAuthenticate(Mts7Exchange mts7Exchange, Mts7Processor processor) throws IOException, Mts7Exception {
-		// random bytes, i.e. same as SHA-256
-		byte[] command = createInternalAuthenticateCommand();
+	protected void handleInternalAuthenticate(Mts7Exchange mts7Exchange, Mts7Processor processor, byte[] command) throws IOException, Mts7Exception {
 		byte[] response = handleInternalAuthenticate(mts7Exchange, command);
 
 		byte[] challenge = new CommandAPDU(command).getData();

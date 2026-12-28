@@ -59,18 +59,36 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 	 */
 
 	public Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
+		return createCardInBulk(bulkExchange, selectApplicationResponse, createChallenge());
+	}
+
+	/**
+	 * Read the card as {@linkplain #createCardInBulk(Mts7BulkExchange, byte[])}, but with a challenge which was made by someone else: a server which verifies
+	 * the exchanges, and which does not rely on this reader for the challenge (see <code>docs/TRUST_CHAIN.md</code>).
+	 *
+	 * @param bulkExchange              the card
+	 * @param selectApplicationResponse the response to select application, which has been sent, or null
+	 * @param challenge                 the challenge for the card to sign, 32 bytes. The same one is used if the card is read again
+	 * @return the exchanges
+	 * @throws IOException              as for {@linkplain #createCardInBulk(Mts7BulkExchange, byte[])}
+	 * @throws Mts7Exception            as for {@linkplain #createCardInBulk(Mts7BulkExchange, byte[])}
+	 * @throws IllegalArgumentException if the challenge is not 32 bytes; nothing is then sent to the card
+	 */
+
+	public Mts7ApduExchanges createCardInBulk(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse, byte[] challenge)
+			throws IOException, Mts7Exception {
 		Mts7Exchange oneCommandToAMessage = command -> sendMessage(bulkExchange, new Mts7BulkCommand(command))[0];
 
 		if (!isSelected(selectApplicationResponse)) {
 			// nothing has been sent, so the read goes on from the response, if there is one
-			return createCard(oneCommandToAMessage, selectApplicationResponse);
+			return createCard(oneCommandToAMessage, selectApplicationResponse, challenge);
 		}
-		Mts7ApduExchanges exchanges = readInOneMessage(bulkExchange, selectApplicationResponse);
+		Mts7ApduExchanges exchanges = readInOneMessage(bulkExchange, selectApplicationResponse, challenge);
 		if (exchanges != null) {
 			return exchanges;
 		}
 		// it is not known what state the card is in, so start over with SELECT
-		return createCard(oneCommandToAMessage, null);
+		return createCard(oneCommandToAMessage, null, challenge);
 	}
 
 	// one message, with a response for each command, or null where there is none
@@ -88,8 +106,8 @@ public class Mts7BulkApduExchangesFactory extends Mts7ApduExchangesFactory {
 	}
 
 	// the exchanges, or null if a response is not as expected
-	private Mts7ApduExchanges readInOneMessage(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse) throws IOException {
-		byte[] internalAuthenticate = createInternalAuthenticateCommand();
+	private Mts7ApduExchanges readInOneMessage(Mts7BulkExchange bulkExchange, byte[] selectApplicationResponse, byte[] challenge) throws IOException {
+		byte[] internalAuthenticate = createInternalAuthenticateCommand(challenge);
 		byte[] getNextData = Mts7ReaderCommands.getNextData(false);
 		byte[] getResponse = Mts7ReaderCommands.getResponse(false);
 

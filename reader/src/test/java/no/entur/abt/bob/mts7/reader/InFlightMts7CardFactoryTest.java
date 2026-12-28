@@ -5,6 +5,7 @@ import static no.entur.abt.bob.mts7.emulator.assertions.EmulatedMts7CardAssertio
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -118,6 +120,18 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 		assertThat(parsed).isVerifiedWithoutTrustChain();
 
 		assertEquals("0000175F96B61D", ByteArrayHexStringConverter.toHexString(parsed.getSerial()));
+	}
+
+	@Test
+	public void testChallengeFromAServer() throws Exception {
+		byte[] challenge = new byte[32];
+		Arrays.fill(challenge, (byte) 7);
+		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
+
+		try (InFlightMts7Card inFlight = factory.create(card, null, challenge)) {
+			assertThat(inFlight.getMts7Card(0)).isVerifiedWithoutTrustChain();
+			assertArrayEquals(challenge, new Mts7ApduPayloadsFactory().createCard(inFlight.getMts7ApduExchanges()).getInternalAuthenticateInput());
+		}
 	}
 
 	@Test

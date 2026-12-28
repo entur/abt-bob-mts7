@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -284,8 +285,8 @@ public class Mts7BulkApduExchangesFactoryTest {
 			// SELECT, GET NEXT DATA, INTERNAL AUTHENTICATE and GET RESPONSE
 			assertEquals(1 + 4, messages.messages.size());
 			assertVerified(exchanges);
-			// with a new challenge
-			assertThat(messages.messages.get(3).get(0).getCommand()).isNotEqualTo(messages.messages.get(0).get(0).getCommand());
+			// with the same challenge, as it is the same read, and the challenge may be from a server
+			assertThat(messages.messages.get(3).get(0).getCommand()).isEqualTo(messages.messages.get(0).get(0).getCommand());
 		}
 	}
 
@@ -411,6 +412,23 @@ public class Mts7BulkApduExchangesFactoryTest {
 		Messages messages = new Messages(card);
 
 		assertVerified(new Mts7BulkApduExchangesFactory().createCardInBulk(commands -> messages.transceive(commands), card.transceive(SELECT)));
+	}
+
+	@Test
+	public void testChallengeFromAServer() throws Exception {
+		byte[] challenge = new byte[32];
+		Arrays.fill(challenge, (byte) 7);
+		Mts7BulkApduExchangesFactory factory = new Mts7BulkApduExchangesFactory();
+
+		// in one message, and with one command to a message, as there is no select application response
+		EmulatedMts7Card card = norwayPrototype1().build();
+		Mts7ApduExchanges bulk = factory.createCardInBulk(new Messages(card), card.transceive(SELECT), challenge);
+		Mts7ApduExchanges simple = factory.createCardInBulk(new Messages(norwayPrototype1().build()), null, challenge);
+
+		for (Mts7ApduExchanges exchanges : Arrays.asList(bulk, simple)) {
+			assertVerified(exchanges);
+			assertArrayEquals(challenge, new Mts7ApduPayloadsFactory().createCard(exchanges).getInternalAuthenticateInput());
+		}
 	}
 
 	@Test

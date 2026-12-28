@@ -57,12 +57,31 @@ public class InFlightMts7CardFactory {
 	}
 
 	public InFlightMts7Card create(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception, InterruptedException {
+		return create(mts7Exchange, selectApplicationResponse, mts7CardInvocationsFactory.createChallenge());
+	}
+
+	/**
+	 * Read the card with a challenge which was made by someone else: a server which verifies the exchanges, and which does not rely on this reader for the
+	 * challenge (see <code>docs/TRUST_CHAIN.md</code>).
+	 *
+	 * @param mts7Exchange              the card
+	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
+	 * @param challenge                 the challenge for the card to sign, 32 bytes
+	 * @return the card, which is verified while it is read
+	 * @throws IOException              if the card cannot be reached
+	 * @throws Mts7Exception            if the card does not respond with success, or the response could not be retrieved
+	 * @throws InterruptedException     if interrupted
+	 * @throws IllegalArgumentException if the challenge is not 32 bytes; nothing is then sent to the card
+	 */
+
+	public InFlightMts7Card create(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse, byte[] challenge)
+			throws IOException, Mts7Exception, InterruptedException {
 		Mts7Processor processor = processorFactory.create();
 		processor.start();
 
 		boolean success = false;
 		try {
-			Mts7ApduExchanges online = mts7CardInvocationsFactory.create(mts7Exchange, processor, selectApplicationResponse);
+			Mts7ApduExchanges online = mts7CardInvocationsFactory.create(mts7Exchange, processor, selectApplicationResponse, challenge);
 
 			InFlightMts7Card result = new InFlightMts7Card();
 			result.setMts7ApduExchanges(online);

@@ -4,6 +4,7 @@ import no.entur.abt.bob.mts7.api.Mts7Card;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Objects;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
@@ -21,6 +22,7 @@ import no.entur.abt.bob.mts7.core.exception.TrustChainInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIccKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
+import no.entur.abt.bob.mts7.core.exception.UnexpectedChallengeException;
 import no.entur.abt.bob.mts7.core.exception.UnknownIssuerKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -329,8 +331,9 @@ public class VerifyMts7CardFactory {
 	 * out with {@linkplain Mts7ApduPayloadsFactory}, and verified with {@linkplain #create(Mts7ApduPayloads)}.
 	 * <p>
 	 * The exchanges are verified as they are: that the signature of the card is of the challenge which is in them. Whether the challenge was made for this
-	 * read (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, so only accept them from
-	 * a reader which is trusted, or check the challenge against one which was handed to the reader (see <code>docs/TRUST_CHAIN.md</code>).
+	 * read (random, and not used before) is up to the reader, and cannot be seen here: exchanges which were recorded verify again, and exchanges which verify
+	 * can be made up without a card. So only use this for exchanges from a reader which is trusted, such as one on the same device. Otherwise, as in an API on
+	 * a server, use {@linkplain #create(Mts7ApduExchanges, byte[])}.
 	 *
 	 * @param exchanges the commands which were sent to the card, and its responses
 	 * @return the verified card
@@ -341,6 +344,36 @@ public class VerifyMts7CardFactory {
 
 	public Mts7Card create(Mts7ApduExchanges exchanges) throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
 		return create(PAYLOADS_FACTORY.createCard(exchanges));
+	}
+
+	/**
+	 * Verify a card from the exchanges with it, from a reader which need not be trusted: the card must have signed the challenge which was made for this read.
+	 * <p>
+	 * Make the challenge where the card is verified, 32 bytes from a {@linkplain java.security.SecureRandom}, and hand it to the reader. Remember it for a
+	 * short while, and forget it when it is used, whatever the outcome: exchanges verify again for as long as their challenge is accepted. See
+	 * <code>docs/TRUST_CHAIN.md</code>.
+	 *
+	 * @param exchanges         the commands which were sent to the card, and its responses
+	 * @param expectedChallenge the challenge which was made for this read
+	 * @return the verified card
+	 * @throws UnexpectedChallengeException if the challenge in the exchanges is another one (a problem with the reader). The card is then not checked
+	 * @throws InvalidCardMts7Exception     if the card is not valid (a problem on the card side)
+	 * @throws ReaderMts7Exception          if the exchanges are not as a reader following MTS7 sends them, or incomplete (a problem with the reader)
+	 * @throws VerifierMts7Exception        if the card could not be verified because of a problem with the verifier
+	 * @throws IllegalArgumentException     if the expected challenge is missing, or not 32 bytes
+	 */
+
+	public Mts7Card create(Mts7ApduExchanges exchanges, byte[] expectedChallenge)
+			throws InvalidCardMts7Exception, ReaderMts7Exception, VerifierMts7Exception {
+		if (expectedChallenge == null || expectedChallenge.length != Mts7ApduPayloadsFactory.CHALLENGE_LENGTH) {
+			throw new IllegalArgumentException("Expected a challenge of " + Mts7ApduPayloadsFactory.CHALLENGE_LENGTH + " bytes");
+		}
+		Mts7ApduPayloads payloads = PAYLOADS_FACTORY.createCard(exchanges);
+		// the one which the signature is verified with
+		if (!Arrays.equals(expectedChallenge, payloads.getInternalAuthenticateInput())) {
+			throw new UnexpectedChallengeException();
+		}
+		return create(payloads);
 	}
 
 	/**

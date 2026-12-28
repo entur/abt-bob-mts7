@@ -20,7 +20,7 @@ Two files in the `api` module are from OpenJDK, and keep its licence, the GNU Ge
 
 ## Implementation guide
 
-> **The guides are for clients only**, i.e. the code which talks to the card (for example a mobile app or a terminal). They do not cover the server which receives the commands and responses. Parsing and verifying those on a server is done with `core`.
+> **The guides are for clients**, i.e. the code which talks to the card (for example a mobile app or a terminal). For the server which receives the commands and responses, see [On a server](#on-a-server).
 
 Select between three approaches: the first is the thin client, and the other two are the regular client.
 
@@ -261,6 +261,32 @@ try {
 
 The card factories (`create(..)`) and the processors tell the sides apart in the same way, see [Who is to blame](docs/WHO_IS_TO_BLAME.md). The factories throw a problem with the verifier as it is, on the calling thread. Their constructors still throw `NoSuchAlgorithmException`, as the digest algorithm is checked when they are created. A verified card always has a thumbprint.
 
+### On a server
+
+Verify the exchanges which a client posts with `core`. A signature proves nothing unless the server made the challenge: exchanges which were recorded verify again, and exchanges which verify can be made up from the certificate of a card, without the card. So unless every reader is trusted, hand out a challenge for each read, and accept it once (see [The challenge is up to the reader](docs/TRUST_CHAIN.md#the-challenge-is-up-to-the-reader)).
+
+<details>
+  <summary>Code example (challenges is your own store, which is shared by all servers)</summary>
+
+```java
+// once: shared by all threads ('keys' are the ParticipantPublicKeys, see above)
+VerifyMts7CardFactory factory = new VerifyMts7CardFactory(keys);
+SecureRandom random = new SecureRandom();
+
+// first request: the client reads the card with createCard(exchange, null, challenge)
+byte[] challenge = new byte[32];
+random.nextBytes(challenge);
+String readId = challenges.add(challenge); // expires after a minute
+
+// second request: the client posts the exchanges, with the id
+byte[] expected = challenges.remove(readId); // so that it is only accepted once
+if (expected == null) {
+    // reject: unknown, too late, or already used
+}
+Mts7Card card = factory.create(exchanges, expected);
+```
+</details>
+
 ## Who is to blame
 
 Every problem is the problem of one side: the card (`InvalidCardMts7Exception`), the reader which read the card and sent the exchanges (`ReaderMts7Exception`), or the verifier, which checks the card (`VerifierMts7Exception`). See [Who is to blame](docs/WHO_IS_TO_BLAME.md) for every problem, also command by command, and for [unknown issuer keys](docs/WHO_IS_TO_BLAME.md#unknown-issuer-keys).
@@ -269,7 +295,7 @@ Every problem is the problem of one side: the card (`InvalidCardMts7Exception`),
 
 A card is verified with a chain of two certificates, the public key of the issuer (from the participant metadata) and the card certificate on the chip, followed by a signature made by the card. See [Trust chain](docs/TRUST_CHAIN.md) for an illustration and for what each factory checks.
 
-The reader makes a new random challenge for each read, and a verifier which gets the exchanges from a reader relies on that: see [The challenge is up to the reader](docs/TRUST_CHAIN.md#the-challenge-is-up-to-the-reader) before accepting exchanges from a reader which is not trusted.
+The reader makes a new random challenge for each read, unless it is given one. A verifier which gets the exchanges from a reader which is not trusted must make the challenge itself, see [On a server](#on-a-server).
 
 ## Threads and performance
 

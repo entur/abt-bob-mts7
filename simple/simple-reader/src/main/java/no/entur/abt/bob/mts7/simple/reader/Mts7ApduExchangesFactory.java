@@ -36,6 +36,9 @@ public class Mts7ApduExchangesFactory {
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_PREFIX = new byte[] { 0x00, (byte) 0x88, 0x00, 0x00, 0x20 };
 	private static final byte[] INTERNAL_AUTHENTICATE_COMMAND_POSTFIX = new byte[] { 0x00 };
 
+	// a SHA-256 hash (MTS7 section 4.1.4)
+	private static final int CHALLENGE_LENGTH = 32;
+
 	/**
 	 * The maximum number of GET RESPONSE commands for a single command; one which is sent again with other lengths counts once. A card which keeps saying that
 	 * there is more data must not keep the reader busy forever. A real response is a few parts; with a typical maximum response length of a few hundred bytes
@@ -102,6 +105,24 @@ public class Mts7ApduExchangesFactory {
 	 */
 
 	public Mts7ApduExchanges createCard(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse) throws IOException, Mts7Exception {
+		return createCard(mts7Exchange, selectApplicationResponse, createChallenge());
+	}
+
+	/**
+	 * Read the card as {@linkplain #createCard(Mts7Exchange, byte[])}, but with a challenge which was made by someone else: a server which verifies the
+	 * exchanges, and which does not rely on this reader for the challenge (see <code>docs/TRUST_CHAIN.md</code>).
+	 *
+	 * @param mts7Exchange              the card
+	 * @param selectApplicationResponse the response to select application, if it has already been sent, otherwise null
+	 * @param challenge                 the challenge for the card to sign, 32 bytes
+	 * @return the exchanges
+	 * @throws IOException              if the card cannot be reached
+	 * @throws Mts7Exception            as for {@linkplain #createCard(Mts7Exchange, byte[])}
+	 * @throws IllegalArgumentException if the challenge is not 32 bytes; nothing is then sent to the card
+	 */
+
+	public Mts7ApduExchanges createCard(Mts7Exchange mts7Exchange, byte[] selectApplicationResponse, byte[] challenge) throws IOException, Mts7Exception {
+		byte[] internalAuthenticate = createInternalAuthenticateCommand(challenge);
 		DefaultMts7Exchange card = new DefaultMts7Exchange(mts7Exchange);
 
 		byte[] applicationRelatedData = handleSelectApplication(selectApplicationResponse, card);
@@ -111,7 +132,7 @@ public class Mts7ApduExchangesFactory {
 
 		handleGetNextData(card, useExtendedLength(card.isExtendedLengthSupported(), applicationRelatedData));
 
-		handleInternalAuthenticate(card, createInternalAuthenticateCommand());
+		handleInternalAuthenticate(card, internalAuthenticate);
 
 		return card.toExchanges();
 	}
@@ -520,14 +541,30 @@ public class Mts7ApduExchangesFactory {
 		}
 	}
 
-	protected byte[] createInternalAuthenticateCommand() {
+	/**
+	 * @return a new challenge, for one read
+	 */
+
+	protected byte[] createChallenge() {
+		byte[] challenge = new byte[CHALLENGE_LENGTH];
+		random.nextBytes(challenge);
+		return challenge;
+	}
+
+	/**
+	 * @param challenge the challenge
+	 * @return INTERNAL AUTHENTICATE with the challenge
+	 * @throws IllegalArgumentException if the challenge is not 32 bytes
+	 */
+
+	protected static byte[] createInternalAuthenticateCommand(byte[] challenge) {
+		if (challenge.length != CHALLENGE_LENGTH) {
+			throw new IllegalArgumentException("Expected a challenge of " + CHALLENGE_LENGTH + " bytes, not " + challenge.length);
+		}
 		ByteArrayOutputStream bout = new ByteArrayOutputStream(128);
 		bout.write(INTERNAL_AUTHENTICATE_COMMAND_PREFIX, 0, INTERNAL_AUTHENTICATE_COMMAND_PREFIX.length);
 
-		byte[] payload = new byte[32];
-		random.nextBytes(payload);
-
-		bout.write(payload, 0, payload.length);
+		bout.write(challenge, 0, challenge.length);
 		bout.write(INTERNAL_AUTHENTICATE_COMMAND_POSTFIX, 0, INTERNAL_AUTHENTICATE_COMMAND_POSTFIX.length);
 
 		return bout.toByteArray();

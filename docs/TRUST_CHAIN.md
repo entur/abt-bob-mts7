@@ -51,7 +51,15 @@ A verifier which is handed the exchanges (`VerifyMts7CardFactory.create(Mts7Apdu
  * **Replay.** The exchanges of a genuine card, once recorded, verify again every time they are sent. Whoever has them, such as an app which has read the card once, or someone listening between the reader and the backend, has a card which verifies without the card being there.
  * **A challenge which was not chosen by the reader.** For a card with an EC key, a challenge and a signature which belong together can be made from the public key alone, which is in the certificate, when the challenge may be anything: the card signs the 32 bytes as they are, they are not hashed first. So exchanges which nobody read from a card can verify.
 
-Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as an app on a phone which sends exchanges to a backend, the backend must know the challenge of each read by other means: make it on the backend, hand it to the reader, and compare it with the challenge of INTERNAL AUTHENTICATE in the exchanges (the 32 bytes of data of the last command) before the card is accepted, and accept each challenge once. This library does not do that.
+Neither is possible when the reader is trusted and makes the challenge as above. If the reader is not trusted, as when an API on a server takes exchanges from an app on a phone, or from anyone who can call it, the server makes the challenge:
+
+ 1. The server makes 32 bytes with `SecureRandom`, remembers them for a short while (a minute will do), and hands them to the reader.
+ 2. The reader passes them to `createCard(exchange, selectApplicationResponse, challenge)`, `createCardInBulk(..)` or `InFlightMts7CardFactory.create(..)`, and sends the exchanges to the server.
+ 3. The server forgets the challenge, and only then verifies the exchanges with `VerifyMts7CardFactory.create(exchanges, expectedChallenge)`. It throws `UnexpectedChallengeException`, a problem with the reader, if the card signed another challenge.
+
+The server must accept each challenge once. That is up to the server, as this library does not store anything: exchanges verify again for as long as their challenge is accepted. With several servers, they must share the challenges, and taking one must be atomic, such as `GETDEL` in Redis or `DELETE .. RETURNING` in a database.
+
+This shows that the card was there when it was read. It does not show where: a reader which is not trusted can pass the challenge on to a card somewhere else.
 
 ## Revoked cards
 
