@@ -248,13 +248,6 @@ public class CardReadingFullSuiteIntegrationTest {
 		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class, () -> new VerifyMts7CardFactory(noKeys).create(payloads));
 		assertEquals(Long.parseLong(header.getIid()), keys.getIssuerId());
 		assertEquals(header.getKid(), keys.getKeyId());
-
-		// the card, for a verifier which is sure of its keys
-		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(noKeys)
-				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
-				.build();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(payloads));
 	}
 
 	@Test
@@ -348,13 +341,6 @@ public class CardReadingFullSuiteIntegrationTest {
 		// no root keys are loaded at all: a problem with the verifier, which is the cause
 		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, executor), false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
-
-		VerifyTrustChainMts7ProcessorFactory sure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(noKeys)
-				.withExecutor(executor)
-				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
-				.build();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(sure, false));
 	}
 
 	@Test

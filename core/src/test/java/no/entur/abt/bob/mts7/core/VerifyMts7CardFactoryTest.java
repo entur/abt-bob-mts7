@@ -292,14 +292,6 @@ public class VerifyMts7CardFactoryTest {
 		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(exchanges));
 		assertEquals(10, e.getIssuerId());
 		assertEquals("10:20230213", e.getKeyId());
-
-		// unless the policy says that the keys are complete
-		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
-				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
-				.build();
-		Mts7ApduExchanges otherExchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(otherExchanges));
 	}
 
 	@Test

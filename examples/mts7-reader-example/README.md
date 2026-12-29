@@ -213,7 +213,7 @@ These all come from the verifier, for the card as it is: the certificate of the 
 
 On the device, a problem with the verifier comes as an `ExecutionException` with the exception below as its cause.
 
-The results are those of the default `UnknownIssuerKeyPolicy`. The tests also check the other policies: `blameCard()` and `blameKeys()`.
+The results are those of the default `UnknownIssuerKeyPolicy`. The tests also check `blameKeys()`.
 
 | Test, and what verifies it | Root key | Case | To blame | Exception |
 | --- | --- | --- | --- | --- |

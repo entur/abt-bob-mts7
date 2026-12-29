@@ -210,16 +210,6 @@ public class VerifyTrustChainMts7ProcessorTest extends AbstractTest {
 				() -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));
 		OutdatedIssuerKeysException cause = assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 		assertEquals(10, cause.getIssuerId());
-
-		// unless the policy says that the keys are complete
-		VerifyTrustChainMts7ProcessorFactory sure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
-				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
-				.withExecutor(executor)
-				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
-				.build();
-		EmulatedMts7Card otherCard = EmulatedMts7Card.newBuilder(issuer).build();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> EmulatedMts7CardVerifiers.process(sure.create(), otherCard).waitForVerify(0));
 	}
 
 	@Test

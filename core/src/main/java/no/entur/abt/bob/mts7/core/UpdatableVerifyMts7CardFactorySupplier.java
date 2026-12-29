@@ -494,7 +494,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		try {
 			ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder()
 					.withProvider(provider)
-					.withLoadedFromSourceAt(loadedFromSourceAt)
+					.withConfirmedUpToDateAt(loadedFromSourceAt)
 					.withParticipants(withKeysOnly(participants != null ? participants : Collections.<ParticipantMetadata>emptyList()))
 					.build();
 			// never trust unknown root keys, not even before a set has been loaded. Until then there are no keys, which is not the fault of the card

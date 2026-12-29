@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
@@ -20,9 +21,8 @@ public class UnknownIssuerKeyPolicyTest {
 	private static final Instant NOW = Instant.parse("2026-11-27T12:00:00Z");
 
 	@Test
-	public void testBlameCardOrKeys() throws Exception {
-		assertTrue(UnknownIssuerKeyPolicy.blameCard().isCardToBlame(10, "10:1", keys(), NOW));
-		assertFalse(UnknownIssuerKeyPolicy.blameKeys().isCardToBlame(10, "10:1", keys(), NOW));
+	public void testBlameKeys() throws Exception {
+		assertFalse(UnknownIssuerKeyPolicy.blameKeys().isCardToBlame(10, "10:1", loadedAt(NOW), NOW));
 	}
 
 	@Test
@@ -55,60 +55,45 @@ public class UnknownIssuerKeyPolicyTest {
 	@Test
 	public void testBlameCardIfConfirmedWithin() throws Exception {
 		Duration day = Duration.ofDays(1);
-
-		// confirmed recently, so the keys are up to date and the card is to blame
-		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, () -> NOW.minus(Duration.ofHours(1))).isCardToBlame(10, "10:1", keys(), NOW));
-		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, () -> NOW.minus(day)).isCardToBlame(10, "10:1", keys(), NOW));
-
-		// not confirmed for too long, or never, so the keys may be out of date
-		assertFalse(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, () -> NOW.minus(day).minusSeconds(1)).isCardToBlame(10, "10:1", keys(), NOW));
-		assertFalse(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day, () -> null).isCardToBlame(10, "10:1", keys(), NOW));
-
-		assertThrows(IllegalArgumentException.class, () -> UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(-1), () -> NOW));
-
-		// a maximum age without a limit: confirmed once is enough
-		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(ChronoUnit.FOREVER.getDuration(), () -> NOW.minus(day))
-				.isCardToBlame(10, "10:1", keys(), NOW));
-		assertTrue(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(Long.MAX_VALUE), () -> Instant.EPOCH)
-				.isCardToBlame(10, "10:1", keys(), NOW));
-		assertFalse(UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(ChronoUnit.FOREVER.getDuration(), () -> null).isCardToBlame(10, "10:1", keys(), NOW));
-	}
-
-	@Test
-	public void testBlameCardIfTheKeysWereConfirmedWithin() throws Exception {
-		Duration day = Duration.ofDays(1);
 		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day);
 
-		// keys which do not say when they were loaded may be out of date
-		assertFalse(policy.isCardToBlame(10, "10:1", keys(), NOW));
+		// confirmed recently, so the keys are up to date and the card is to blame
+		assertTrue(policy.isCardToBlame(10, "10:1", loadedAt(NOW.minus(Duration.ofHours(1))), NOW));
+		assertTrue(policy.isCardToBlame(10, "10:1", loadedAt(NOW.minus(day)), NOW));
 
-		// loaded from the source recently, so the card is to blame
-		assertTrue(policy.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
-				.withLoadedFromSourceAt(NOW.minus(day))
-				.build(), NOW));
-
-		// loaded from the source too long ago, however recently the keys were built here (as from a copy which was stored earlier)
-		ParticipantPublicKeys old = ParticipantPublicKeys.newBuilder()
-				.withLoadedFromSourceAt(NOW.minus(day).minusSeconds(1))
-				.withLoadedLocallyAt(NOW)
-				.build();
+		// never, or not for too long, so the keys may be out of date
+		assertFalse(policy.isCardToBlame(10, "10:1", loadedAt(null), NOW));
+		ParticipantPublicKeys old = loadedAt(NOW.minus(day).minusSeconds(1));
 		assertFalse(policy.isCardToBlame(10, "10:1", old, NOW));
 
 		// until the source says that they are still up to date: the same policy and the same keys
 		old.confirmUpToDate(NOW.minus(Duration.ofHours(1)));
 		assertTrue(policy.isCardToBlame(10, "10:1", old, NOW));
 
+		// no keys at all, however recently that was confirmed: the verifier cannot tell anything about any card
+		assertFalse(policy.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder().withConfirmedUpToDateAt(NOW).build(), NOW));
+
 		assertThrows(IllegalArgumentException.class, () -> UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(Duration.ofSeconds(-1)));
 	}
 
 	@Test
-	public void testAnd() throws Exception {
-		UnknownIssuerKeyPolicy card = UnknownIssuerKeyPolicy.blameCard();
-		UnknownIssuerKeyPolicy keys = UnknownIssuerKeyPolicy.blameKeys();
+	public void testBlameCardIfConfirmedWithoutLimit() throws Exception {
+		// confirmed once is enough
+		for (Duration maximumAge : Arrays.asList(ChronoUnit.FOREVER.getDuration(), Duration.ofSeconds(Long.MAX_VALUE))) {
+			UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(maximumAge);
+			assertTrue(policy.isCardToBlame(10, "10:1", loadedAt(Instant.EPOCH), NOW));
+			assertFalse(policy.isCardToBlame(10, "10:1", loadedAt(null), NOW));
+		}
+	}
 
-		assertTrue(card.and(card).isCardToBlame(10, "10:1", keys(), NOW));
-		assertFalse(card.and(keys).isCardToBlame(10, "10:1", keys(), NOW));
-		assertFalse(keys.and(card).isCardToBlame(10, "10:1", keys(), NOW));
+	// keys of another issuer than that of the card
+	private static ParticipantPublicKeys loadedAt(Instant loadedAt) throws Exception {
+		return ParticipantPublicKeys.newBuilder()
+				.withParticipant(new ParticipantMetadata().pid(11L)
+						.organisationName("Eleven")
+						.mtbPublicKeys(Collections.singletonList(new MtbJwkPublic().kty("EC").kid("11:1").crv("P-256").x("AAAA").y("AAAA"))))
+				.withConfirmedUpToDateAt(loadedAt)
+				.build();
 	}
 
 	private static ParticipantPublicKeys keys() throws Exception {
