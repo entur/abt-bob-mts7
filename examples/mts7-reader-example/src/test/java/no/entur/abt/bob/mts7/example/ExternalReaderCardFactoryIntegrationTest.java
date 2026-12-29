@@ -18,6 +18,7 @@ import no.entur.abt.bob.api.pm.model.ParticipantMetadata;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -69,7 +70,7 @@ public class ExternalReaderCardFactoryIntegrationTest {
 		Mts7ApduExchangesFactory mts7ApduExchangesFactory = new Mts7ApduExchangesFactory();
 		Mts7ApduPayloadsFactory mts7ApduPayloadsFactory = new Mts7ApduPayloadsFactory();
 
-		VerifyMts7CardFactory mts7CardFactory = new VerifyMts7CardFactory(participantPublicKeys);
+		VerifyMts7CardFactory mts7CardFactory = new VerifyMts7CardFactory(participantPublicKeys, RevokedCards.notChecked());
 
 		try (ExternalReaderCard card = factory.createCard(10000)) {
 			long timestamp = System.currentTimeMillis();

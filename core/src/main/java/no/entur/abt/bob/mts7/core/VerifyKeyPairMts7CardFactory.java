@@ -45,26 +45,22 @@ public class VerifyKeyPairMts7CardFactory {
 	protected final RevokedCards revokedCards;
 	protected final Mts7CardVerifier verifier;
 
-	public VerifyKeyPairMts7CardFactory() throws NoSuchAlgorithmException {
-		this((Provider) null);
-	}
-
 	/**
 	 * Constructor.
 	 *
-	 * @param provider security provider (for signatures and digests), or null for the default
+	 * @param revokedCards the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
-	public VerifyKeyPairMts7CardFactory(Provider provider) throws NoSuchAlgorithmException {
-		this(provider, null);
+	public VerifyKeyPairMts7CardFactory(RevokedCards revokedCards) throws NoSuchAlgorithmException {
+		this(null, revokedCards);
 	}
 
 	/**
 	 * Constructor.
 	 *
 	 * @param provider     security provider (for signatures and digests), or null for the default
-	 * @param revokedCards the cards which are revoked, or null if no card is. A card which is revoked is rejected with
+	 * @param revokedCards the cards which are revoked, or {@linkplain RevokedCards#notChecked()}. A card which is revoked is rejected with
 	 *                     {@linkplain RevokedCardInvalidCardMts7Exception}. The certificate of the card is not verified here, so the token identifier which
 	 *                     is checked is the one which the card states, and has the private key for.
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
@@ -81,21 +77,7 @@ public class VerifyKeyPairMts7CardFactory {
 	 * @param enricher            card enricher
 	 * @param cborMapper          CBOR mapper
 	 * @param thumbprintFactory   thumbprint factory
-	 */
-
-	public VerifyKeyPairMts7CardFactory(IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper,
-			ThumbprintFactory thumbprintFactory) {
-		this(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, null);
-	}
-
-	/**
-	 * Constructor for sharing the helpers with other factories. All of the helpers must be thread safe.
-	 *
-	 * @param iccPublicKeyFactory factory for the public key of the card
-	 * @param enricher            card enricher
-	 * @param cborMapper          CBOR mapper
-	 * @param thumbprintFactory   thumbprint factory
-	 * @param revokedCards        the cards which are revoked, or null if no card is
+	 * @param revokedCards        the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 */
 
 	public VerifyKeyPairMts7CardFactory(IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper,

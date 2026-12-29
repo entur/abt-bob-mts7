@@ -14,6 +14,7 @@ import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
 import no.entur.abt.bob.mts7.core.warmup.Mts7Warmup;
@@ -77,17 +78,17 @@ public class ParallelReadsTest extends AbstractTest {
 
 	@Test
 	public void testThreeReadersVerifyKeyPair() throws Exception {
-		assertParallelReads(new VerifyKeyPairMts7ProcessorFactory(executor), false, 3, 30);
+		assertParallelReads(new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()), false, 3, 30);
 	}
 
 	@Test
 	public void testThreeReadersVerifyTrustChain() throws Exception {
-		assertParallelReads(new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor), true, 3, 30);
+		assertParallelReads(new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor, RevokedCards.notChecked()), true, 3, 30);
 	}
 
 	@Test
 	public void testManyReadersVerifyTrustChain() throws Exception {
-		assertParallelReads(new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor), true, 16, 10);
+		assertParallelReads(new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor, RevokedCards.notChecked()), true, 16, 10);
 	}
 
 	@Test
@@ -105,6 +106,7 @@ public class ParallelReadsTest extends AbstractTest {
 				.withEnricher(enricher)
 				.withCborMapper(cborMapper)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()

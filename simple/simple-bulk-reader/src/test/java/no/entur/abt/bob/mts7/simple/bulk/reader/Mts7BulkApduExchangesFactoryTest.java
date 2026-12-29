@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import no.entur.abt.bob.mts7.api.exception.MalformedCardResponseException;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -147,7 +148,7 @@ public class Mts7BulkApduExchangesFactoryTest {
 	}
 
 	private static void assertVerified(Mts7ApduExchanges exchanges) throws Exception {
-		assertTrue(new VerifyKeyPairMts7CardFactory().create(exchanges).isVerifiedPrivateKeyPresent());
+		assertTrue(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges).isVerifiedPrivateKeyPresent());
 	}
 
 	// the card, but with another response to one of the commands

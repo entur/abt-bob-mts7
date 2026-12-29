@@ -21,6 +21,7 @@ import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.exception.KeyPairInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.NoSuchAlgorithmMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnsupportedElementEncodingMts7Exception;
@@ -58,7 +59,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 
 	@BeforeEach
 	public void setup() throws Exception {
-		this.processorFactory = new VerifyKeyPairMts7ProcessorFactory(executor);
+		this.processorFactory = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked());
 	}
 
 	@Test
@@ -128,7 +129,7 @@ public class VerifyKeyPairMts7ProcessorTest extends AbstractExecutorTest {
 			private static final long serialVersionUID = 1L;
 		};
 		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(empty), new Mts7CardEnricher(),
-				new CBORMapper(), new ThumbprintFactory(null), executor);
+				new CBORMapper(), new ThumbprintFactory(null), executor, RevokedCards.notChecked());
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		ExecutionException e = assertThrows(ExecutionException.class, () -> EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0));

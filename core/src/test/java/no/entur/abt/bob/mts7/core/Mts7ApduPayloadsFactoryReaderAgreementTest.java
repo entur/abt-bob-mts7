@@ -34,7 +34,9 @@ public class Mts7ApduPayloadsFactoryReaderAgreementTest {
 	@BeforeEach
 	public void createIssuer() throws Exception {
 		issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
-		verifier = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().withParticipant(issuer.toParticipantMetadata()).build());
+		verifier = new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder()
+				.withParticipant(issuer.toParticipantMetadata())
+				.build(), RevokedCards.notChecked());
 	}
 
 	@Test

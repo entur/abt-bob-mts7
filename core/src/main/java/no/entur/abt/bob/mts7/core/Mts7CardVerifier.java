@@ -76,7 +76,7 @@ public class Mts7CardVerifier {
 	 * @param enricher            card enricher
 	 * @param cborMapper          CBOR mapper
 	 * @param thumbprintFactory   thumbprint factory
-	 * @param revokedCards        the cards which are revoked, or null if no card is
+	 * @param revokedCards        the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @return the verifier
 	 */
 
@@ -95,7 +95,7 @@ public class Mts7CardVerifier {
 	 * @param enricher               card enricher
 	 * @param cborMapper             CBOR mapper
 	 * @param thumbprintFactory      thumbprint factory
-	 * @param revokedCards           the cards which are revoked, or null if no card is
+	 * @param revokedCards           the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @return the verifier
 	 */
 
@@ -118,7 +118,8 @@ public class Mts7CardVerifier {
 		this.cborMapper = cborMapper;
 		this.mobileTicketBundleParser = new MobileTicketBundleParser(cborMapper);
 		this.thumbprintFactory = thumbprintFactory;
-		this.revokedCards = revokedCards;
+		// not null for no check: that is to be a choice
+		this.revokedCards = Objects.requireNonNull(revokedCards, "Expected the revoked cards, or RevokedCards.notChecked()");
 	}
 
 	// step 1: the certificate

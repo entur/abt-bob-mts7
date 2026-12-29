@@ -15,6 +15,7 @@ import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
 import no.entur.abt.bob.mts7.simple.reader.Mts7ApduExchangesFactory;
@@ -66,7 +67,7 @@ public class CardRecordingIntegrationTest {
 
 			// only save a complete and valid read
 			Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
-			Mts7Card mts7Card = new VerifyKeyPairMts7CardFactory().create(payloads);
+			Mts7Card mts7Card = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(payloads);
 			assertTrue(mts7Card.isVerifiedPrivateKeyPresent());
 
 			String name = System.getProperty("recording");

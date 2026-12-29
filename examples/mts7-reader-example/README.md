@@ -58,7 +58,7 @@ ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipant(
 
 EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 
-Mts7Card verified = new VerifyMts7CardFactory(keys).create(card.read());
+Mts7Card verified = new VerifyMts7CardFactory(keys, RevokedCards.notChecked()).create(card.read());
 ```
 
 The card says what a verifier is to find on it, so that a test need not have it as constants: `card.getResources().getParticipantId()`, `getSerial()` and `getThumbprint()`.

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.Mts7ProcessorFactory;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -94,7 +95,8 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 	public void testProcessorsRunOnTheExecutor() throws Exception {
 		CountingExecutor executor = new CountingExecutor(newPool(3));
 
-		VerifyTrustChainMts7ProcessorFactory processorFactory = new VerifyTrustChainMts7ProcessorFactory(keys, (Provider) null, executor);
+		VerifyTrustChainMts7ProcessorFactory processorFactory =
+				new VerifyTrustChainMts7ProcessorFactory(keys, (Provider) null, executor, RevokedCards.notChecked());
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		// as many readers as there are threads
@@ -113,8 +115,8 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 	@Test
 	public void testExecutorSharedByFactories() throws Exception {
 		// the same executor for both factories, which belongs to the test (see AbstractExecutorTest)
-		VerifyKeyPairMts7ProcessorFactory keyPair = new VerifyKeyPairMts7ProcessorFactory(executor);
-		VerifyTrustChainMts7ProcessorFactory trustChain = new VerifyTrustChainMts7ProcessorFactory(keys, executor);
+		VerifyKeyPairMts7ProcessorFactory keyPair = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked());
+		VerifyTrustChainMts7ProcessorFactory trustChain = new VerifyTrustChainMts7ProcessorFactory(keys, executor, RevokedCards.notChecked());
 
 		for (Mts7ProcessorFactory processorFactory : Arrays.asList(keyPair, trustChain)) {
 			InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
@@ -131,15 +133,15 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 
 	@Test
 	public void testExecutorIsRequired() throws Exception {
-		assertThrows(NullPointerException.class, () -> new VerifyKeyPairMts7ProcessorFactory((Executor) null));
-		assertThrows(NullPointerException.class, () -> new VerifyTrustChainMts7ProcessorFactory(keys, (Executor) null));
+		assertThrows(NullPointerException.class, () -> new VerifyKeyPairMts7ProcessorFactory((Executor) null, RevokedCards.notChecked()));
+		assertThrows(NullPointerException.class, () -> new VerifyTrustChainMts7ProcessorFactory(keys, (Executor) null, RevokedCards.notChecked()));
 	}
 
 	@Test
 	public void testThreadIsReusedForTheNextCard() throws Exception {
 		ExecutorService single = newPool(1);
 
-		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, single);
+		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, single, RevokedCards.notChecked());
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		for (int i = 0; i < 10; i++) {
@@ -153,7 +155,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 	public void testClosingDoesNotDisturbTheNextCardOnTheSameThread() throws Exception {
 		ExecutorService single = newPool(1);
 
-		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, single);
+		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, single, RevokedCards.notChecked());
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		for (int i = 0; i < 10; i++) {
@@ -179,7 +181,7 @@ public class ProcessorExecutorTest extends AbstractExecutorTest {
 			throw new RejectedExecutionException("full");
 		};
 
-		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, rejecting);
+		VerifyKeyPairMts7ProcessorFactory processorFactory = new VerifyKeyPairMts7ProcessorFactory((Provider) null, rejecting, RevokedCards.notChecked());
 		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory, new SecureRandom());
 
 		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {

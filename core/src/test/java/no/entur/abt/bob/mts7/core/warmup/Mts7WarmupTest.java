@@ -33,6 +33,7 @@ import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -78,7 +79,7 @@ public class Mts7WarmupTest {
 				.withParticipants(readParticipantMetadata())
 				.build();
 
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys);
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys, RevokedCards.notChecked());
 
 		Mts7Warmup warmup = Mts7Warmup.newBuilder().withVerifyFactory(factory).withParticipantPublicKeys(participantPublicKeys).build();
 
@@ -94,7 +95,7 @@ public class Mts7WarmupTest {
 
 	@Test
 	public void testWarmUpOtherFactories() throws Exception {
-		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 		LenientMts7CardFactory lenient = new LenientMts7CardFactory();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withKeyPairFactory(keyPair).withLenientFactory(lenient).build().warmUp();
@@ -114,8 +115,8 @@ public class Mts7WarmupTest {
 		// the keys of the factory know nothing about the issuer of the sample card
 		return Mts7Warmup.newBuilder()
 				.withLenientFactory(new LenientMts7CardFactory())
-				.withKeyPairFactory(new VerifyKeyPairMts7CardFactory())
-				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()));
+				.withKeyPairFactory(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()))
+				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), RevokedCards.notChecked()));
 	}
 
 	@Test
@@ -178,7 +179,7 @@ public class Mts7WarmupTest {
 	public void testVerifyFactoryIsWarmedUpWithTheKeyOfTheSampleIssuer() throws Exception {
 		// reaches the issuer signature without having any keys: the factory would throw if the trust chain was not verified
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()
-				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build()))
+				.withVerifyFactory(new VerifyMts7CardFactory(ParticipantPublicKeys.newBuilder().build(), RevokedCards.notChecked()))
 				.build()
 				.warmUp();
 
@@ -224,7 +225,7 @@ public class Mts7WarmupTest {
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder()
 				.withLenientFactory(failing)
-				.withKeyPairFactory(new VerifyKeyPairMts7CardFactory())
+				.withKeyPairFactory(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()))
 				.withIterations(5)
 				.build()
 				.warmUp();
@@ -483,6 +484,7 @@ public class Mts7WarmupTest {
 				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
 				.withEnricher(enricher)
 				.withThumbprintFactory(new ThumbprintFactory(null))
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7WarmupResult result = Mts7Warmup.newBuilder().withVerifyFactory(factory).withIterations(4).build().warmUp();

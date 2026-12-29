@@ -203,7 +203,7 @@ public class LenientMts7CardFactoryTest {
 		Mts7Card details = new LenientMts7CardFactory().create(payloads);
 
 		assertEquals(3, read.size());
-		assertThrows(ReaderMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory().create(exchanges));
+		assertThrows(ReaderMts7Exception.class, () -> new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges));
 		assertThat(details)
 				.hasNotVerifiedKeyPair()
 				.hasNotVerifiedTrustChain();

@@ -31,11 +31,6 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 	protected final RevokedCards revokedCards;
 	protected final Mts7CardVerifier verifier;
 
-	public VerifyKeyPairMts7Processor(IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory,
-			Executor executor) {
-		this(factory, enricher, cborMapper, thumbprintFactory, executor, null);
-	}
-
 	/**
 	 * Constructor.
 	 *
@@ -44,7 +39,7 @@ public class VerifyKeyPairMts7Processor extends AbstractMts7Processor {
 	 * @param cborMapper        CBOR mapper
 	 * @param thumbprintFactory thumbprint factory
 	 * @param executor          executor for the processor
-	 * @param revokedCards      the cards which are revoked, or null if no card is
+	 * @param revokedCards      the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 */
 
 	public VerifyKeyPairMts7Processor(IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory,

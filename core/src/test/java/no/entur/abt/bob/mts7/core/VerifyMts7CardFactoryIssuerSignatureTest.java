@@ -69,7 +69,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	}
 
 	private static void assertTrusted(ParticipantPublicKeys issuerKeys, Mts7ApduExchanges exchanges) throws Exception {
-		Mts7Card card = new VerifyMts7CardFactory(issuerKeys).create(exchanges);
+		Mts7Card card = new VerifyMts7CardFactory(issuerKeys, RevokedCards.notChecked()).create(exchanges);
 
 		assertThat(card).isVerified();
 	}
@@ -79,7 +79,8 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 	 */
 
 	private static void assertTrustChainNotValid(String message, ParticipantPublicKeys issuerKeys, Mts7ApduExchanges exchanges) {
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(issuerKeys).create(exchanges),
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new VerifyMts7CardFactory(issuerKeys, RevokedCards.notChecked()).create(exchanges),
 				"Card was trusted");
 
 		assertEquals(TrustChainInvalidCardMts7Exception.class, e.getClass());
@@ -102,7 +103,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 		payloads.setInternalAuthenticateInput(new byte[32]);
 		payloads.setInternalAuthenticateOutput(withoutStatus(SIGNATURE_RESPONSE));
 
-		Mts7Card card = new VerifyMts7CardFactory(realIssuers).create(payloads);
+		Mts7Card card = new VerifyMts7CardFactory(realIssuers, RevokedCards.notChecked()).create(payloads);
 
 		assertThat(card).isVerified();
 	}
@@ -185,7 +186,7 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 				.read();
 
 		UnknownIssuerKeyInvalidCardMts7Exception e = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(ecIssuerKeys).create(exchanges));
+				() -> new VerifyMts7CardFactory(ecIssuerKeys, RevokedCards.notChecked()).create(exchanges));
 		assertEquals(77, e.getIssuerId());
 		assertEquals("77:unknown", e.getKeyId());
 	}
@@ -259,7 +260,8 @@ public class VerifyMts7CardFactoryIssuerSignatureTest {
 				.read();
 
 		// malformed, as MTS1 does not have the algorithm: not a trust chain failure
-		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(ecIssuerKeys).create(exchanges));
+		InvalidCardMts7Exception e = assertThrows(InvalidCardMts7Exception.class,
+				() -> new VerifyMts7CardFactory(ecIssuerKeys, RevokedCards.notChecked()).create(exchanges));
 		assertEquals(InvalidCardMts7Exception.class, e.getClass());
 		assertEquals("Issuer signature algorithm HS256 is not ES256 or RS256", e.getMessage());
 	}

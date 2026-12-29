@@ -135,6 +135,7 @@ Implementation:
  * Create a `Mts7ProcessorFactory`, which needs an `Executor` for its processors (yours: the library creates no threads, and you shut it down when the application stops):
    * Most secure: `VerifyTrustChainMts7ProcessorFactory` (requires the public keys of the issuers via `ParticipantPublicKeys`, which you build from the participant metadata, see [signed participant metadata](#signed-participant-metadata); built with `newBuilder().withTrustUnknownRootKeys(true)`, a card whose issuer key is not among them is only checked for the private key, see [TRUST_CHAIN.md](docs/TRUST_CHAIN.md)) or
    * Less secure: `VerifyKeyPairMts7ProcessorFactory` (only checks that the card has the private key, not who issued it)
+   * Both require a `RevokedCards`, which says whether a card is revoked. Where that information comes from is up to you; `RevokedCards.notChecked()` accepts revoked cards. See [Revoked cards](docs/TRUST_CHAIN.md#revoked-cards)
  * Create `InFlightMts7CardFactory` 
  * Create `InFlightMts7Card` from `InFlightMts7CardFactory.create(..)` which contains the `Mts7ApduExchanges`. It is `Closeable`: close it when done (try-with-resources), or the processor keeps waiting for the card (for at most a minute).
  * Post the exchanges to the backend. If this fails, then
@@ -162,7 +163,7 @@ Implementation:
    or a `RejectedExecutionException` if the executor did not run the processor. Anything else, such as a `RuntimeException` or an `Error`, is a bug.
 
 <details>
-  <summary>Code example (backend, participantMetadataJson and useLocally are your own code)</summary>
+  <summary>Code example (backend, participantMetadataJson, revoked and useLocally are your own code)</summary>
 
 ```java
 // once, when the application starts: the public keys of the issuers, from the backend
@@ -170,8 +171,11 @@ Implementation:
 List<ParticipantMetadata> participants = new ParticipantMetadataJwsParser().parseParticipantMetadata(participantMetadataJson.getBytes(StandardCharsets.UTF_8));
 ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants(participants).build();
 
+// your revocation information, which is asked while the card is on the reader; RevokedCards.notChecked() if there is none
+RevokedCards revokedCards = thumbprint -> revoked.contains(Base64.getUrlEncoder().withoutPadding().encodeToString(thumbprint));
+
 ExecutorService executor = Executors.newCachedThreadPool(); // yours: shut it down when the application stops
-Mts7ProcessorFactory processorFactory = new VerifyTrustChainMts7ProcessorFactory(keys, executor);
+Mts7ProcessorFactory processorFactory = new VerifyTrustChainMts7ProcessorFactory(keys, executor, revokedCards);
 InFlightMts7CardFactory factory = new InFlightMts7CardFactory(processorFactory);
 
 // for each card, where 'exchange' is the Mts7Exchange for the card:
@@ -245,10 +249,10 @@ To store the participant metadata, keep the JWS and verify it again when it is l
   <summary>Code example</summary>
 
 ```java
-// once: shared by all card readers and threads ('keys' are the ParticipantPublicKeys, see above)
+// once: shared by all card readers and threads ('keys' are the ParticipantPublicKeys, and 'revokedCards' the RevokedCards, see above)
 Mts7ApduExchangesFactory exchangesFactory = new Mts7ApduExchangesFactory();
 Mts7ApduPayloadsFactory payloadsFactory = new Mts7ApduPayloadsFactory();
-VerifyMts7CardFactory cardFactory = new VerifyMts7CardFactory(keys);
+VerifyMts7CardFactory cardFactory = new VerifyMts7CardFactory(keys, revokedCards);
 
 // for each card, where 'exchange' is the Mts7Exchange for the card
 Mts7ApduExchanges exchanges = exchangesFactory.createCard(exchange, null);

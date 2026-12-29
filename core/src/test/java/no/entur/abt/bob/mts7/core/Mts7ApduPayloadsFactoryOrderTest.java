@@ -85,7 +85,7 @@ public class Mts7ApduPayloadsFactoryOrderTest extends AbstractMts7ApduPayloadsFa
 		assertEquals(6, orders.size());
 		for (List<List<Mts7ApduExchange>> order : orders) {
 			assertEquals(expectedPayloads, factory.createCard(exchanges(order)));
-			assertTrue(new VerifyKeyPairMts7CardFactory().create(exchanges(order)).isVerifiedPrivateKeyPresent());
+			assertTrue(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges(order)).isVerifiedPrivateKeyPresent());
 		}
 	}
 

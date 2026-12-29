@@ -23,6 +23,7 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.exception.NonCompliantIccKeyInvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructThumbprintKeyException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
@@ -60,7 +61,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 
 	@TestFactory
 	public Stream<DynamicTest> testTrustChain() throws Exception {
-		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(issuers, executor);
+		VerifyTrustChainMts7ProcessorFactory factory = new VerifyTrustChainMts7ProcessorFactory(issuers, executor, RevokedCards.notChecked());
 
 		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			if (c.isTrustChainVerified()) {
@@ -76,7 +77,7 @@ public class InvalidMobileTicketBundleProcessorTest {
 
 	@TestFactory
 	public Stream<DynamicTest> testKeyPair() throws Exception {
-		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(executor);
+		VerifyKeyPairMts7ProcessorFactory factory = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked());
 
 		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			if (c.isKeyPairVerified()) {
@@ -100,9 +101,10 @@ public class InvalidMobileTicketBundleProcessorTest {
 				.withParticipantPublicKeys(issuers)
 				.withExecutor(executor)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
-				new CBORMapper(), thumbprintFactory, executor);
+				new CBORMapper(), thumbprintFactory, executor, RevokedCards.notChecked());
 
 		ExecutionException trustChain = assertThrows(ExecutionException.class, () -> process(trustChainFactory.create(), valid));
 		assertInstanceOf(UnableToConstructThumbprintKeyException.class, trustChain.getCause());
@@ -122,9 +124,10 @@ public class InvalidMobileTicketBundleProcessorTest {
 				.withParticipantPublicKeys(issuers)
 				.withExecutor(executor)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
-				new CBORMapper(), thumbprintFactory, executor);
+				new CBORMapper(), thumbprintFactory, executor, RevokedCards.notChecked());
 
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(trustChainFactory.create(), valid));
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> process(keyPairFactory.create(), valid));
@@ -140,9 +143,10 @@ public class InvalidMobileTicketBundleProcessorTest {
 				.withParticipantPublicKeys(issuers)
 				.withExecutor(executor)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7ProcessorFactory keyPairFactory = new VerifyKeyPairMts7ProcessorFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(),
-				new CBORMapper(), thumbprintFactory, executor);
+				new CBORMapper(), thumbprintFactory, executor, RevokedCards.notChecked());
 
 		assertThrows(InvalidCardMts7Exception.class, () -> process(trustChainFactory.create(), noTpk));
 		assertThrows(InvalidCardMts7Exception.class, () -> process(keyPairFactory.create(), noTpk));

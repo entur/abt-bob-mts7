@@ -40,19 +40,16 @@ public class VerifyTrustChainMts7Processor extends AbstractMts7Processor {
 	protected final Mts7CardVerifier verifier;
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, IccPublicKeyFactory factory, Mts7CardEnricher enricher,
-			CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, false, factory, enricher, cborMapper, thumbprintFactory, executor);
+			CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor, RevokedCards revokedCards) {
+		this(participantPublicKeys, false, factory, enricher, cborMapper, thumbprintFactory, executor, revokedCards);
 	}
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, IccPublicKeyFactory factory,
-			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory, executor);
-	}
-
-	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
-			UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper,
-			ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, factory, enricher, cborMapper, thumbprintFactory, executor, null);
+			Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory, Executor executor,
+			RevokedCards revokedCards) {
+		this(participantPublicKeys, trustUnknownRootKeys, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), factory, enricher, cborMapper, thumbprintFactory,
+				executor,
+				revokedCards);
 	}
 
 	public VerifyTrustChainMts7Processor(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
