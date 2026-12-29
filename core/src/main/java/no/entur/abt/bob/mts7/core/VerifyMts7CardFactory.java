@@ -378,12 +378,13 @@ public class VerifyMts7CardFactory {
 	 * Check the token identifier of a card against the cards which are revoked (MTS7 appendix A). The card with this thumbprint is the one which has the
 	 * private key for it, which is verified after this, so a card which is rejected here is the revoked card, or one which is rejected anyway.
 	 *
-	 * @param revokedCards the cards which are revoked, as the verifier knows them
+	 * @param revokedCards the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @param thumbprint   the thumbprint of the public key of the card
 	 * @throws RevokedCardInvalidCardMts7Exception if the card is revoked (a problem on the card side)
 	 */
 
 	public static void checkNotRevoked(RevokedCards revokedCards, byte[] thumbprint) throws RevokedCardInvalidCardMts7Exception {
+		Objects.requireNonNull(revokedCards, "Expected the revoked cards, or RevokedCards.notChecked()");
 		if (revokedCards.isRevoked(thumbprint.clone())) {
 			throw new RevokedCardInvalidCardMts7Exception(thumbprint);
 		}

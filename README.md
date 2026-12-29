@@ -231,7 +231,7 @@ ParticipantPublicKeys keys = ParticipantPublicKeys.newBuilder().withParticipants
 ```
 </details>
 
-If the metadata is updated while the application runs, use `UpdatableVerifyMts7CardFactorySupplier`: call `update(verified, loadedFromSourceAt)` with each download, and get the factory from it for each card.
+If the metadata is updated while the application runs, use `UpdatableVerifyMts7CardFactorySupplier`: call `update(verified, loadedFromSourceAt)` with each download, and get the factory from it for each card. It must be built with a `RevokedCards`, as the other verifiers (see [Revoked cards](docs/TRUST_CHAIN.md#revoked-cards)).
 
  * It refuses metadata with a lower serial than that in use, which may have keys which are withdrawn since.
  * If the updates stop, for example because a device is offline, the last issuer keys are still used, also after the metadata is no longer valid (`notvalidafter`). A key which is withdrawn in the meantime is then still trusted.
