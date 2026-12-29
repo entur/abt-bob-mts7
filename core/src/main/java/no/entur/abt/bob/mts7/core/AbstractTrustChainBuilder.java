@@ -36,7 +36,8 @@ public abstract class AbstractTrustChainBuilder<B extends AbstractTrustChainBuil
 	protected abstract B self();
 
 	/**
-	 * @param provider security provider (for signatures and digests) of the helpers which are not given, or null for the default
+	 * @param provider security provider (for signatures and digests) of the helpers which are not given, and of the issuer keys if the factory creates them,
+	 *                 or null for the default
 	 * @return this builder
 	 */
 
