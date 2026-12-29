@@ -295,6 +295,19 @@ public class VerifyMts7CardFactoryTest {
 	}
 
 	@Test
+	public void testPolicyIsAskedAlsoWithoutAnyKeys() throws Exception {
+		// a policy of an application which is sure of its keys, and so blames the card also when there are none
+		ParticipantPublicKeys noKeys = ParticipantPublicKeys.newBuilder().build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withUnknownIssuerKeyPolicy((issuerId, keyId, keys, now) -> issuerId == 10 && "10:20230213".equals(keyId) && keys == noKeys && now != null)
+				.build();
+
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> factory.create(exchanges));
+	}
+
+	@Test
 	public void testUnknownRootKeyIsRejectedByDefault() throws Exception {
 		// keys are loaded, but not the issuer key of the card
 		ParticipantMetadata eleven = EmulatedMts7CardIssuer.ec(11, "11:1").toParticipantMetadata();
