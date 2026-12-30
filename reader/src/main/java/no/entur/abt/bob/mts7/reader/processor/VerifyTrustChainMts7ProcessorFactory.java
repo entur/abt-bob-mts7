@@ -7,6 +7,7 @@ import java.util.concurrent.Executor;
 
 import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
 
+import no.entur.abt.bob.mts7.core.AbstractTrustChainBuilder;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
 import no.entur.abt.bob.mts7.core.RevokedCards;
@@ -65,17 +66,10 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	 * them with other factories.
 	 */
 
-	public static class Builder {
+	public static class Builder extends AbstractTrustChainBuilder<Builder> {
 
 		private ParticipantPublicKeys participantPublicKeys;
-		private RevokedCards revokedCards;
-		private Provider provider;
 		private boolean trustUnknownRootKeys;
-		private UnknownIssuerKeyPolicy unknownIssuerKeyPolicy = UnknownIssuerKeyPolicy.blameCardIfKeysLoaded();
-		private IccPublicKeyFactory iccPublicKeyFactory;
-		private Mts7CardEnricher enricher;
-		private CBORMapper cborMapper;
-		private ThumbprintFactory thumbprintFactory;
 		private Executor executor;
 
 		private Builder() {
@@ -102,16 +96,6 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		}
 
 		/**
-		 * @param provider security provider (for signatures and digests) of the helpers which are not given, or null for the default
-		 * @return this builder
-		 */
-
-		public Builder withProvider(Provider provider) {
-			this.provider = provider;
-			return this;
-		}
-
-		/**
 		 * @param trustUnknownRootKeys whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key (by
 		 *                             default not)
 		 * @return this builder
@@ -122,64 +106,8 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 			return this;
 		}
 
-		/**
-		 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys, unless unknown root keys are trusted (by
-		 *                               default the card, unless no keys are loaded at all)
-		 * @return this builder
-		 */
-
-		public Builder withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
-			this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
-			return this;
-		}
-
-		/**
-		 * @param iccPublicKeyFactory factory for the public key of the card, which must be thread safe
-		 * @return this builder
-		 */
-
-		public Builder withIccPublicKeyFactory(IccPublicKeyFactory iccPublicKeyFactory) {
-			this.iccPublicKeyFactory = iccPublicKeyFactory;
-			return this;
-		}
-
-		/**
-		 * @param enricher card enricher, which must be thread safe
-		 * @return this builder
-		 */
-
-		public Builder withEnricher(Mts7CardEnricher enricher) {
-			this.enricher = enricher;
-			return this;
-		}
-
-		/**
-		 * @param cborMapper CBOR mapper, which must be thread safe
-		 * @return this builder
-		 */
-
-		public Builder withCborMapper(CBORMapper cborMapper) {
-			this.cborMapper = cborMapper;
-			return this;
-		}
-
-		/**
-		 * @param thumbprintFactory thumbprint factory, which must be thread safe
-		 * @return this builder
-		 */
-
-		public Builder withThumbprintFactory(ThumbprintFactory thumbprintFactory) {
-			this.thumbprintFactory = thumbprintFactory;
-			return this;
-		}
-
-		/**
-		 * @param revokedCards the cards which are revoked, and so rejected; by default no card is
-		 * @return this builder
-		 */
-
-		public Builder withRevokedCards(RevokedCards revokedCards) {
-			this.revokedCards = revokedCards;
+		@Override
+		protected Builder self() {
 			return this;
 		}
 
@@ -197,9 +125,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 				throw new IllegalStateException("Expected an executor");
 			}
 			return new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy,
-					iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider), enricher != null ? enricher : new Mts7CardEnricher(),
-					cborMapper != null ? cborMapper : new CBORMapper(), thumbprintFactory != null ? thumbprintFactory : new ThumbprintFactory(provider), executor,
-					revokedCards);
+					iccPublicKeyFactoryOrDefault(), enricherOrDefault(), cborMapperOrDefault(), thumbprintFactoryOrDefault(), executor, revokedCards);
 		}
 	}
 
