@@ -292,14 +292,19 @@ public class VerifyMts7CardFactoryTest {
 		OutdatedIssuerKeysException e = assertThrows(OutdatedIssuerKeysException.class, () -> factory.create(exchanges));
 		assertEquals(10, e.getIssuerId());
 		assertEquals("10:20230213", e.getKeyId());
+	}
 
-		// unless the policy says that the keys are complete
-		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
-				.withParticipantPublicKeys(ParticipantPublicKeys.newBuilder().build())
-				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+	@Test
+	public void testPolicyIsAskedAlsoWithoutAnyKeys() throws Exception {
+		// a policy of an application which is sure of its keys, and so blames the card also when there are none
+		ParticipantPublicKeys noKeys = ParticipantPublicKeys.newBuilder().build();
+		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
+				.withParticipantPublicKeys(noKeys)
+				.withUnknownIssuerKeyPolicy((issuerId, keyId, keys, now) -> issuerId == 10 && "10:20230213".equals(keyId) && keys == noKeys && now != null)
 				.build();
-		Mts7ApduExchanges otherExchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
-		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(otherExchanges));
+
+		Mts7ApduExchanges exchanges = EmulatedMts7Card.newBuilder(issuer).build().read();
+		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> factory.create(exchanges));
 	}
 
 	@Test

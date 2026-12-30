@@ -416,20 +416,16 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 		// without a time, the keys do not say how fresh they are
 		update(supplier, Arrays.asList(participant(11, "Eleven", elevenKey)));
-		assertNull(supplier.getParticipantPublicKeys().getLoadedFromSourceAt());
 		assertNull(supplier.getParticipantPublicKeys().getConfirmedUpToDateAt());
 
 		update(supplier, Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)), loaded);
 		ParticipantPublicKeys keys = supplier.getParticipantPublicKeys();
-		assertEquals(loaded, keys.getLoadedFromSourceAt());
-		assertNull(keys.getCheckedUpToDateAt());
 		assertEquals(loaded, keys.getConfirmedUpToDateAt());
 
 		// the same set again: the keys in use are kept, and are still up to date
 		update(supplier, Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)), loaded.plusSeconds(60));
 		assertSame(keys, supplier.getParticipantPublicKeys());
-		assertEquals(loaded, keys.getLoadedFromSourceAt());
-		assertEquals(loaded.plusSeconds(60), keys.getCheckedUpToDateAt());
+		assertEquals(loaded.plusSeconds(60), keys.getConfirmedUpToDateAt());
 
 		// the same set again without a time does not confirm anything
 		update(supplier, Arrays.asList(participant(11, "Eleven", elevenKey), participant(12, "Twelve", twelveKey)));
