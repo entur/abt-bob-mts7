@@ -189,7 +189,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		}
 
 		/**
-		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier; by default no card is
+		 * @param revokedCards the cards which are revoked, and so rejected by the factories of this supplier, or {@linkplain RevokedCards#notChecked()}
 		 * @return this builder
 		 */
 
@@ -241,6 +241,7 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 		/**
 		 * @return the supplier, without a set (so it verifies no card until a set is loaded, which is a problem with the verifier)
 		 * @throws IllegalArgumentException if a limit is out of range
+		 * @throws IllegalStateException    if no revoked cards were given
 		 */
 
 		public UpdatableVerifyMts7CardFactorySupplier build() {
@@ -253,6 +254,9 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 			}
 			if (minimumParticipants < 1) {
 				throw new IllegalArgumentException("The minimum number of participants must be at least 1, not " + minimumParticipants);
+			}
+			if (revokedCards == null) {
+				throw new IllegalStateException("Expected the revoked cards, or RevokedCards.notChecked()");
 			}
 			return new UpdatableVerifyMts7CardFactorySupplier(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants,
 					unknownIssuerKeyPolicy, stopWhenExpired, revokedCards, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory);
@@ -281,30 +285,20 @@ public class UpdatableVerifyMts7CardFactorySupplier implements VerifyMts7CardFac
 	/**
 	 * Constructor, with the default limits (see {@linkplain #newBuilder()} for others).
 	 *
-	 * @param provider security provider (for signatures), or null for the default
+	 * @param provider     security provider (for signatures), or null for the default
+	 * @param revokedCards the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 */
 
-	public UpdatableVerifyMts7CardFactorySupplier(Provider provider) {
+	public UpdatableVerifyMts7CardFactorySupplier(Provider provider, RevokedCards revokedCards) {
 		this(provider, DEFAULT_MINIMUM_VALID_KEYS, DEFAULT_MAXIMUM_INVALID_KEYS, DEFAULT_MINIMUM_PARTICIPANTS, Collections.<Long>emptySet(),
-				UnknownIssuerKeyPolicy.blameCardIfKeysLoaded());
-	}
-
-	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
-			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy) {
-		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, null);
-	}
-
-	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
-			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, RevokedCards revokedCards) {
-		this(provider, minimumValidKeys, maximumInvalidKeys, minimumParticipants, requiredParticipants, unknownIssuerKeyPolicy, false, revokedCards, null, null,
-				null, null);
+				UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), false, revokedCards, null, null, null, null);
 	}
 
 	protected UpdatableVerifyMts7CardFactorySupplier(Provider provider, int minimumValidKeys, int maximumInvalidKeys, int minimumParticipants,
 			Set<Long> requiredParticipants, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, boolean stopWhenExpired, RevokedCards revokedCards,
 			IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
 		this.stopWhenExpired = stopWhenExpired;
-		this.revokedCards = revokedCards;
+		this.revokedCards = Objects.requireNonNull(revokedCards, "Expected the revoked cards, or RevokedCards.notChecked()");
 		this.unknownIssuerKeyPolicy = Objects.requireNonNull(unknownIssuerKeyPolicy, "unknownIssuerKeyPolicy");
 		this.provider = provider;
 		this.minimumValidKeys = minimumValidKeys;

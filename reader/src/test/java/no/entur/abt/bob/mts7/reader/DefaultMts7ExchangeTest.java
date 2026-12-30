@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
 
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
@@ -36,6 +37,7 @@ public class DefaultMts7ExchangeTest {
 		VerifyTrustChainMts7ProcessorFactory processorFactory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(Runnable::run)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Processor processor = processorFactory.create();

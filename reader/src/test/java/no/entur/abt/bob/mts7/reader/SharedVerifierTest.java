@@ -17,6 +17,7 @@ import no.entur.abt.bob.mts7.api.exception.InvalidCardMts7Exception;
 import no.entur.abt.bob.mts7.api.exception.ReaderMts7Exception;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
 import no.entur.abt.bob.mts7.core.Mts7CardVerifier;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
@@ -55,6 +56,7 @@ public class SharedVerifierTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		Mts7Processor processor = new VerifyTrustChainMts7Processor(factory.getVerifier(), executor);
 
@@ -66,7 +68,7 @@ public class SharedVerifierTest {
 	@Test
 	public void testProcessorWithTheVerifierOfACardFactoryWhichVerifiesTheKeyPairOnly() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 		Mts7Processor processor = new VerifyKeyPairMts7Processor(factory.getVerifier(), executor);
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(processor, card).waitForVerify(0);
@@ -79,7 +81,7 @@ public class SharedVerifierTest {
 	@Test
 	public void testProcessorOfTheTrustChainWithAVerifierOfTheKeyPairOnly() throws Exception {
 		// not by mistake: the processor would say that it verifies the trust chain, and not do it
-		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory().getVerifier();
+		Mts7CardVerifier verifier = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).getVerifier();
 
 		assertThrows(IllegalArgumentException.class, () -> new VerifyTrustChainMts7Processor(verifier, executor));
 	}
@@ -88,6 +90,7 @@ public class SharedVerifierTest {
 	public void testProcessorOfTheKeyPairOnlyWithAVerifierOfTheTrustChain() throws Exception {
 		Mts7CardVerifier verifier = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build()
 				.getVerifier();
 
@@ -99,7 +102,7 @@ public class SharedVerifierTest {
 		// a subclass which has its own way with the application-related data is still asked
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		AtomicInteger enriched = new AtomicInteger();
-		Mts7Processor processor = new VerifyKeyPairMts7Processor(new VerifyKeyPairMts7CardFactory().getVerifier(), executor) {
+		Mts7Processor processor = new VerifyKeyPairMts7Processor(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).getVerifier(), executor) {
 
 			@Override
 			protected boolean enrich(Mts7CardEnricher enricher) throws InterruptedException, InvalidCardMts7Exception, ReaderMts7Exception {

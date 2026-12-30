@@ -21,6 +21,7 @@ import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.exception.UnableToConstructIssuerKeyException;
@@ -360,6 +361,7 @@ public class Mts7Warmup implements Runnable {
 					.withEnricher(helpers.enricher)
 					.withCborMapper(helpers.cborMapper)
 					.withThumbprintFactory(helpers.thumbprintFactory)
+					.withRevokedCards(RevokedCards.notChecked())
 					.build();
 		} catch (NoSuchAlgorithmException e) {
 			// not thrown, as the thumbprint factory is given

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -49,7 +50,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.endless(3))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
 				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
@@ -78,7 +79,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(3))
 				.build();
 		int parts = (card.getResources().getMobileTicketBundle().length + 2) / 3;
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		Mts7ApduExchanges exchanges = new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
 
@@ -107,7 +108,7 @@ public class GetResponseLimitTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.inParts(partLength))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		assertEquals(5, new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null).getExchanges().size());
 	}

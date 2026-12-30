@@ -61,8 +61,8 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	}
 
 	/**
-	 * Builds a factory. The issuer keys and the executor are required. The helpers which are not given are created with the provider; give them to share
-	 * them with other factories.
+	 * Builds a factory. The issuer keys, the revoked cards and the executor are required. The helpers which are not given are
+	 * created with the provider; give them to share them with other factories.
 	 */
 
 	public static class Builder {
@@ -174,7 +174,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		}
 
 		/**
-		 * @param revokedCards the cards which are revoked, and so rejected; by default no card is
+		 * @param revokedCards the cards which are revoked, and so rejected, or {@linkplain RevokedCards#notChecked()}
 		 * @return this builder
 		 */
 
@@ -186,7 +186,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 		/**
 		 * @return the factory
 		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-		 * @throws IllegalStateException    if no issuer keys or no executor were given
+		 * @throws IllegalStateException    if no issuer keys, no revoked cards or no executor were given
 		 */
 
 		public VerifyTrustChainMts7ProcessorFactory build() throws NoSuchAlgorithmException {
@@ -195,6 +195,9 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 			}
 			if (executor == null) {
 				throw new IllegalStateException("Expected an executor");
+			}
+			if (revokedCards == null) {
+				throw new IllegalStateException("Expected the revoked cards, or RevokedCards.notChecked()");
 			}
 			return new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy,
 					iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider), enricher != null ? enricher : new Mts7CardEnricher(),
@@ -208,11 +211,13 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	 *
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
 	 * @param executor              executor for the processors
+	 * @param revokedCards          the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Executor executor) throws NoSuchAlgorithmException {
-		this(participantPublicKeys, null, executor);
+	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Executor executor, RevokedCards revokedCards)
+			throws NoSuchAlgorithmException {
+		this(participantPublicKeys, null, executor, revokedCards);
 	}
 
 	/**
@@ -221,13 +226,14 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
 	 * @param provider              security provider (for signatures and digests), or null for the default
 	 * @param executor              executor for the processors
+	 * @param revokedCards          the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
-	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, Executor executor)
+	public VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, Executor executor, RevokedCards revokedCards)
 			throws NoSuchAlgorithmException {
 		this(participantPublicKeys, false, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), new IccPublicKeyFactory(provider), new Mts7CardEnricher(),
-				new CBORMapper(), new ThumbprintFactory(provider), executor);
+				new CBORMapper(), new ThumbprintFactory(provider), executor, revokedCards);
 	}
 
 	/**
@@ -241,26 +247,7 @@ public class VerifyTrustChainMts7ProcessorFactory implements Mts7ProcessorFactor
 	 * @param cborMapper             CBOR mapper
 	 * @param thumbprintFactory      thumbprint factory
 	 * @param executor               executor for the processors
-	 */
-
-	protected VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,
-			UnknownIssuerKeyPolicy unknownIssuerKeyPolicy, IccPublicKeyFactory factory, Mts7CardEnricher enricher, CBORMapper cborMapper,
-			ThumbprintFactory thumbprintFactory, Executor executor) {
-		this(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, factory, enricher, cborMapper, thumbprintFactory, executor, null);
-	}
-
-	/**
-	 * Constructor for the builder and for subclasses, as the one above, and with the cards which are revoked.
-	 *
-	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
-	 * @param trustUnknownRootKeys   whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
-	 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys (unless trustUnknownRootKeys)
-	 * @param factory                factory for the public key of the card
-	 * @param enricher               card enricher
-	 * @param cborMapper             CBOR mapper
-	 * @param thumbprintFactory      thumbprint factory
-	 * @param executor               executor for the processors
-	 * @param revokedCards           the cards which are revoked, or null if no card is
+	 * @param revokedCards           the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 */
 
 	protected VerifyTrustChainMts7ProcessorFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys,

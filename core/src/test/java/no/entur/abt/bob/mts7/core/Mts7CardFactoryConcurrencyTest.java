@@ -92,14 +92,14 @@ public class Mts7CardFactoryConcurrencyTest {
 
 	@Test
 	public void testVerifyMts7CardFactory() throws Exception {
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys);
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(participantPublicKeys, RevokedCards.notChecked());
 
 		assertSharedFactory(factory::create, true);
 	}
 
 	@Test
 	public void testVerifyKeyPairMts7CardFactory() throws Exception {
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		assertSharedFactory(factory::create, false);
 	}

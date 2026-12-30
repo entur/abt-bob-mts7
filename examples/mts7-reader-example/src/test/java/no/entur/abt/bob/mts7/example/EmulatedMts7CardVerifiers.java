@@ -6,6 +6,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
 import no.entur.abt.bob.mts7.core.pki.ParticipantPublicKeys;
 import no.entur.abt.bob.mts7.reader.InFlightMts7Card;
@@ -61,7 +62,7 @@ public class EmulatedMts7CardVerifiers implements Mts7CardVerifiers, AutoCloseab
 
 	@Override
 	public Mts7Card verifyOnBackend(EmulatedMts7Card card) throws Exception {
-		return new VerifyMts7CardFactory(keys).create(card.read());
+		return new VerifyMts7CardFactory(keys, RevokedCards.notChecked()).create(card.read());
 	}
 
 	/**
@@ -75,7 +76,8 @@ public class EmulatedMts7CardVerifiers implements Mts7CardVerifiers, AutoCloseab
 
 	@Override
 	public Mts7Card verifyOnDevice(EmulatedMts7Card card) throws Exception {
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor), new SecureRandom());
+		InFlightMts7CardFactory factory =
+				new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(keys, executor, RevokedCards.notChecked()), new SecureRandom());
 		try {
 			InFlightMts7Card inFlight = factory.create(card, null);
 			try {

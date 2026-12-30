@@ -49,6 +49,7 @@ import no.entur.abt.bob.mts7.core.DefaultVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.LenientMts7CardFactory;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.UnknownIssuerKeyPolicy;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
@@ -215,7 +216,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		assertIssuerKeyKnown(signedKeys, payloads);
 
-		assertVerified("backend, signed root keys", new VerifyMts7CardFactory(signedKeys).create(payloads), true);
+		assertVerified("backend, signed root keys", new VerifyMts7CardFactory(signedKeys, RevokedCards.notChecked()).create(payloads), true);
 	}
 
 	@Test
@@ -223,7 +224,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		assertIssuerKeyKnown(unsignedKeys, payloads);
 
-		assertVerified("backend, unsigned root keys", new VerifyMts7CardFactory(unsignedKeys).create(payloads), true);
+		assertVerified("backend, unsigned root keys", new VerifyMts7CardFactory(unsignedKeys, RevokedCards.notChecked()).create(payloads), true);
 	}
 
 	@Test
@@ -233,9 +234,10 @@ public class CardReadingFullSuiteIntegrationTest {
 		VerifyMts7CardFactory trusting = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(noKeys)
 				.withTrustUnknownRootKeys(true)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
-		assertVerified("backend, key pair only", new VerifyKeyPairMts7CardFactory().create(payloads), false);
+		assertVerified("backend, key pair only", new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(payloads), false);
 		assertVerified("backend, trusting unknown root keys", trusting.create(payloads), false);
 	}
 
@@ -245,7 +247,8 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		IssuerSignatureProtectedHeader header = header(payloads);
 
-		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class, () -> new VerifyMts7CardFactory(noKeys).create(payloads));
+		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class,
+				() -> new VerifyMts7CardFactory(noKeys, RevokedCards.notChecked()).create(payloads));
 		assertEquals(Long.parseLong(header.getIid()), keys.getIssuerId());
 		assertEquals(header.getKid(), keys.getKeyId());
 
@@ -253,6 +256,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		VerifyMts7CardFactory sure = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(noKeys)
 				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> sure.create(payloads));
 	}
@@ -265,13 +269,14 @@ public class CardReadingFullSuiteIntegrationTest {
 		ParticipantPublicKeys keysOfOthers = keysOfOthers(header);
 
 		UnknownIssuerKeyInvalidCardMts7Exception card = assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> new VerifyMts7CardFactory(keysOfOthers).create(payloads));
+				() -> new VerifyMts7CardFactory(keysOfOthers, RevokedCards.notChecked()).create(payloads));
 		assertEquals(Long.parseLong(header.getIid()), card.getIssuerId());
 		assertEquals(header.getKid(), card.getKeyId());
 
 		VerifyMts7CardFactory unsure = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keysOfOthers)
 				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		OutdatedIssuerKeysException keys = assertThrows(OutdatedIssuerKeysException.class, () -> unsure.create(payloads));
 		assertEquals(header.getKid(), keys.getKeyId());
@@ -283,7 +288,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		ParticipantPublicKeys otherKeys = otherKeys(header(payloads));
 
-		assertThrows(TrustChainInvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(otherKeys).create(payloads));
+		assertThrows(TrustChainInvalidCardMts7Exception.class, () -> new VerifyMts7CardFactory(otherKeys, RevokedCards.notChecked()).create(payloads));
 	}
 
 	@Test
@@ -292,7 +297,7 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		ParticipantPublicKeys unusableKeys = unusableKeys(header(payloads));
 
-		assertThrows(UnableToConstructIssuerKeyException.class, () -> new VerifyMts7CardFactory(unusableKeys).create(payloads));
+		assertThrows(UnableToConstructIssuerKeyException.class, () -> new VerifyMts7CardFactory(unusableKeys, RevokedCards.notChecked()).create(payloads));
 	}
 
 	@Test
@@ -313,13 +318,15 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 
 		// before the first participant metadata set is loaded, no card can be verified, which is the problem of the verifier
-		UpdatableVerifyMts7CardFactorySupplier updatable = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier updatable = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		assertThrows(OutdatedIssuerKeysException.class, () -> updatable.getVerifyMts7CardFactory().create(payloads));
 
 		updatable.update(new VerifiedParticipantMetadata(signedParticipants, null, Collections.emptyList()), null);
 		assertVerified("backend, updatable supplier", updatable.getVerifyMts7CardFactory().create(payloads), true);
 
-		DefaultVerifyMts7CardFactorySupplier fixed = new DefaultVerifyMts7CardFactorySupplier(new VerifyMts7CardFactory(signedKeys));
+		DefaultVerifyMts7CardFactorySupplier fixed = new DefaultVerifyMts7CardFactorySupplier(new VerifyMts7CardFactory(signedKeys, RevokedCards.notChecked()));
 		assertVerified("backend, default supplier", fixed.getVerifyMts7CardFactory().create(payloads), true);
 	}
 
@@ -327,8 +334,10 @@ public class CardReadingFullSuiteIntegrationTest {
 
 	@Test
 	public void deviceWithRootKeys() throws Exception {
-		assertVerified("device, signed root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor), false), true);
-		assertVerified("device, unsigned root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(unsignedKeys, executor), false), true);
+		assertVerified("device, signed root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor, RevokedCards.notChecked()),
+				false), true);
+		assertVerified("device, unsigned root keys", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(unsignedKeys, executor, RevokedCards.notChecked()),
+				false), true);
 	}
 
 	@Test
@@ -337,22 +346,25 @@ public class CardReadingFullSuiteIntegrationTest {
 				.withParticipantPublicKeys(noKeys)
 				.withExecutor(executor)
 				.withTrustUnknownRootKeys(true)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
-		assertVerified("device, key pair only", readOnDevice(new VerifyKeyPairMts7ProcessorFactory(executor), false), false);
+		assertVerified("device, key pair only", readOnDevice(new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()), false), false);
 		assertVerified("device, trusting unknown root keys", readOnDevice(trusting, false), false);
 	}
 
 	@Test
 	public void deviceWithUnknownRootKey() throws Exception {
 		// no root keys are loaded at all: a problem with the verifier, which is the cause
-		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, executor), false));
+		ExecutionException e = assertThrows(ExecutionException.class,
+				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(noKeys, executor, RevokedCards.notChecked()), false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
 
 		VerifyTrustChainMts7ProcessorFactory sure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(noKeys)
 				.withExecutor(executor)
 				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameCard())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class, () -> readOnDevice(sure, false));
 	}
@@ -362,12 +374,13 @@ public class CardReadingFullSuiteIntegrationTest {
 		ParticipantPublicKeys keysOfOthers = keysOfOthers(header(read(card -> readAll(card, null))));
 
 		assertThrows(UnknownIssuerKeyInvalidCardMts7Exception.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, executor), false));
+				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(keysOfOthers, executor, RevokedCards.notChecked()), false));
 
 		VerifyTrustChainMts7ProcessorFactory unsure = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keysOfOthers)
 				.withExecutor(executor)
 				.withUnknownIssuerKeyPolicy(UnknownIssuerKeyPolicy.blameKeys())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		ExecutionException e = assertThrows(ExecutionException.class, () -> readOnDevice(unsure, false));
 		assertInstanceOf(OutdatedIssuerKeysException.class, e.getCause());
@@ -377,7 +390,8 @@ public class CardReadingFullSuiteIntegrationTest {
 	public void deviceWithAnotherRootKey() throws Exception {
 		ParticipantPublicKeys otherKeys = otherKeys(header(read(card -> readAll(card, null))));
 
-		assertThrows(TrustChainInvalidCardMts7Exception.class, () -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(otherKeys, executor), false));
+		assertThrows(TrustChainInvalidCardMts7Exception.class,
+				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(otherKeys, executor, RevokedCards.notChecked()), false));
 	}
 
 	@Test
@@ -385,20 +399,22 @@ public class CardReadingFullSuiteIntegrationTest {
 		ParticipantPublicKeys unusableKeys = unusableKeys(header(read(card -> readAll(card, null))));
 
 		ExecutionException e = assertThrows(ExecutionException.class,
-				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(unusableKeys, executor), false));
+				() -> readOnDevice(new VerifyTrustChainMts7ProcessorFactory(unusableKeys, executor, RevokedCards.notChecked()), false));
 		assertInstanceOf(UnableToConstructIssuerKeyException.class, e.getCause());
 	}
 
 	@Test
 	public void deviceAndBackendAgree() throws Exception {
 		// what the device read is sent to the backend, which verifies it again
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor));
+		InFlightMts7CardFactory factory =
+				new InFlightMts7CardFactory(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor, RevokedCards.notChecked()));
 
 		read(card -> {
 			InFlightMts7Card inFlight = factory.create(card, null);
 			try {
 				Mts7Card onDevice = inFlight.getMts7Card(TIMEOUT);
-				Mts7Card inBackend = new VerifyMts7CardFactory(signedKeys).create(new Mts7ApduPayloadsFactory().createCard(inFlight.getMts7ApduExchanges()));
+				Mts7Card inBackend = new VerifyMts7CardFactory(signedKeys,
+						RevokedCards.notChecked()).create(new Mts7ApduPayloadsFactory().createCard(inFlight.getMts7ApduExchanges()));
 
 				assertVerified("device", onDevice, true);
 				assertVerified("backend, from the device", inBackend, true);
@@ -418,9 +434,10 @@ public class CardReadingFullSuiteIntegrationTest {
 	@Test
 	public void selectApplicationSentFirst() throws Exception {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, card.transceive(SELECT_BOB_COMMAND)));
-		assertVerified("backend, select sent first", new VerifyMts7CardFactory(signedKeys).create(payloads), true);
+		assertVerified("backend, select sent first", new VerifyMts7CardFactory(signedKeys, RevokedCards.notChecked()).create(payloads), true);
 
-		assertVerified("device, select sent first", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor), true), true);
+		assertVerified("device, select sent first", readOnDevice(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor, RevokedCards.notChecked()),
+				true), true);
 	}
 
 	// an application which reads the card itself, and gives a processor what it read
@@ -430,8 +447,8 @@ public class CardReadingFullSuiteIntegrationTest {
 		Mts7ApduPayloads payloads = read(card -> readAll(card, null));
 		byte[] challenge = payloads.getInternalAuthenticateInput();
 
-		for (Mts7ProcessorFactory factory : Arrays.asList(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor),
-				new VerifyKeyPairMts7ProcessorFactory(executor))) {
+		for (Mts7ProcessorFactory factory : Arrays.asList(new VerifyTrustChainMts7ProcessorFactory(signedKeys, executor, RevokedCards.notChecked()),
+				new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()))) {
 			String name = factory.getClass().getSimpleName();
 
 			assertVerified("processor, " + name, process(factory, payloads, challenge), factory instanceof VerifyTrustChainMts7ProcessorFactory);

@@ -35,6 +35,7 @@ import no.entur.abt.bob.mts7.api.apdu.CommandAPDU;
 import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7CardEnricher;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.exception.MissingCardCommandsException;
 import no.entur.abt.bob.mts7.core.pki.IccPublicKeyFactory;
 import no.entur.abt.bob.mts7.core.pki.ThumbprintFactory;
@@ -81,7 +82,8 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	}
 
 	private List<Mts7ProcessorFactory> processorFactories() throws Exception {
-		return Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(executor), new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor));
+		return Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, executor, RevokedCards.notChecked()));
 	}
 
 	/**
@@ -304,12 +306,14 @@ public class ProcessorLifecycleTest extends AbstractTest {
 		CBORMapper cborMapper = new CBORMapper();
 		ThumbprintFactory thumbprintFactory = new ThumbprintFactory(null);
 
-		return Arrays.<Mts7Processor>asList(new VerifyKeyPairMts7Processor(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, executor) {
+		return Arrays.<Mts7Processor>asList(new VerifyKeyPairMts7Processor(iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, executor,
+				RevokedCards.notChecked()) {
 			@Override
 			protected long getMaxLifetimeMillis() {
 				return 300;
 			}
-		}, new VerifyTrustChainMts7Processor(participantPublicKeys, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, executor) {
+		}, new VerifyTrustChainMts7Processor(participantPublicKeys, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, executor,
+				RevokedCards.notChecked()) {
 			@Override
 			protected long getMaxLifetimeMillis() {
 				return 300;
@@ -343,8 +347,8 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	public void testCloseBeforeTheExecutorRunsTheProcessorStillVerifies() throws Exception {
 		// an executor which has not got to the processor when it is closed
 		List<Runnable> queued = new ArrayList<>();
-		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
-				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add, RevokedCards.notChecked()),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add, RevokedCards.notChecked()))) {
 			String name = processorFactory.getClass().getSimpleName();
 			queued.clear();
 
@@ -370,8 +374,8 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	public void testWaitWithTimeoutDoesNotRunTheProcessor() throws Exception {
 		// an executor which has not got to the processor when it is closed. A wait with a timeout only waits, so that the processing cannot make it longer
 		List<Runnable> queued = new ArrayList<>();
-		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
-				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add, RevokedCards.notChecked()),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add, RevokedCards.notChecked()))) {
 			String name = processorFactory.getClass().getSimpleName();
 			queued.clear();
 
@@ -396,8 +400,8 @@ public class ProcessorLifecycleTest extends AbstractTest {
 	public void testCloseWakesThreadWhichWaitsWithoutTimeout() throws Exception {
 		// a thread which began to wait before the processor was closed, and the executor has not got to the processor. Once it is closed, the thread runs it
 		List<Runnable> queued = new ArrayList<>();
-		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add),
-				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add))) {
+		for (Mts7ProcessorFactory processorFactory : Arrays.asList(new VerifyKeyPairMts7ProcessorFactory(queued::add, RevokedCards.notChecked()),
+				new VerifyTrustChainMts7ProcessorFactory(participantPublicKeys, queued::add, RevokedCards.notChecked()))) {
 			String name = processorFactory.getClass().getSimpleName();
 			queued.clear();
 
@@ -456,7 +460,7 @@ public class ProcessorLifecycleTest extends AbstractTest {
 			processor.close();
 			assertThrows(MissingCardCommandsException.class, () -> processor.waitForVerify(0));
 			throw new RejectedExecutionException("late rejection");
-		});
+		}, RevokedCards.notChecked());
 
 		Mts7Processor processor = processorFactory.create();
 		ref.set(processor);

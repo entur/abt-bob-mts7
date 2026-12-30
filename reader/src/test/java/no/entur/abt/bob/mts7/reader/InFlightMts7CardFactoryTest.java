@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7Card;
 import no.entur.abt.bob.mts7.emulator.EmulatedMts7CardIssuer;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -71,7 +72,7 @@ public class InFlightMts7CardFactoryTest extends AbstractExecutorTest {
 		// the challenge is all zeroes
 		Random random = MockRandomFactory.newInstance(new byte[32]);
 
-		this.processorFactory = new VerifyKeyPairMts7ProcessorFactory(executor);
+		this.processorFactory = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked());
 		this.factory = new InFlightMts7CardFactory(processorFactory, random);
 	}
 

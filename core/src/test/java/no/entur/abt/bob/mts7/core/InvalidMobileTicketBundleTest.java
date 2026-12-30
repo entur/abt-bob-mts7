@@ -56,7 +56,7 @@ public class InvalidMobileTicketBundleTest {
 
 	@TestFactory
 	public Stream<DynamicTest> testTrustChain() throws Exception {
-		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuers);
+		VerifyMts7CardFactory factory = new VerifyMts7CardFactory(issuers, RevokedCards.notChecked());
 
 		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			// what a reader which read the card of the case would have recorded
@@ -75,7 +75,7 @@ public class InvalidMobileTicketBundleTest {
 
 	@TestFactory
 	public Stream<DynamicTest> testKeyPair() throws Exception {
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		return bundles.cases.stream().map(c -> DynamicTest.dynamicTest(c.name, () -> {
 			Mts7ApduExchanges exchanges = bundles.exchanges(c);
@@ -119,9 +119,10 @@ public class InvalidMobileTicketBundleTest {
 		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(issuers)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
-				thumbprintFactory);
+				thumbprintFactory, RevokedCards.notChecked());
 
 		assertThrows(UnableToConstructThumbprintKeyException.class, () -> trustChain.create(exchanges));
 		assertThrows(UnableToConstructThumbprintKeyException.class, () -> keyPair.create(exchanges));
@@ -137,9 +138,10 @@ public class InvalidMobileTicketBundleTest {
 		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(issuers)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
-				thumbprintFactory);
+				thumbprintFactory, RevokedCards.notChecked());
 
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> trustChain.create(exchanges));
 		assertThrows(NonCompliantIccKeyInvalidCardMts7Exception.class, () -> keyPair.create(exchanges));
@@ -154,9 +156,10 @@ public class InvalidMobileTicketBundleTest {
 		VerifyMts7CardFactory trustChain = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(issuers)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		VerifyKeyPairMts7CardFactory keyPair = new VerifyKeyPairMts7CardFactory(new IccPublicKeyFactory(), new Mts7CardEnricher(), new CBORMapper(),
-				thumbprintFactory);
+				thumbprintFactory, RevokedCards.notChecked());
 
 		assertThrows(InvalidCardMts7Exception.class, () -> trustChain.create(exchanges));
 		assertThrows(InvalidCardMts7Exception.class, () -> keyPair.create(exchanges));

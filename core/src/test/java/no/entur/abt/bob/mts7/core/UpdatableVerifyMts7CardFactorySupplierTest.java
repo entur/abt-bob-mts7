@@ -47,7 +47,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testUnknownRootKeysAreNeverTrusted() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 
 		assertFalse(supplier.getVerifyMts7CardFactory().isTrustUnknownRootKeys());
 		assertEquals(Collections.emptySet(), supplier.getParticipantPublicKeys().getParticipantIds());
@@ -60,7 +60,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testKeysWhichAreNoLongerInTheSetAreRemoved() throws Exception {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
 		ECKey elevenKey = key("eleven:1");
 
@@ -76,7 +76,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		// a key for tickets only (bob_sc), which is not for the certificate of a card
 		MtbJwkPublic ticketKey = mtbKey(key("ten:1")).bobSc(MtbJwkPublic.BobScEnum.TICKET);
 		MtbJwkPublic cardKey = mtbKey(key("ten:2")).bobSc(MtbJwkPublic.BobScEnum.ID);
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 
 		update(supplier, Arrays.asList(participant(10, "Ten", ticketKey, cardKey)));
 
@@ -88,7 +88,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	public void testKeyWhichGetsASignatureConstraintIsUpdated() throws Exception {
 		// the same key, which the issuer then says is for tickets only
 		ECKey key = key("ten:1");
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(10, "Ten", mtbKey(key))));
 		assertFalse(supplier.getParticipantPublicKeys().getIssuerPublicKey(10, "ten:1").isTicketsOnly());
 
@@ -101,7 +101,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	public void testNullParticipantIsSkipped() throws Exception {
 		// as when the issuer keys are built: the rest of the set is used
 		ECKey key = key("ten:1");
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 
 		update(supplier, Arrays.asList((ParticipantMetadata) null, participant(10, "Ten", key)));
 
@@ -112,7 +112,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	@Test
 	public void testSetWithANullParticipantOnlyIsRefusedAndTheKeysInUseAreKept() {
 		// a set without keys, as documented, rather than a set which could not be read
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
 
@@ -124,7 +124,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testSetWithoutKeysIsRefusedAndTheKeysInUseAreKept() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
 
@@ -138,7 +138,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 	@Test
 	public void testSetOfKeysWhichCannotBeUsedIsRefused() {
 		// garbage does not count as keys
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
 
@@ -151,7 +151,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testAFewKeysWhichCannotBeUsedDoNotStopTheUpdate() throws Exception {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		ECKey elevenKey = key("eleven:1");
 
 		update(supplier, Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), mtbKey(elevenKey))));
@@ -165,6 +165,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
 				.withMinimumValidKeys(2)
 				.withMaximumInvalidKeys(0)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1")))));
@@ -176,7 +177,10 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testTooManyInvalidKeysIsRefused() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(1).build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withMaximumInvalidKeys(1)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
 
@@ -192,7 +196,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testKeysAreCreatedWhenTheSetIsLoaded() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		update(supplier, Arrays.asList(participant(11, "Eleven", invalidKey("11:0"), mtbKey(key("eleven:1")))));
 
 		// already created: the key which cannot be used is known
@@ -203,7 +207,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testUnchangedSetKeepsFactory() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		ECKey tenKey = key("ten:1");
 		update(supplier, Arrays.asList(participant(10, "Ten", tenKey)));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
@@ -219,7 +223,10 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testTooFewParticipantsIsRefused() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumParticipants(2).build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withMinimumParticipants(2)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 
 		// a participant whose keys cannot be used does not count
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
@@ -235,6 +242,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
 				.withRequiredParticipant(10)
 				.withRequiredParticipants(Arrays.asList(11L))
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1")), participant(11, "Eleven", key("eleven:1"))));
 		VerifyMts7CardFactory factory = supplier.getVerifyMts7CardFactory();
@@ -254,7 +262,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testSetWithALowerSerialIsRefused() throws Exception {
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		List<ParticipantMetadata> before = Arrays.asList(participant(10, "Ten", key("ten:1"), key("ten:2")));
 		List<ParticipantMetadata> withdrawn = Arrays.asList(participant(10, "Ten", key("ten:2")));
 		Instant now = Instant.now();
@@ -276,7 +286,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testSetWithoutASerialDoesNotReplaceOneWithASerial() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		List<ParticipantMetadata> participants = Arrays.asList(participant(10, "Ten", key("ten:1")));
 		update(supplier, participants);
 		supplier.update(signed(participants, 1L, null), null);
@@ -289,7 +301,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testWhenASetWasLoadedDoesNotDecideWhetherItIsUsed() throws Exception {
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		Instant now = Instant.now();
 		List<ParticipantMetadata> participants = Arrays.asList(participant(10, "Ten", key("ten:1")));
 		update(supplier, participants, now);
@@ -306,7 +320,10 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		List<ParticipantMetadata> participants = Arrays.asList(issuer.toParticipantMetadata());
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withStopWhenExpired(true).build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withStopWhenExpired(true)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		Instant now = Instant.now();
 
 		supplier.update(signed(participants, 1L, now.plus(Duration.ofDays(1))), now);
@@ -333,7 +350,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(10, "10:1");
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
 		List<ParticipantMetadata> participants = Arrays.asList(issuer.toParticipantMetadata());
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 
 		supplier.update(signed(participants, 2L, Instant.now().minus(Duration.ofDays(30))), null);
 
@@ -364,23 +383,41 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testLimits() {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		assertEquals(UpdatableVerifyMts7CardFactorySupplier.DEFAULT_MINIMUM_VALID_KEYS, supplier.getMinimumValidKeys());
 		assertEquals(UpdatableVerifyMts7CardFactorySupplier.DEFAULT_MAXIMUM_INVALID_KEYS, supplier.getMaximumInvalidKeys());
 		assertEquals(UpdatableVerifyMts7CardFactorySupplier.DEFAULT_MINIMUM_PARTICIPANTS, supplier.getMinimumParticipants());
 		assertEquals(Collections.emptySet(), supplier.getRequiredParticipants());
 
 		// a minimum of zero valid keys would accept garbage
-		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumValidKeys(0).build());
-		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(-1).build());
-		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMinimumParticipants(0).build());
-		assertNotNull(UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(0).build());
+		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withMinimumValidKeys(0)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build());
+		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withMaximumInvalidKeys(-1)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build());
+		assertThrows(IllegalArgumentException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withMinimumParticipants(0)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build());
+		assertNotNull(UpdatableVerifyMts7CardFactorySupplier.newBuilder().withMaximumInvalidKeys(0).withRevokedCards(RevokedCards.notChecked()).build());
+	}
+
+	@Test
+	public void testRevokedCardsMustBeGiven() {
+		assertThrows(IllegalStateException.class, () -> UpdatableVerifyMts7CardFactorySupplier.newBuilder().build());
+		assertThrows(NullPointerException.class, () -> new UpdatableVerifyMts7CardFactorySupplier(null, null));
 	}
 
 	@Test
 	public void testUnknownIssuerKeyPolicy() throws Exception {
 		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameKeys();
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withUnknownIssuerKeyPolicy(policy)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 
 		assertSame(policy, supplier.getUnknownIssuerKeyPolicy());
 
@@ -389,7 +426,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		assertSame(policy, supplier.getVerifyMts7CardFactory().getUnknownIssuerKeyPolicy());
 
 		// by default the card, but not when there are no keys at all, as before a set has been loaded
-		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier defaults = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		assertTrue(defaults.getUnknownIssuerKeyPolicy()
 				.isCardToBlame(10, "10:1", ParticipantPublicKeys.newBuilder()
 						.withParticipant(participant(11, "Eleven", elevenKey))
@@ -408,7 +447,9 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		Instant loaded = Instant.parse("2026-11-27T12:00:00Z");
 		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
 		ECKey twelveKey = new ECKeyGenerator(Curve.P_256).keyID("12:1").generate();
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 
 		// nothing to confirm before a set has been loaded
 		supplier.confirmUpToDate(loaded);
@@ -451,7 +492,10 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 		Instant now = Instant.parse("2026-11-27T12:00:00Z");
 		Duration day = Duration.ofDays(1);
 		UnknownIssuerKeyPolicy policy = UnknownIssuerKeyPolicy.blameCardIfConfirmedWithin(day);
-		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder().withUnknownIssuerKeyPolicy(policy).build();
+		UpdatableVerifyMts7CardFactorySupplier supplier = UpdatableVerifyMts7CardFactorySupplier.newBuilder()
+				.withUnknownIssuerKeyPolicy(policy)
+				.withRevokedCards(RevokedCards.notChecked())
+				.build();
 		ECKey elevenKey = new ECKeyGenerator(Curve.P_256).keyID("11:1").generate();
 
 		// a set from a copy which was loaded from the source two days ago: a key which is not in it may be new
@@ -465,7 +509,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 
 	@Test
 	public void testHelpersAreReusedAcrossUpdates() throws Exception {
-		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null);
+		UpdatableVerifyMts7CardFactorySupplier supplier = new UpdatableVerifyMts7CardFactorySupplier(null, RevokedCards.notChecked());
 		VerifyMts7CardFactory initial = supplier.getVerifyMts7CardFactory();
 
 		update(supplier, Arrays.asList(participant(10, "Ten", key("ten:1"))));
@@ -485,6 +529,7 @@ public class UpdatableVerifyMts7CardFactorySupplierTest {
 				.withEnricher(enricher)
 				.withCborMapper(cborMapper)
 				.withThumbprintFactory(thumbprintFactory)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 		update(shared, Arrays.asList(participant(11, "Eleven", key("eleven:1"))));
 		VerifyMts7CardFactory sharedFactory = shared.getVerifyMts7CardFactory();

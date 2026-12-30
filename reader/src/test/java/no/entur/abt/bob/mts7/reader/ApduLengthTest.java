@@ -24,6 +24,7 @@ import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloads;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.reader.processor.Mts7Processor;
 import no.entur.abt.bob.mts7.reader.processor.VerifyKeyPairMts7ProcessorFactory;
@@ -132,7 +133,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	}
 
 	private Mts7ApduExchanges readWithProcessor(Mts7Exchange card, Random random) throws Exception {
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		try {
 			return new ProcessorMts7ApduExchangesFactory(random).create(card, processor, null);
 		} finally {
@@ -189,7 +190,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	private static void assertVerifiedPrivateKey(Mts7ApduExchanges exchanges) throws Exception {
 		Mts7ApduPayloads payloads = new Mts7ApduPayloadsFactory().createCard(exchanges);
 
-		assertThat(new VerifyKeyPairMts7CardFactory().create(payloads)).hasVerifiedKeyPair();
+		assertThat(new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(payloads)).hasVerifiedKeyPair();
 	}
 
 	@Test
@@ -250,7 +251,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withExtendedLength(false)
 				.withMaximumResponseLength(256)
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		Mts7ApduExchanges exchanges = new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
 		processor.close();
@@ -283,7 +284,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.wrongLength())
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
 				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
@@ -501,7 +502,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.statusWord(0x6A88))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		UnexpectedCardResponseException e = assertThrows(UnexpectedCardResponseException.class,
 				() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
@@ -525,7 +526,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges);
 		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -537,7 +538,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withParticipantId(10)
 				.withSelectApplication(select -> select.empty())
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		processor.start();
 
 		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
@@ -561,7 +562,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 		assertThat(card).hasReceivedCommand(1, GET_APPLICATION_RELATED_DATA_COMMAND);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges);
 		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -572,7 +573,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withParticipantId(10)
 				.withSelectApplication(select -> select.response(new byte[] { 0x6F, 0x03, (byte) 0x84, 0x01, 0x00, (byte) 0x90, 0x00 }))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		processor.start();
 
 		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
@@ -617,7 +618,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// select application, get next data and internal authenticate
 		assertThat(card).hasReceivedCommands(3);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges);
 		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -639,7 +640,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.withoutStatusWord())
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 		assertThrows(UnexpectedCardResponseException.class, () -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null));
 		processor.close();
@@ -666,7 +667,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	public void testSelectApplicationResponseFromThePlatformWithoutStatusWordIsCardProblemWithProcessor() throws Exception {
 		for (byte[] response : new byte[][] { {}, { (byte) 0x90 } }) {
 			EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-			Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+			Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 
 			UnableToSelectApplicationException e = assertThrows(UnableToSelectApplicationException.class,
 					() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, response));
@@ -693,7 +694,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// select application in three parts, get next data, and the signature in four
 		assertThat(card).hasReceivedCommands(8);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges);
 		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -705,7 +706,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.inParts(16))
 				.withInternalAuthenticate(authenticate -> authenticate.inParts(16))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		processor.start();
 
 		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
@@ -731,7 +732,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 		// select application in three parts, get next data, internal authenticate twice, and three more parts of the signature
 		assertThat(card).hasReceivedCommands(9);
 
-		Mts7Card verified = new VerifyKeyPairMts7CardFactory().create(exchanges);
+		Mts7Card verified = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(exchanges);
 		assertThat(verified).hasVerifiedKeyPair();
 		assertEquals(10, verified.getParticipantIdentifier());
 	}
@@ -743,7 +744,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.inParts(16))
 				.withInternalAuthenticate(authenticate -> authenticate.exactLe().inParts(16))
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		processor.start();
 
 		new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null);
@@ -777,7 +778,7 @@ public class ApduLengthTest extends AbstractExecutorTest {
 				.withSelectApplication(select -> select.empty())
 				.withGetApplicationRelatedData(data -> data.wrongLength())
 				.build();
-		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor).create();
+		Mts7Processor processor = new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()).create();
 		processor.start();
 
 		assertThatRead(() -> new ProcessorMts7ApduExchangesFactory(new SecureRandom()).create(card, processor, null))
@@ -799,7 +800,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	@Test
 	public void testCardWhichStopsRespondingIsToBlameForWhatWasRead() throws Exception {
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor), new SecureRandom());
+		InFlightMts7CardFactory factory =
+				new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()), new SecureRandom());
 
 		// one byte which is not a Mobile Ticket Bundle, and then the card stops responding at internal authenticate
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
@@ -814,7 +816,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 
 	@Test
 	public void testValidCardWhichStopsRespondingIsNotToBlame() throws Exception {
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor), new SecureRandom());
+		InFlightMts7CardFactory factory =
+				new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(executor, RevokedCards.notChecked()), new SecureRandom());
 
 		// a valid MTB, so nothing shows that the card is not valid
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
@@ -828,7 +831,8 @@ public class ApduLengthTest extends AbstractExecutorTest {
 	public void testCardWhichStopsRespondingIsToBlameAlsoBeforeTheProcessorRuns() throws Exception {
 		// an executor which has not got to the processor when the card stops responding
 		List<Runnable> queued = new ArrayList<>();
-		InFlightMts7CardFactory factory = new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(queued::add), new SecureRandom());
+		InFlightMts7CardFactory factory =
+				new InFlightMts7CardFactory(new VerifyKeyPairMts7ProcessorFactory(queued::add, RevokedCards.notChecked()), new SecureRandom());
 
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer)
 				.withGetMobileTicketBundle(mtb -> mtb.response(new byte[] { (byte) 0xA0, (byte) 0x90, 0x00 }))

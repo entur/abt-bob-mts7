@@ -71,8 +71,8 @@ public class VerifyMts7CardFactory {
 	}
 
 	/**
-	 * Builds a factory. The issuer keys are required. The helpers which are not given are created with the provider; give them to share them with other
-	 * factories.
+	 * Builds a factory. The issuer keys and the revoked cards are required. The helpers which are not given are created with the
+	 * provider; give them to share them with other factories.
 	 */
 
 	public static class Builder {
@@ -173,7 +173,8 @@ public class VerifyMts7CardFactory {
 		}
 
 		/**
-		 * @param revokedCards the cards which are revoked, and so rejected ({@linkplain RevokedCardInvalidCardMts7Exception}); by default no card is
+		 * @param revokedCards the cards which are revoked, and so rejected ({@linkplain RevokedCardInvalidCardMts7Exception}), or
+		 *                     {@linkplain RevokedCards#notChecked()}
 		 * @return this builder
 		 */
 
@@ -185,12 +186,15 @@ public class VerifyMts7CardFactory {
 		/**
 		 * @return the factory
 		 * @throws NoSuchAlgorithmException if the digest algorithm is not available
-		 * @throws IllegalStateException    if no issuer keys were given
+		 * @throws IllegalStateException    if no issuer keys or no revoked cards were given
 		 */
 
 		public VerifyMts7CardFactory build() throws NoSuchAlgorithmException {
 			if (participantPublicKeys == null) {
 				throw new IllegalStateException("Expected the issuer keys");
+			}
+			if (revokedCards == null) {
+				throw new IllegalStateException("Expected the revoked cards, or RevokedCards.notChecked()");
 			}
 			return new VerifyMts7CardFactory(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy,
 					iccPublicKeyFactory != null ? iccPublicKeyFactory : new IccPublicKeyFactory(provider), enricher != null ? enricher : new Mts7CardEnricher(),
@@ -203,11 +207,12 @@ public class VerifyMts7CardFactory {
 	 * Constructor, with the default helpers (see {@linkplain #newBuilder()} for the other options).
 	 *
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
+	 * @param revokedCards          the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
-	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys) throws NoSuchAlgorithmException {
-		this(participantPublicKeys, null);
+	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, RevokedCards revokedCards) throws NoSuchAlgorithmException {
+		this(participantPublicKeys, null, revokedCards);
 	}
 
 	/**
@@ -215,12 +220,13 @@ public class VerifyMts7CardFactory {
 	 *
 	 * @param participantPublicKeys issuer keys, shared with other factories and threads
 	 * @param provider              security provider (for signatures and digests), or null for the default
+	 * @param revokedCards          the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @throws NoSuchAlgorithmException if the digest algorithm is not available
 	 */
 
-	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, Provider provider) throws NoSuchAlgorithmException {
+	public VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, Provider provider, RevokedCards revokedCards) throws NoSuchAlgorithmException {
 		this(participantPublicKeys, false, UnknownIssuerKeyPolicy.blameCardIfKeysLoaded(), new IccPublicKeyFactory(provider), new Mts7CardEnricher(),
-				new CBORMapper(), new ThumbprintFactory(provider));
+				new CBORMapper(), new ThumbprintFactory(provider), revokedCards);
 	}
 
 	/**
@@ -233,24 +239,7 @@ public class VerifyMts7CardFactory {
 	 * @param enricher               card enricher
 	 * @param cborMapper             CBOR mapper
 	 * @param thumbprintFactory      thumbprint factory
-	 */
-
-	protected VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy,
-			IccPublicKeyFactory iccPublicKeyFactory, Mts7CardEnricher enricher, CBORMapper cborMapper, ThumbprintFactory thumbprintFactory) {
-		this(participantPublicKeys, trustUnknownRootKeys, unknownIssuerKeyPolicy, iccPublicKeyFactory, enricher, cborMapper, thumbprintFactory, null);
-	}
-
-	/**
-	 * Constructor for the builder and for subclasses, as the one above, and with the cards which are revoked.
-	 *
-	 * @param participantPublicKeys  issuer keys, shared with other factories and threads
-	 * @param trustUnknownRootKeys   whether to accept a card whose root key is not among the issuer keys, if it proves that it has the private key
-	 * @param unknownIssuerKeyPolicy who is to blame for a card whose issuer key is not among the issuer keys (unless trustUnknownRootKeys)
-	 * @param iccPublicKeyFactory    factory for the public key of the card
-	 * @param enricher               card enricher
-	 * @param cborMapper             CBOR mapper
-	 * @param thumbprintFactory      thumbprint factory
-	 * @param revokedCards           the cards which are revoked, or null if no card is
+	 * @param revokedCards           the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 */
 
 	protected VerifyMts7CardFactory(ParticipantPublicKeys participantPublicKeys, boolean trustUnknownRootKeys, UnknownIssuerKeyPolicy unknownIssuerKeyPolicy,
@@ -389,13 +378,14 @@ public class VerifyMts7CardFactory {
 	 * Check the token identifier of a card against the cards which are revoked (MTS7 appendix A). The card with this thumbprint is the one which has the
 	 * private key for it, which is verified after this, so a card which is rejected here is the revoked card, or one which is rejected anyway.
 	 *
-	 * @param revokedCards the cards which are revoked, or null if no card is
+	 * @param revokedCards the cards which are revoked, or {@linkplain RevokedCards#notChecked()}
 	 * @param thumbprint   the thumbprint of the public key of the card
 	 * @throws RevokedCardInvalidCardMts7Exception if the card is revoked (a problem on the card side)
 	 */
 
 	public static void checkNotRevoked(RevokedCards revokedCards, byte[] thumbprint) throws RevokedCardInvalidCardMts7Exception {
-		if (revokedCards != null && revokedCards.isRevoked(thumbprint.clone())) {
+		Objects.requireNonNull(revokedCards, "Expected the revoked cards, or RevokedCards.notChecked()");
+		if (revokedCards.isRevoked(thumbprint.clone())) {
 			throw new RevokedCardInvalidCardMts7Exception(thumbprint);
 		}
 	}

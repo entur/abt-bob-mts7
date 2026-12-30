@@ -32,6 +32,7 @@ import no.entur.abt.bob.mts7.api.exception.UnableToSelectApplicationException;
 import no.entur.abt.bob.mts7.api.exception.UnexpectedCardResponseException;
 import no.entur.abt.bob.mts7.api.util.ByteArrayHexStringConverter;
 import no.entur.abt.bob.mts7.core.Mts7ApduPayloadsFactory;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.UpdatableVerifyMts7CardFactorySupplier;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.core.VerifyMts7CardFactory;
@@ -561,7 +562,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withExpires("20201231T235959Z")
 				.build();
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(ValidityPeriodInvalidCardMts7Exception.class);
 	}
@@ -614,7 +615,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer)
 				.withExpires("2030-12-31")
 				.build();
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		assertThatRead(() -> factory.create(card.read())).blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
@@ -625,7 +626,8 @@ public class EmulatedMts7CardTest {
 				.withExpires("2030-12-31")
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0))
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor(),
+				RevokedCards.notChecked()).create(), card).waitForVerify(0))
 				.blamesTheCardWith(InvalidCardMts7Exception.class);
 	}
 
@@ -636,7 +638,7 @@ public class EmulatedMts7CardTest {
 				.withSigner(ecIssuer.impostor())
 				.withExpires("20301231T235959Z")
 				.build();
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		Mts7Card verified = factory.create(card.read());
 
@@ -826,7 +828,7 @@ public class EmulatedMts7CardTest {
 		ParticipantPublicKeys issuerKeys = ParticipantPublicKeys.newBuilder()
 				.withParticipant(firstIssuer.toParticipantMetadata())
 				.build();
-		Mts7Card verified = new VerifyMts7CardFactory(issuerKeys).create(third.read());
+		Mts7Card verified = new VerifyMts7CardFactory(issuerKeys, RevokedCards.notChecked()).create(third.read());
 		assertThat(verified).isVerified();
 	}
 
@@ -916,7 +918,7 @@ public class EmulatedMts7CardTest {
 		EmulatedMts7CardIssuer issuer = EmulatedMts7CardIssuer.ec(12, "12:1")
 				.withSignatureConstraint(MtbJwkPublic.BobScEnum.TICKET);
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(issuer).build();
-		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory();
+		VerifyKeyPairMts7CardFactory factory = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked());
 
 		Mts7Card verified = factory.create(card.read());
 
@@ -929,7 +931,8 @@ public class EmulatedMts7CardTest {
 	public void testProcessorWhichVerifiesTheTrustChain() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor(),
+				RevokedCards.notChecked()).create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerified();
 	}
@@ -938,7 +941,8 @@ public class EmulatedMts7CardTest {
 	public void testProcessorWhichVerifiesTheKeyPairOnly() throws Exception {
 		EmulatedMts7Card card = EmulatedMts7Card.newBuilder(ecIssuer).build();
 
-		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor()).create(), card).waitForVerify(0);
+		Mts7Card verified = EmulatedMts7CardVerifiers.process(new VerifyKeyPairMts7ProcessorFactory(verifiers.getExecutor(),
+				RevokedCards.notChecked()).create(), card).waitForVerify(0);
 
 		assertThat(verified).isVerifiedWithoutTrustChain();
 	}
@@ -949,7 +953,8 @@ public class EmulatedMts7CardTest {
 				.withSigner(ecIssuer.impostor())
 				.build();
 
-		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor()).create(), card).waitForVerify(0))
+		assertThatRead(() -> EmulatedMts7CardVerifiers.process(new VerifyTrustChainMts7ProcessorFactory(keys, verifiers.getExecutor(),
+				RevokedCards.notChecked()).create(), card).waitForVerify(0))
 				.blamesTheCardWith(TrustChainInvalidCardMts7Exception.class);
 	}
 
@@ -1116,6 +1121,7 @@ public class EmulatedMts7CardTest {
 				.build();
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = factory.create(card.read());
@@ -1131,6 +1137,7 @@ public class EmulatedMts7CardTest {
 		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(verifiers.getExecutor())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
@@ -1158,6 +1165,7 @@ public class EmulatedMts7CardTest {
 				.build();
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = factory.create(card.read());
@@ -1174,6 +1182,7 @@ public class EmulatedMts7CardTest {
 		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(verifiers.getExecutor())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
@@ -1241,6 +1250,7 @@ public class EmulatedMts7CardTest {
 				.build();
 		VerifyMts7CardFactory factory = VerifyMts7CardFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = factory.create(card.read());
@@ -1258,6 +1268,7 @@ public class EmulatedMts7CardTest {
 		VerifyTrustChainMts7ProcessorFactory factory = VerifyTrustChainMts7ProcessorFactory.newBuilder()
 				.withParticipantPublicKeys(keys)
 				.withExecutor(verifiers.getExecutor())
+				.withRevokedCards(RevokedCards.notChecked())
 				.build();
 
 		Mts7Card verified = EmulatedMts7CardVerifiers.process(factory.create(), card).waitForVerify(0);
@@ -1499,7 +1510,7 @@ public class EmulatedMts7CardTest {
 		assertEquals(2, exchanges.getExchanges().size());
 
 		assertThrows(ReaderMts7Exception.class, () -> new Mts7ApduPayloadsFactory().createCard(exchanges));
-		assertThrows(ReaderMts7Exception.class, () -> new VerifyMts7CardFactory(keys).create(exchanges));
+		assertThrows(ReaderMts7Exception.class, () -> new VerifyMts7CardFactory(keys, RevokedCards.notChecked()).create(exchanges));
 	}
 
 	@Test
@@ -1516,6 +1527,6 @@ public class EmulatedMts7CardTest {
 		assertEquals(3, exchanges.getExchanges().size());
 
 		assertThrows(ReaderMts7Exception.class, () -> new Mts7ApduPayloadsFactory().createCard(exchanges));
-		assertThrows(ReaderMts7Exception.class, () -> new VerifyMts7CardFactory(keys).create(exchanges));
+		assertThrows(ReaderMts7Exception.class, () -> new VerifyMts7CardFactory(keys, RevokedCards.notChecked()).create(exchanges));
 	}
 }

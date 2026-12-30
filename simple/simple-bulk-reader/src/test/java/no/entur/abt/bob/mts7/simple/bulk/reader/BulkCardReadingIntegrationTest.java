@@ -13,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import no.entur.abt.bob.mts7.api.Mts7Card;
+import no.entur.abt.bob.mts7.core.RevokedCards;
 import no.entur.abt.bob.mts7.core.VerifyKeyPairMts7CardFactory;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchange;
 import no.entur.abt.bob.mts7.simple.api.Mts7ApduExchanges;
@@ -120,7 +121,7 @@ public class BulkCardReadingIntegrationTest {
 			Mts7ApduExchanges bulkExchanges = new Mts7BulkApduExchangesFactory().createCardInBulk(bulk, select);
 			long bulkMilliseconds = System.currentTimeMillis() - start;
 
-			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory().create(bulkExchanges);
+			Mts7Card bulkCard = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(bulkExchanges);
 			assertTrue(bulkCard.isVerifiedPrivateKeyPresent());
 			if (countGetResponses(bulkExchanges) <= 1) {
 				assertEquals(1, messages[0], "messages");
@@ -140,7 +141,7 @@ public class BulkCardReadingIntegrationTest {
 			Mts7ApduExchanges sequentialExchanges = new Mts7ApduExchangesFactory().createCard(oneAtATime, selectAgain);
 			long sequentialMilliseconds = System.currentTimeMillis() - start;
 
-			Mts7Card sequentialCard = new VerifyKeyPairMts7CardFactory().create(sequentialExchanges);
+			Mts7Card sequentialCard = new VerifyKeyPairMts7CardFactory(RevokedCards.notChecked()).create(sequentialExchanges);
 			assertTrue(sequentialCard.isVerifiedPrivateKeyPresent());
 
 			// the same exchanges, apart from their order, the challenge and the signature
